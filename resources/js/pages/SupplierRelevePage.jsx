@@ -61,11 +61,25 @@ function clientOptionId(option) {
 }
 
 /** Groupe : chaque client, ses achats puis ses règlements en dessous. */
+function normalizeClientKey(name) {
+    return String(name || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function preferClientLabel(current, candidate) {
+    if (!current) return candidate;
+    const curSpaces = (current.match(/ /g) || []).length;
+    const nextSpaces = (String(candidate).match(/ /g) || []).length;
+    if (nextSpaces !== curSpaces) return nextSpaces > curSpaces ? candidate : current;
+    return String(candidate).length > current.length ? candidate : current;
+}
+
 function groupRowsByClient(rows) {
     const groups = new Map();
     const ensure = (name) => {
-        const key = name || '—';
-        if (!groups.has(key)) groups.set(key, { name: key, achats: [], regs: [] });
+        const raw = name || '—';
+        const key = raw === '—' ? '—' : (normalizeClientKey(raw) || '—');
+        if (!groups.has(key)) groups.set(key, { name: raw, achats: [], regs: [] });
+        else if (raw !== '—') groups.get(key).name = preferClientLabel(groups.get(key).name, raw);
         return groups.get(key);
     };
 

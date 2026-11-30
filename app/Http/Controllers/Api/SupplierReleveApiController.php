@@ -15,30 +15,52 @@ class SupplierReleveApiController extends Controller
     {
         $supplierId = $request->supplier_id;
 
-        $names = PurchaseOrder::query()
+        $counts = PurchaseOrder::query()
             ->where('status', '!=', 'annule')
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
             ->whereNotNull('client_livre')
             ->where('client_livre', '!=', '')
-            ->distinct()
-            ->orderBy('client_livre')
-            ->pluck('client_livre')
-            ->values()
-            ->all();
+            ->selectRaw('client_livre, COUNT(*) as c')
+            ->groupBy('client_livre')
+            ->pluck('c', 'client_livre');
+
+        $names = $counts->keys()->all();
 
         $byName = Client::query()
             ->whereIn('name', $names)
             ->get()
             ->keyBy(fn (Client $client) => mb_strtolower(trim($client->name)));
 
-        $data = collect($names)->map(function (string $name) use ($byName) {
-            $client = $byName->get(mb_strtolower(trim($name)));
+        $byNorm = Client::query()
+            ->get(['id', 'name'])
+            ->keyBy(fn (Client $client) => $this->normalizeClientLivreKey($client->name));
 
-            return [
-                'id' => $client?->id,
-                'name' => $name,
-            ];
-        })->values()->all();
+        // Variantes « STE TECHNO CIM » / « STE TECHNOCIM » → une seule entrée (sans toucher aux bons).
+        $data = collect($names)
+            ->groupBy(fn (string $name) => $this->normalizeClientLivreKey($name))
+            ->map(function ($variants) use ($counts, $byName, $byNorm) {
+                $variants = $variants->values();
+                $preferred = $variants
+                    ->sortByDesc(function (string $name) use ($counts, $byName) {
+                        $exactClient = $byName->has(mb_strtolower(trim($name))) ? 1_000_000 : 0;
+                        $spaces = substr_count($name, ' ');
+                        $usage = (int) ($counts[$name] ?? 0);
+
+                        return $exactClient + ($spaces * 1_000) + $usage;
+                    })
+                    ->first();
+
+                $client = $byName->get(mb_strtolower(trim($preferred)))
+                    ?? $byNorm->get($this->normalizeClientLivreKey($preferred));
+
+                return [
+                    'id' => $client?->id,
+                    'name' => $preferred,
+                ];
+            })
+            ->sortBy(fn (array $row) => mb_strtolower($row['name']), SORT_NATURAL)
+            ->values()
+            ->all();
 
         return response()->json(['data' => $data]);
     }
@@ -221,28 +243,74 @@ class SupplierReleveApiController extends Controller
     {
         $raw = $request->input('client_livres', $request->input('client_livre'));
         if (is_array($raw)) {
-            return collect($raw)
+            $selected = collect($raw)
                 ->map(fn ($v) => trim((string) $v))
                 ->filter()
                 ->unique()
                 ->values()
                 ->all();
+        } else {
+            $single = trim((string) $raw);
+            if ($single === '') {
+                return [];
+            }
+
+            $selected = str_contains($single, ',')
+                ? collect(explode(',', $single))
+                    ->map(fn ($v) => trim($v))
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all()
+                : [$single];
         }
 
-        $single = trim((string) $raw);
-        if ($single === '') {
+        return $this->expandClientLivreVariants($selected);
+    }
+
+    /**
+     * Clé de comparaison : ignore espaces / casse (TECHNO CIM ≡ TECHNOCIM).
+     */
+    private function normalizeClientLivreKey(string $name): string
+    {
+        $name = mb_strtolower(trim($name));
+
+        return preg_replace('/\s+/u', '', $name) ?? $name;
+    }
+
+    /**
+     * Étend la sélection aux variantes orthographiques présentes en base,
+     * pour que le filtre remonte tous les bons sans fusion destructive.
+     *
+     * @param  list<string>  $selected
+     * @return list<string>
+     */
+    private function expandClientLivreVariants(array $selected): array
+    {
+        if ($selected === []) {
             return [];
         }
 
-        if (str_contains($single, ',')) {
-            return collect(explode(',', $single))
-                ->map(fn ($v) => trim($v))
-                ->filter()
-                ->unique()
-                ->values()
-                ->all();
-        }
+        $keys = collect($selected)
+            ->map(fn (string $name) => $this->normalizeClientLivreKey($name))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
-        return [$single];
+        $all = PurchaseOrder::query()
+            ->whereNotNull('client_livre')
+            ->where('client_livre', '!=', '')
+            ->distinct()
+            ->pluck('client_livre');
+
+        $expanded = $all
+            ->filter(fn (string $name) => in_array($this->normalizeClientLivreKey($name), $keys, true))
+            ->merge($selected)
+            ->unique()
+            ->values()
+            ->all();
+
+        return $expanded;
     }
 }
