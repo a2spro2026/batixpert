@@ -124,7 +124,6 @@ function groupRowsByClient(rows) {
     };
 
     [...groups.values()].forEach((group) => {
-        flat.push({ kind: 'header', name: group.name });
         const usedRegs = new Set();
 
         // Chaque bon d'achat, puis immédiatement ses règlements
@@ -666,16 +665,6 @@ export default function SupplierRelevePage() {
                 <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain">
                     <MobileCardList loading={loading} empty="Aucune opération pour ces critères">
                         {groupedRows.map((entry, idx) => {
-                            if (entry.kind === 'header') {
-                                return (
-                                    <div
-                                        key={`h-${entry.name}-${idx}`}
-                                        className="rounded-xl bg-brand-navy/90 px-3 py-2 text-xs font-bold uppercase tracking-wide text-white"
-                                    >
-                                        Client livré — {entry.name}
-                                    </div>
-                                );
-                            }
                             const row = entry.row;
                             const flags = [
                                 row.paye ? 'Payé' : null,
@@ -740,15 +729,6 @@ export default function SupplierRelevePage() {
                                 ))
                             ) : groupedRows.length ? (
                                 groupedRows.map((entry, idx) => {
-                                    if (entry.kind === 'header') {
-                                        return (
-                                            <tr key={`h-${entry.name}-${idx}`} className="bg-brand-navy/95 dark:bg-slate-700">
-                                                <td colSpan={columns.length} className="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-white">
-                                                    Client livré — {entry.name}
-                                                </td>
-                                            </tr>
-                                        );
-                                    }
                                     const row = entry.row;
                                     return (
                                         <tr key={`${row.operation}-${row.numero_bn}-${idx}`} className={`hover:bg-blue-50/40 dark:hover:bg-slate-800/40 ${row.operation === 'Rég' ? 'bg-emerald-50/30 dark:bg-emerald-950/10' : ''}`}>
