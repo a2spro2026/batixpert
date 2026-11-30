@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Client;
 use App\Models\PurchaseOrder;
 use App\Models\SupplierPayment;
 use App\Support\PaymentSettlement;
@@ -10,12 +11,44 @@ use Illuminate\Http\Request;
 
 class SupplierReleveApiController extends Controller
 {
+    public function clients(Request $request)
+    {
+        $supplierId = $request->supplier_id;
+
+        $names = PurchaseOrder::query()
+            ->where('status', '!=', 'annule')
+            ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
+            ->whereNotNull('client_livre')
+            ->where('client_livre', '!=', '')
+            ->distinct()
+            ->orderBy('client_livre')
+            ->pluck('client_livre')
+            ->values()
+            ->all();
+
+        $byName = Client::query()
+            ->whereIn('name', $names)
+            ->get()
+            ->keyBy(fn (Client $client) => mb_strtolower(trim($client->name)));
+
+        $data = collect($names)->map(function (string $name) use ($byName) {
+            $client = $byName->get(mb_strtolower(trim($name)));
+
+            return [
+                'id' => $client?->id,
+                'name' => $name,
+            ];
+        })->values()->all();
+
+        return response()->json(['data' => $data]);
+    }
+
     public function index(Request $request)
     {
         $dateFrom = $request->date_from;
         $dateTo = $request->date_to;
         $supplierId = $request->supplier_id;
-        $clientLivre = trim((string) $request->client_livre);
+        $clientLivres = $this->resolveClientLivres($request);
 
         $orders = PurchaseOrder::query()
             ->with(['supplier', 'items'])
@@ -23,8 +56,8 @@ class SupplierReleveApiController extends Controller
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
             ->when($dateFrom, fn ($q, $d) => $q->whereDate('order_date', '>=', $d))
             ->when($dateTo, fn ($q, $d) => $q->whereDate('order_date', '<=', $d))
-            ->when($clientLivre !== '', function ($q) use ($clientLivre) {
-                $q->where('client_livre', 'like', '%'.$clientLivre.'%');
+            ->when(count($clientLivres) > 0, function ($q) use ($clientLivres) {
+                $q->whereIn('client_livre', $clientLivres);
             })
             ->orderBy('order_date')
             ->orderBy('id')
@@ -35,9 +68,9 @@ class SupplierReleveApiController extends Controller
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
             ->when($dateFrom, fn ($q, $d) => $q->whereDate('payment_date', '>=', $d))
             ->when($dateTo, fn ($q, $d) => $q->whereDate('payment_date', '<=', $d))
-            ->when($clientLivre !== '', function ($q) use ($clientLivre) {
-                $q->whereHas('allocations.purchaseOrder', function ($oq) use ($clientLivre) {
-                    $oq->where('client_livre', 'like', '%'.$clientLivre.'%');
+            ->when(count($clientLivres) > 0, function ($q) use ($clientLivres) {
+                $q->whereHas('allocations.purchaseOrder', function ($oq) use ($clientLivres) {
+                    $oq->whereIn('client_livre', $clientLivres);
                 });
             })
             ->orderBy('payment_date')
@@ -181,5 +214,35 @@ class SupplierReleveApiController extends Controller
                 'total_qte' => number_format($totalQte, 3, '.', ''),
             ],
         ]);
+    }
+
+    /** @return list<string> */
+    private function resolveClientLivres(Request $request): array
+    {
+        $raw = $request->input('client_livres', $request->input('client_livre'));
+        if (is_array($raw)) {
+            return collect($raw)
+                ->map(fn ($v) => trim((string) $v))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        $single = trim((string) $raw);
+        if ($single === '') {
+            return [];
+        }
+
+        if (str_contains($single, ',')) {
+            return collect(explode(',', $single))
+                ->map(fn ($v) => trim($v))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        return [$single];
     }
 }

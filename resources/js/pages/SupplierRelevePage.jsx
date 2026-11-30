@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     FileText, Printer, X, RefreshCw, Search, AlertTriangle, Ban, Clock,
@@ -13,7 +14,7 @@ const emptyFilters = {
     date_from: '',
     date_to: '',
     supplier_id: '',
-    client_livre: '',
+    client_livres: [],
 };
 
 const columns = [
@@ -46,6 +47,57 @@ function Field({ label, children }) {
 
 const filterClass =
     'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
+
+const dateFilterClass =
+    'w-full rounded-md border border-slate-200/70 dark:border-slate-600/70 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 px-2 py-1.5 text-[11px] outline-none focus:ring-1 focus:ring-brand-navy/20 focus:border-slate-300';
+
+function clientOptionName(option) {
+    return typeof option === 'string' ? option : option?.name;
+}
+
+function clientOptionId(option) {
+    if (typeof option === 'string') return null;
+    return option?.id ?? null;
+}
+
+/** Groupe : chaque client, ses achats puis ses règlements en dessous. */
+function groupRowsByClient(rows) {
+    const groups = new Map();
+    const ensure = (name) => {
+        const key = name || '—';
+        if (!groups.has(key)) groups.set(key, { name: key, achats: [], regs: [] });
+        return groups.get(key);
+    };
+
+    rows.forEach((row) => {
+        if (row.operation === 'Achat') {
+            ensure(row.client_livre).achats.push(row);
+            return;
+        }
+        const names = String(row.client_livre || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+        if (!names.length) {
+            ensure('—').regs.push(row);
+            return;
+        }
+        names.forEach((name) => ensure(name).regs.push(row));
+    });
+
+    const flat = [];
+    let running = 0;
+    [...groups.values()].forEach((group) => {
+        flat.push({ kind: 'header', name: group.name });
+        [...group.achats, ...group.regs].forEach((row) => {
+            const debit = Number(row.debit) || 0;
+            const credit = Number(row.credit_effectif ?? row.credit) || 0;
+            running = Math.round((running + debit - credit) * 100) / 100;
+            flat.push({ kind: 'row', row: { ...row, solde: running } });
+        });
+    });
+    return flat;
+}
 
 function SummaryCard({ label, value, gradient, glow, icon: Icon, compact = false, format = 'money' }) {
     const display = format === 'qty'
@@ -156,6 +208,11 @@ export default function SupplierRelevePage() {
     const [filters, setFilters] = useState(emptyFilters);
     const [applied, setApplied] = useState(emptyFilters);
     const [suppliers, setSuppliers] = useState([]);
+    const [clientOptions, setClientOptions] = useState([]);
+    const [clientsOpen, setClientsOpen] = useState(false);
+    const [clientsMenuPos, setClientsMenuPos] = useState(null);
+    const clientsRef = useRef(null);
+    const clientsBtnRef = useRef(null);
     const [rows, setRows] = useState([]);
     const [summary, setSummary] = useState({
         total_imp: 0, total_deva: 0, total_repo: 0,
@@ -168,13 +225,22 @@ export default function SupplierRelevePage() {
 
     const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
 
+    const toggleClientLivre = (name) => {
+        setFilters((f) => {
+            const selected = new Set(f.client_livres || []);
+            if (selected.has(name)) selected.delete(name);
+            else selected.add(name);
+            return { ...f, client_livres: [...selected] };
+        });
+    };
+
     const load = useCallback(() => {
         setLoading(true);
         const params = {};
         if (applied.date_from) params.date_from = applied.date_from;
         if (applied.date_to) params.date_to = applied.date_to;
         if (applied.supplier_id) params.supplier_id = applied.supplier_id;
-        if (applied.client_livre) params.client_livre = applied.client_livre;
+        if (applied.client_livres?.length) params.client_livres = applied.client_livres;
 
         api.get('/supplier-releve', { params })
             .then((r) => {
@@ -209,18 +275,82 @@ export default function SupplierRelevePage() {
     }, []);
 
     useEffect(() => {
+        if (!filters.supplier_id) {
+            setClientOptions([]);
+            return undefined;
+        }
+        let cancelled = false;
+        api.get('/supplier-releve/clients', { params: { supplier_id: filters.supplier_id } })
+            .then((r) => {
+                if (!cancelled) setClientOptions(r.data.data ?? []);
+            })
+            .catch(() => {
+                if (!cancelled) setClientOptions([]);
+            });
+        return () => { cancelled = true; };
+    }, [filters.supplier_id]);
+
+    useEffect(() => {
+        setFilters((f) => {
+            if (!f.client_livres?.length || !clientOptions.length) return f;
+            const allowed = new Set(clientOptions.map(clientOptionName));
+            const next = f.client_livres.filter((name) => allowed.has(name));
+            if (next.length === f.client_livres.length) return f;
+            return { ...f, client_livres: next };
+        });
+    }, [clientOptions]);
+
+    useLayoutEffect(() => {
+        if (!clientsOpen || !clientsBtnRef.current) {
+            setClientsMenuPos(null);
+            return undefined;
+        }
+        const update = () => {
+            const rect = clientsBtnRef.current.getBoundingClientRect();
+            setClientsMenuPos({
+                top: rect.bottom + 4,
+                left: rect.left,
+                width: Math.max(rect.width, 220),
+            });
+        };
+        update();
+        window.addEventListener('resize', update);
+        window.addEventListener('scroll', update, true);
+        return () => {
+            window.removeEventListener('resize', update);
+            window.removeEventListener('scroll', update, true);
+        };
+    }, [clientsOpen]);
+
+    useEffect(() => {
+        if (!clientsOpen) return undefined;
+        const onDoc = (e) => {
+            if (!clientsRef.current?.contains(e.target) && !clientsBtnRef.current?.contains(e.target)) {
+                setClientsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onDoc);
+        return () => document.removeEventListener('mousedown', onDoc);
+    }, [clientsOpen]);
+
+    useEffect(() => {
         load();
     }, [load]);
 
     useEffect(() => {
         if (bootstrapped.current) return;
+        const clientsParam = params.getAll('client_livres[]').concat(params.getAll('client_livres'));
+        const single = params.get('client_livre');
+        const client_livres = clientsParam.length
+            ? clientsParam.filter(Boolean)
+            : (single ? [single] : []);
         const next = {
             date_from: params.get('date_from') || '',
             date_to: params.get('date_to') || '',
             supplier_id: params.get('supplier_id') || '',
-            client_livre: params.get('client_livre') || '',
+            client_livres,
         };
-        if (!next.date_from && !next.date_to && !next.supplier_id && !next.client_livre) return;
+        if (!next.date_from && !next.date_to && !next.supplier_id && !next.client_livres.length) return;
         bootstrapped.current = true;
         setFilters(next);
         setApplied(next);
@@ -230,19 +360,36 @@ export default function SupplierRelevePage() {
     const handleReset = () => {
         setFilters(emptyFilters);
         setApplied(emptyFilters);
+        setClientsOpen(false);
     };
+
+    const selectedClientOptions = (filters.client_livres || [])
+        .map((name) => clientOptions.find((o) => clientOptionName(o) === name))
+        .filter(Boolean);
+
+    const clientsLabel = !filters.supplier_id
+        ? 'Choisir fournisseur'
+        : (!filters.client_livres?.length
+            ? 'Tous les clients'
+            : (filters.client_livres.length === 1
+                ? (selectedClientOptions[0] ? clientOptionName(selectedClientOptions[0]) : filters.client_livres[0])
+                : selectedClientOptions
+                    .map((o) => clientOptionId(o) ?? clientOptionName(o))
+                    .join(', ')));
+
+    const groupedRows = groupRowsByClient(rows);
 
     const supplierName = suppliers.find((s) => String(s.id) === String(applied.supplier_id))?.name || 'Tous les fournisseurs';
     const filtersLabel = [
         applied.date_from ? `Du ${applied.date_from}` : null,
         applied.date_to ? `au ${applied.date_to}` : null,
         supplierName,
-        applied.client_livre ? `Client : ${applied.client_livre}` : null,
+        applied.client_livres?.length ? `Clients : ${applied.client_livres.join(', ')}` : null,
     ].filter(Boolean).join(' · ');
 
     return (
         <div className="flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden gap-2.5 sm:gap-3">
-            <div className="shrink-0 space-y-2.5 lg:space-y-3 bg-slate-50 dark:bg-slate-950">
+            <div className={`shrink-0 space-y-2.5 lg:space-y-3 bg-slate-50 dark:bg-slate-950 ${visibility.showFilters ? 'overflow-visible relative z-20' : ''}`}>
                 <PageVisibilityHeader
                     title="Relevé de compte fournisseur"
                     visibility={visibility}
@@ -351,16 +498,24 @@ export default function SupplierRelevePage() {
                 )}
 
                 {visibility.showFilters && (
-                <div className="glass-card p-2.5 sm:p-3 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="grid grid-cols-2 xl:grid-cols-[1fr_1fr_1.3fr_1.3fr_auto] gap-2 sm:gap-2.5 items-end">
+                <div className="glass-card p-2 sm:p-2.5 shadow-card border border-slate-200/60 dark:border-slate-700/60 overflow-visible">
+                    <div className="grid grid-cols-2 lg:grid-cols-[7.5rem_7.5rem_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] gap-2 items-end">
                         <Field label="De">
-                            <input type="date" value={filters.date_from} onChange={(e) => setFilter('date_from', e.target.value)} className={filterClass} />
+                            <input type="date" value={filters.date_from} onChange={(e) => setFilter('date_from', e.target.value)} className={dateFilterClass} />
                         </Field>
                         <Field label="A">
-                            <input type="date" value={filters.date_to} onChange={(e) => setFilter('date_to', e.target.value)} className={filterClass} />
+                            <input type="date" value={filters.date_to} onChange={(e) => setFilter('date_to', e.target.value)} className={dateFilterClass} />
                         </Field>
                         <Field label="Nom Fournisseur">
-                            <select value={filters.supplier_id} onChange={(e) => setFilter('supplier_id', e.target.value)} className={filterClass}>
+                            <select
+                                value={filters.supplier_id}
+                                onChange={(e) => {
+                                    setFilter('supplier_id', e.target.value);
+                                    setFilter('client_livres', []);
+                                    setClientsOpen(false);
+                                }}
+                                className={filterClass}
+                            >
                                 <option value="">Tous les fournisseurs</option>
                                 {suppliers.map((s) => (
                                     <option key={s.id} value={s.id}>{s.name}</option>
@@ -368,15 +523,79 @@ export default function SupplierRelevePage() {
                             </select>
                         </Field>
                         <Field label="Client Livré">
-                            <input
-                                type="text"
-                                value={filters.client_livre}
-                                onChange={(e) => setFilter('client_livre', e.target.value)}
-                                placeholder="Client livré"
-                                className={filterClass}
-                            />
+                            <button
+                                ref={clientsBtnRef}
+                                type="button"
+                                onClick={() => setClientsOpen((v) => !v)}
+                                className={`${filterClass} text-left flex items-center justify-between gap-2`}
+                            >
+                                <span className="truncate">{clientsLabel}</span>
+                                <span className="text-[10px] text-slate-400 shrink-0">{clientsOpen ? '▲' : '▼'}</span>
+                            </button>
+                            {clientsOpen && clientsMenuPos && createPortal(
+                                <div
+                                    ref={clientsRef}
+                                    style={{
+                                        position: 'fixed',
+                                        top: clientsMenuPos.top,
+                                        left: clientsMenuPos.left,
+                                        width: clientsMenuPos.width,
+                                        zIndex: 80,
+                                    }}
+                                    className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-600 dark:bg-slate-900"
+                                >
+                                    <div className="sticky top-0 flex items-center justify-between gap-2 border-b border-slate-100 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900">
+                                        <button
+                                            type="button"
+                                            disabled={!clientOptions.length}
+                                            className="text-[10px] font-semibold uppercase tracking-wide text-brand-navy dark:text-orange-400 disabled:opacity-40"
+                                            onClick={() => setFilter('client_livres', clientOptions.map(clientOptionName))}
+                                        >
+                                            Tout cocher
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={!filters.client_livres?.length}
+                                            className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 hover:text-red-500 disabled:opacity-40"
+                                            onClick={() => setFilter('client_livres', [])}
+                                        >
+                                            Tout décocher
+                                        </button>
+                                    </div>
+                                    {!filters.supplier_id ? (
+                                        <p className="px-3 py-3 text-[11px] text-slate-400">Sélectionnez un fournisseur</p>
+                                    ) : clientOptions.length ? (
+                                        <ul className="py-1">
+                                            {clientOptions.map((option) => {
+                                                const name = clientOptionName(option);
+                                                const id = clientOptionId(option);
+                                                const checked = filters.client_livres?.includes(name);
+                                                return (
+                                                    <li key={name}>
+                                                        <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={checked}
+                                                                onChange={() => toggleClientLivre(name)}
+                                                                className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-brand-navy focus:ring-brand-navy/30"
+                                                            />
+                                                            <span className="min-w-0 flex-1 truncate">{name}</span>
+                                                            {id != null && (
+                                                                <span className="shrink-0 text-[10px] font-mono text-slate-400">#{id}</span>
+                                                            )}
+                                                        </label>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    ) : (
+                                        <p className="px-3 py-3 text-[11px] text-slate-400">Aucun client livré</p>
+                                    )}
+                                </div>,
+                                document.body,
+                            )}
                         </Field>
-                        <div className="col-span-2 xl:col-span-1 flex items-center justify-end gap-1.5 self-end">
+                        <div className="col-span-2 lg:col-span-1 flex items-center justify-end gap-1.5 self-end">
                             <button type="button" onClick={handleSearch} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-300 hover:text-brand-navy hover:bg-slate-50 dark:hover:bg-slate-800" title="Rechercher">
                                 <Search className="w-4 h-4" />
                             </button>
@@ -399,7 +618,18 @@ export default function SupplierRelevePage() {
 
                 <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain">
                     <MobileCardList loading={loading} empty="Aucune opération pour ces critères">
-                        {rows.map((row, idx) => {
+                        {groupedRows.map((entry, idx) => {
+                            if (entry.kind === 'header') {
+                                return (
+                                    <div
+                                        key={`h-${entry.name}-${idx}`}
+                                        className="rounded-xl bg-brand-navy/90 px-3 py-2 text-xs font-bold uppercase tracking-wide text-white"
+                                    >
+                                        Client livré — {entry.name}
+                                    </div>
+                                );
+                            }
+                            const row = entry.row;
                             const flags = [
                                 row.paye ? 'Payé' : null,
                                 row.devalide ? 'Dévalidé' : null,
@@ -461,38 +691,50 @@ export default function SupplierRelevePage() {
                                         ))}
                                     </tr>
                                 ))
-                            ) : rows.length ? (
-                                rows.map((row, idx) => (
-                                    <tr key={`${row.operation}-${row.numero_bn}-${idx}`} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40">
-                                        <td className="px-2.5 py-2 text-center">
-                                            <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
-                                                row.operation === 'Achat'
-                                                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                                                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                                            }`}>
-                                                {row.operation}
-                                            </span>
-                                        </td>
-                                        <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center font-mono text-[11px] font-semibold text-brand-navy dark:text-blue-300">{row.numero_bn || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center text-slate-700 dark:text-slate-200 max-w-[140px] truncate" title={row.client_livre || ''}>{row.client_livre || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300">{row.ville_liv || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700 dark:text-slate-200">{formatQty(row.qte)}</td>
-                                        <td className="px-2.5 py-2 text-center tabular-nums font-semibold text-rose-700 dark:text-rose-400">{formatMontant(row.debit)}</td>
-                                        <td className="px-2.5 py-2 text-center tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{formatMontant(row.credit)}</td>
-                                        <td className="px-2.5 py-2 text-center tabular-nums font-bold text-brand-navy dark:text-orange-400">
-                                            {(Number(row.solde) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                        </td>
-                                        <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300">{row.type_reg || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-600 dark:text-slate-300">{row.numero_reg || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center text-slate-700 dark:text-slate-200 max-w-[120px] truncate" title={row.nom_tire || '—'}>{row.nom_tire || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date_encaiss || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center"><StatusMark active={row.paye} tone="green" /></td>
-                                        <td className="px-2.5 py-2 text-center"><StatusMark active={row.devalide} tone="violet" /></td>
-                                        <td className="px-2.5 py-2 text-center"><StatusMark active={row.impaye} tone="red" /></td>
-                                        <td className="px-2.5 py-2 text-center"><StatusMark active={row.reporte} tone="yellow" /></td>
-                                    </tr>
-                                ))
+                            ) : groupedRows.length ? (
+                                groupedRows.map((entry, idx) => {
+                                    if (entry.kind === 'header') {
+                                        return (
+                                            <tr key={`h-${entry.name}-${idx}`} className="bg-brand-navy/95 dark:bg-slate-700">
+                                                <td colSpan={columns.length} className="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-white">
+                                                    Client livré — {entry.name}
+                                                </td>
+                                            </tr>
+                                        );
+                                    }
+                                    const row = entry.row;
+                                    return (
+                                        <tr key={`${row.operation}-${row.numero_bn}-${idx}`} className={`hover:bg-blue-50/40 dark:hover:bg-slate-800/40 ${row.operation === 'Rég' ? 'bg-emerald-50/30 dark:bg-emerald-950/10' : ''}`}>
+                                            <td className="px-2.5 py-2 text-center">
+                                                <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                                                    row.operation === 'Achat'
+                                                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                                                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                                                }`}>
+                                                    {row.operation}
+                                                </span>
+                                            </td>
+                                            <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center font-mono text-[11px] font-semibold text-brand-navy dark:text-blue-300">{row.numero_bn || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center text-slate-700 dark:text-slate-200 max-w-[140px] truncate" title={row.client_livre || ''}>{row.client_livre || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300">{row.ville_liv || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center tabular-nums text-slate-700 dark:text-slate-200">{formatQty(row.qte)}</td>
+                                            <td className="px-2.5 py-2 text-center tabular-nums font-semibold text-rose-700 dark:text-rose-400">{formatMontant(row.debit)}</td>
+                                            <td className="px-2.5 py-2 text-center tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{formatMontant(row.credit)}</td>
+                                            <td className="px-2.5 py-2 text-center tabular-nums font-bold text-brand-navy dark:text-orange-400">
+                                                {(Number(row.solde) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </td>
+                                            <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300">{row.type_reg || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-600 dark:text-slate-300">{row.numero_reg || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center text-slate-700 dark:text-slate-200 max-w-[120px] truncate" title={row.nom_tire || '—'}>{row.nom_tire || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date_encaiss || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center"><StatusMark active={row.paye} tone="green" /></td>
+                                            <td className="px-2.5 py-2 text-center"><StatusMark active={row.devalide} tone="violet" /></td>
+                                            <td className="px-2.5 py-2 text-center"><StatusMark active={row.impaye} tone="red" /></td>
+                                            <td className="px-2.5 py-2 text-center"><StatusMark active={row.reporte} tone="yellow" /></td>
+                                        </tr>
+                                    );
+                                })
                             ) : (
                                 <tr>
                                     <td colSpan={columns.length} className="px-4 py-12 text-center text-slate-400">
