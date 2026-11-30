@@ -73,6 +73,23 @@ function preferClientLabel(current, candidate) {
     return String(candidate).length > current.length ? candidate : current;
 }
 
+function clientNamesFromRow(row) {
+    return String(row.client_livre || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+}
+
+function regMatchesBon(reg, bonRef) {
+    const ref = String(bonRef || '').trim();
+    if (!ref) return false;
+    return String(reg.numero_bn || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .includes(ref);
+}
+
 function groupRowsByClient(rows) {
     const groups = new Map();
     const ensure = (name) => {
@@ -88,26 +105,42 @@ function groupRowsByClient(rows) {
             ensure(row.client_livre).achats.push(row);
             return;
         }
-        const names = String(row.client_livre || '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
+        const names = clientNamesFromRow(row);
         if (!names.length) {
             ensure('—').regs.push(row);
             return;
         }
-        names.forEach((name) => ensure(name).regs.push(row));
+        // Un seul groupe (évite de dupliquer le même règlement sous plusieurs clients)
+        ensure(names[0]).regs.push(row);
     });
 
     const flat = [];
     let running = 0;
+    const pushRow = (row) => {
+        const debit = Number(row.debit) || 0;
+        const credit = Number(row.credit_effectif ?? row.credit) || 0;
+        running = Math.round((running + debit - credit) * 100) / 100;
+        flat.push({ kind: 'row', row: { ...row, solde: running } });
+    };
+
     [...groups.values()].forEach((group) => {
         flat.push({ kind: 'header', name: group.name });
-        [...group.achats, ...group.regs].forEach((row) => {
-            const debit = Number(row.debit) || 0;
-            const credit = Number(row.credit_effectif ?? row.credit) || 0;
-            running = Math.round((running + debit - credit) * 100) / 100;
-            flat.push({ kind: 'row', row: { ...row, solde: running } });
+        const usedRegs = new Set();
+
+        // Chaque bon d'achat, puis immédiatement ses règlements
+        group.achats.forEach((achat) => {
+            pushRow(achat);
+            group.regs.forEach((reg, idx) => {
+                if (usedRegs.has(idx)) return;
+                if (!regMatchesBon(reg, achat.numero_bn)) return;
+                usedRegs.add(idx);
+                pushRow(reg);
+            });
+        });
+
+        group.regs.forEach((reg, idx) => {
+            if (usedRegs.has(idx)) return;
+            pushRow(reg);
         });
     });
     return flat;
