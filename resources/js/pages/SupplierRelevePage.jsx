@@ -384,7 +384,8 @@ export default function SupplierRelevePage() {
     }, [load]);
 
     useEffect(() => {
-        if (bootstrapped.current) return;
+        const key = params.toString();
+        if (!key || bootstrapped.current === key) return;
         const clientsParam = params.getAll('client_livres[]').concat(params.getAll('client_livres'));
         const single = params.get('client_livre');
         const client_livres = clientsParam.length
@@ -397,7 +398,7 @@ export default function SupplierRelevePage() {
             client_livres,
         };
         if (!next.date_from && !next.date_to && !next.supplier_id && !next.client_livres.length) return;
-        bootstrapped.current = true;
+        bootstrapped.current = key;
         setFilters(next);
         setApplied(next);
     }, [params]);

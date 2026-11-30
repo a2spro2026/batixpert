@@ -56,19 +56,27 @@ export function WorkspaceProvider({ children }) {
         const next = normalizePath(path);
         if (!next || next === '/') return false;
 
-        let added = false;
+        let opened = false;
         setPanes((current) => {
             const base = next.split('?')[0];
-            if (current.some((pane) => pane.path.split('?')[0] === base)) {
-                return current;
+            const existing = current.findIndex((pane) => pane.path.split('?')[0] === base);
+            if (existing >= 0) {
+                if (current[existing].path === next) {
+                    opened = true;
+                    return current;
+                }
+                opened = true;
+                const copy = [...current];
+                copy[existing] = { ...copy[existing], path: next };
+                return copy;
             }
             if (current.length >= MAX_EXTRA_PANES) {
                 return current;
             }
-            added = true;
+            opened = true;
             return [...current, { id: nextPaneId(), path: next }];
         });
-        return added;
+        return opened;
     }, []);
 
     const requestAddPane = useCallback(() => {
@@ -177,4 +185,9 @@ export function useWorkspace() {
         throw new Error('useWorkspace must be used within WorkspaceProvider');
     }
     return ctx;
+}
+
+/** Safe hors WorkspaceProvider (ex. panneau latéral MemoryRouter). */
+export function useWorkspaceOptional() {
+    return useContext(WorkspaceContext);
 }

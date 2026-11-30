@@ -4,6 +4,7 @@ import { Printer, X, RefreshCw, FileText } from 'lucide-react';
 import api from '../lib/api';
 import { downloadPdf, openPrintPreview } from '../lib/printDocument';
 import { useAuth } from '../contexts/AuthContext';
+import { useWorkspaceOptional } from '../contexts/WorkspaceContext';
 import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
 
 const emptyFilters = {
@@ -209,9 +210,24 @@ function printOptions(filters) {
     };
 }
 
+function buildRelevePath(row, mois) {
+    const qs = new URLSearchParams();
+    if (row.supplier_id) qs.set('supplier_id', String(row.supplier_id));
+    if (row.client && row.client !== '—') qs.append('client_livres', row.client);
+    if (mois && /^\d{4}-\d{2}$/.test(mois)) {
+        const [year, month] = mois.split('-').map(Number);
+        const lastDay = new Date(year, month, 0).getDate();
+        qs.set('date_from', `${mois}-01`);
+        qs.set('date_to', `${mois}-${String(lastDay).padStart(2, '0')}`);
+    }
+    const query = qs.toString();
+    return query ? `/fournisseurs/releve-compte?${query}` : '/fournisseurs/releve-compte';
+}
+
 export default function SupplierReliquatPage() {
     const visibility = usePageVisibility({ actions: true, kpi: false, filters: true });
     const navigate = useNavigate();
+    const workspace = useWorkspaceOptional();
     const { user } = useAuth();
     const [filters, setFilters] = useState(emptyFilters);
     const [suppliers, setSuppliers] = useState([]);
@@ -284,6 +300,12 @@ export default function SupplierReliquatPage() {
         downloadPdf(printHtml(), printOptions(filters))
             .catch(() => window.alert('Impossible de générer le PDF.'))
             .finally(() => setPdfBusy(false));
+    };
+
+    const openReleveDetail = (row) => {
+        const path = buildRelevePath(row, filters.mois);
+        if (workspace?.openSide?.(path)) return;
+        navigate(path);
     };
 
     return (
@@ -379,7 +401,19 @@ export default function SupplierReliquatPage() {
                                 ))
                             ) : rows.length ? (
                                 rows.map((row) => (
-                                    <tr key={`${row.supplier_id}-${row.client_id || row.client}`} className="hover:bg-orange-50/40 dark:hover:bg-slate-800/40">
+                                    <tr
+                                        key={`${row.supplier_id}-${row.client_id || row.client}`}
+                                        onClick={() => openReleveDetail(row)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                e.preventDefault();
+                                                openReleveDetail(row);
+                                            }
+                                        }}
+                                        tabIndex={0}
+                                        title="Ouvrir le relevé de compte fournisseur"
+                                        className="cursor-pointer hover:bg-orange-50/60 dark:hover:bg-slate-800/60 focus:outline-none focus:bg-orange-50 dark:focus:bg-slate-800"
+                                    >
                                         <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 dark:text-slate-300">{row.supplier_id ?? '—'}</td>
                                         <td className="px-3 py-2.5 text-center font-medium text-slate-800 dark:text-white">{row.fournisseur || '—'}</td>
                                         <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 dark:text-slate-300">{row.client_id ?? '—'}</td>
