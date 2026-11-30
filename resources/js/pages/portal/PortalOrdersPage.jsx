@@ -95,7 +95,7 @@ function ViewModal({ row, onClose }) {
                         </div>
                         <div className="min-w-0 text-right">
                             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Fournisseur</p>
-                            <p className="text-[13px] font-medium truncate">{row.fournisseur || '—'}</p>
+                            <p className="portal-supplier-glow text-[13px] truncate" title={row.fournisseur || ''}>{row.fournisseur || '—'}</p>
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -173,7 +173,10 @@ function PaymentsPanel({ order, onClose }) {
                     <div className="min-w-0">
                         <p className="text-[10px] uppercase text-emerald-100">Règlements du bon</p>
                         <h3 className="font-bold truncate">{order.reference}</h3>
-                        <p className="text-xs text-emerald-100 mt-0.5">{order.order_date || '—'} · {order.fournisseur || '—'}</p>
+                        <p className="text-xs text-emerald-100 mt-0.5">
+                            {order.order_date || '—'} ·{' '}
+                            <span className="portal-supplier-glow">{order.fournisseur || '—'}</span>
+                        </p>
                     </div>
                     <button type="button" onClick={onClose} className="p-2 rounded-lg bg-white/15" aria-label="Fermer">
                         <X className="w-4 h-4" />
@@ -181,6 +184,10 @@ function PaymentsPanel({ order, onClose }) {
                 </div>
 
                 <div className="p-4 space-y-3">
+                    <div className="rounded-xl border border-amber-300/70 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-950/30 px-3 py-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700/80 dark:text-amber-300/80">Date échéance</p>
+                        <p className="portal-echeance-glow text-base tabular-nums mt-0.5">{order.echeance || '—'}</p>
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
                         <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
                             <p className="text-[10px] uppercase text-slate-400">Total affecté</p>
@@ -214,7 +221,7 @@ function PaymentsPanel({ order, onClose }) {
                                             <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 tabular-nums">{row.payment_date || '—'}</p>
                                         </div>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-2">
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                         <div>
                                             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Type</p>
                                             <p className="text-[13px] font-medium text-slate-800 dark:text-slate-100">{row.reglement || '—'}</p>
@@ -222,6 +229,10 @@ function PaymentsPanel({ order, onClose }) {
                                         <div>
                                             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">N°</p>
                                             <p className="text-[13px] font-medium text-slate-800 dark:text-slate-100 truncate">{row.numero || '—'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Échéance</p>
+                                            <p className="portal-echeance-glow text-[13px] tabular-nums">{row.date_decaissement || '—'}</p>
                                         </div>
                                         <div>
                                             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Affecté</p>
@@ -257,7 +268,7 @@ function OrderMobileCard({ row, onOpen, onPayments }) {
                     </div>
                     <div className="min-w-0 text-right">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Fournisseur</p>
-                        <p className="text-[13px] font-medium text-slate-800 dark:text-slate-100 truncate">{row.fournisseur || '—'}</p>
+                        <p className="portal-supplier-glow text-[13px] truncate" title={row.fournisseur || ''}>{row.fournisseur || '—'}</p>
                     </div>
                 </div>
 
@@ -384,7 +395,9 @@ export default function PortalOrdersPage() {
                                 <tr key={row.id} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40">
                                     <td className="px-3 py-2.5 text-center font-mono font-bold text-brand-navy dark:text-orange-400">{row.reference}</td>
                                     <td className="px-3 py-2.5 text-center">{row.order_date || '—'}</td>
-                                    <td className="px-3 py-2.5 text-center">{row.fournisseur || '—'}</td>
+                                    <td className="px-3 py-2.5 text-center">
+                                        <span className="portal-supplier-glow">{row.fournisseur || '—'}</span>
+                                    </td>
                                     <td className="px-3 py-2.5 text-center">{row.city || '—'}</td>
                                     <td className="px-3 py-2.5 text-center tabular-nums font-bold underline decoration-2 underline-offset-2">{formatMontant(row.montant)}</td>
                                     <td className="px-3 py-2.5 text-center tabular-nums font-bold text-red-600 dark:text-red-400">{formatMontant(row.solde)}</td>
