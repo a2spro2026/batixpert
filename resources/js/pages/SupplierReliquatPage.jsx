@@ -213,7 +213,8 @@ function printOptions(filters) {
 function buildRelevePath(row, mois) {
     const qs = new URLSearchParams();
     if (row.supplier_id) qs.set('supplier_id', String(row.supplier_id));
-    if (row.client && row.client !== '—') qs.append('client_livres', row.client);
+    if (row.client_id) qs.set('client_id', String(row.client_id));
+    if (row.client && row.client !== '—') qs.set('client_livres', row.client);
     if (mois && /^\d{4}-\d{2}$/.test(mois)) {
         const [year, month] = mois.split('-').map(Number);
         const lastDay = new Date(year, month, 0).getDate();

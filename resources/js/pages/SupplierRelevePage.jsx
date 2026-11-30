@@ -14,8 +14,13 @@ const emptyFilters = {
     date_from: '',
     date_to: '',
     supplier_id: '',
+    client_id: '',
     client_livres: [],
 };
+
+function normalizeClientKey(name) {
+    return String(name || '').trim().toLowerCase().replace(/\s+/g, '');
+}
 
 const columns = [
     'Opération', 'Date', 'N° Bn', 'Client Livré', 'Ville Liv', 'Qte',
@@ -61,10 +66,6 @@ function clientOptionId(option) {
 }
 
 /** Groupe : chaque client, ses achats puis ses règlements en dessous. */
-function normalizeClientKey(name) {
-    return String(name || '').trim().toLowerCase().replace(/\s+/g, '');
-}
-
 function preferClientLabel(current, candidate) {
     if (!current) return candidate;
     const curSpaces = (current.match(/ /g) || []).length;
@@ -286,7 +287,8 @@ export default function SupplierRelevePage() {
         if (applied.date_from) params.date_from = applied.date_from;
         if (applied.date_to) params.date_to = applied.date_to;
         if (applied.supplier_id) params.supplier_id = applied.supplier_id;
-        if (applied.client_livres?.length) params.client_livres = applied.client_livres;
+        if (applied.client_id) params.client_id = applied.client_id;
+        if (applied.client_livres?.length) params.client_livres = applied.client_livres.join(',');
 
         api.get('/supplier-releve', { params })
             .then((r) => {
@@ -337,12 +339,33 @@ export default function SupplierRelevePage() {
     }, [filters.supplier_id]);
 
     useEffect(() => {
+        if (!clientOptions.length) return;
+
+        const resolveName = (name) => {
+            const exact = clientOptions.find((o) => clientOptionName(o) === name);
+            if (exact) return clientOptionName(exact);
+            const key = normalizeClientKey(name);
+            if (!key) return name;
+            const fuzzy = clientOptions.find((o) => normalizeClientKey(clientOptionName(o)) === key);
+            return fuzzy ? clientOptionName(fuzzy) : name;
+        };
+
+        const resolveList = (list) => {
+            if (!list?.length) return list;
+            const next = [...new Set(list.map(resolveName).filter(Boolean))];
+            if (next.length === list.length && next.every((n, i) => n === list[i])) return list;
+            return next;
+        };
+
         setFilters((f) => {
-            if (!f.client_livres?.length || !clientOptions.length) return f;
-            const allowed = new Set(clientOptions.map(clientOptionName));
-            const next = f.client_livres.filter((name) => allowed.has(name));
-            if (next.length === f.client_livres.length) return f;
+            const next = resolveList(f.client_livres);
+            if (next === f.client_livres) return f;
             return { ...f, client_livres: next };
+        });
+        setApplied((a) => {
+            const next = resolveList(a.client_livres);
+            if (next === a.client_livres) return a;
+            return { ...a, client_livres: next };
         });
     }, [clientOptions]);
 
@@ -395,9 +418,10 @@ export default function SupplierRelevePage() {
             date_from: params.get('date_from') || '',
             date_to: params.get('date_to') || '',
             supplier_id: params.get('supplier_id') || '',
+            client_id: params.get('client_id') || '',
             client_livres,
         };
-        if (!next.date_from && !next.date_to && !next.supplier_id && !next.client_livres.length) return;
+        if (!next.date_from && !next.date_to && !next.supplier_id && !next.client_id && !next.client_livres.length) return;
         bootstrapped.current = key;
         setFilters(next);
         setApplied(next);

@@ -241,29 +241,34 @@ class SupplierReleveApiController extends Controller
     /** @return list<string> */
     private function resolveClientLivres(Request $request): array
     {
+        $selected = [];
+
         $raw = $request->input('client_livres', $request->input('client_livre'));
         if (is_array($raw)) {
             $selected = collect($raw)
                 ->map(fn ($v) => trim((string) $v))
                 ->filter()
-                ->unique()
                 ->values()
                 ->all();
-        } else {
+        } elseif ($raw !== null && $raw !== '') {
             $single = trim((string) $raw);
-            if ($single === '') {
-                return [];
-            }
-
             $selected = str_contains($single, ',')
                 ? collect(explode(',', $single))
                     ->map(fn ($v) => trim($v))
                     ->filter()
-                    ->unique()
                     ->values()
                     ->all()
                 : [$single];
         }
+
+        if ($request->filled('client_id')) {
+            $client = Client::query()->find($request->input('client_id'));
+            if ($client?->name) {
+                $selected[] = $client->name;
+            }
+        }
+
+        $selected = collect($selected)->filter()->unique()->values()->all();
 
         return $this->expandClientLivreVariants($selected);
     }
