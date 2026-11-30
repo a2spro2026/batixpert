@@ -237,60 +237,118 @@ function StatusMark({ active, tone }) {
     );
 }
 
+function escapePrint(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
 function buildPrintHtml(rows, summary, filtersLabel) {
-    const body = rows.map((row) => `<tr>
-        <td>${row.operation || '—'}</td>
-        <td>${row.date || '—'}</td>
-        <td>${row.numero_bn || '—'}</td>
-        <td>${row.client_livre || '—'}</td>
-        <td>${row.ville_liv || '—'}</td>
-        <td>${formatQty(row.qte)}</td>
-        <td>${formatMontant(row.debit)}</td>
-        <td>${formatMontant(row.credit)}</td>
-        <td>${(Number(row.solde) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-        <td>${row.type_reg || '—'}</td>
-        <td>${row.numero_reg || '—'}</td>
-        <td>${row.nom_tire || '—'}</td>
-        <td>${row.date_encaiss || '—'}</td>
+    // Même organisation que l'écran : chaque bon suivi de ses règlements
+    const grouped = groupRowsByClient(rows);
+    const body = grouped.map((entry) => {
+        const row = entry.row;
+        const isAchat = row.operation === 'Achat';
+        return `<tr class="${isAchat ? 'achat' : 'reg'}">
+        <td>${escapePrint(row.operation || '—')}</td>
+        <td>${escapePrint(row.date || '—')}</td>
+        <td>${escapePrint(row.numero_bn || '—')}</td>
+        <td>${escapePrint(row.client_livre || '—')}</td>
+        <td>${escapePrint(row.ville_liv || '—')}</td>
+        <td>${escapePrint(formatQty(row.qte))}</td>
+        <td class="debit">${escapePrint(formatMontant(row.debit))}</td>
+        <td class="credit">${escapePrint(formatMontant(row.credit))}</td>
+        <td class="solde">${(Number(row.solde) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td>${escapePrint(row.type_reg || '—')}</td>
+        <td>${escapePrint(row.numero_reg || '—')}</td>
+        <td>${escapePrint(row.nom_tire || '—')}</td>
+        <td>${escapePrint(row.date_encaiss || '—')}</td>
         <td>${row.paye ? 'Oui' : '—'}</td>
         <td>${row.devalide ? 'Oui' : '—'}</td>
         <td>${row.impaye ? 'Oui' : '—'}</td>
         <td>${row.reporte ? 'Oui' : '—'}</td>
-    </tr>`).join('');
+    </tr>`;
+    }).join('');
+
+    const money = (v) => (Number(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relevé Compte Fournisseur</title>
 <style>
-body{font-family:Arial,sans-serif;padding:24px;color:#1e293b;font-size:11px}
-h1{color:#1e3a5f;font-size:20px;margin:0 0 4px}
-.sub{color:#64748b;margin-bottom:12px}
-.cards{display:flex;gap:10px;margin:12px 0 16px}
-.card{flex:1;padding:10px;border-radius:8px;color:#fff;font-weight:700}
-table{width:100%;border-collapse:collapse}
-th,td{border:1px solid #e2e8f0;padding:5px 4px;text-align:center}
-th{background:#f1f5f9;font-size:9px;text-transform:uppercase}
+@page{size:A4 landscape;margin:8mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:"Segoe UI",Arial,sans-serif;padding:16px;color:#1e293b;font-size:10px}
+h1{color:#1e3a5f;font-size:18px;margin:0 0 4px}
+.sub{color:#64748b;margin:0 0 12px;font-size:11px}
+.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:0 0 14px}
+.card{padding:8px 10px;border-radius:8px;color:#fff}
+.card label{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.06em;opacity:.85;font-weight:700}
+.card div{font-size:12px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{border:1px solid #e2e8f0;padding:4px 3px;text-align:center}
+th{background:#1e3a5f;color:#fff;font-size:8px;text-transform:uppercase;letter-spacing:.04em}
+tr.achat td{background:#eff6ff}
+tr.reg td{background:#f0fdf4}
+td.debit{color:#dc2626;font-weight:700}
+td.credit{color:#059669;font-weight:700}
+td.solde{color:#ea580c;font-weight:800}
+.note{margin-top:8px;font-size:9px;color:#64748b}
 </style></head><body>
 <h1>BATIXPERT — Relevé de compte fournisseur</h1>
-<p class="sub">${filtersLabel}</p>
+<p class="sub">${escapePrint(filtersLabel)}</p>
 <div class="cards">
-<div class="card" style="background:#dc2626">Imp : ${(Number(summary.total_imp) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })}</div>
-<div class="card" style="background:#7c3aed">Déva : ${(Number(summary.total_deva) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })}</div>
-<div class="card" style="background:#d97706">Repo : ${(Number(summary.total_repo) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })}</div>
+<div class="card" style="background:#dc2626"><label>Impayé</label><div>${money(summary.total_imp)}</div></div>
+<div class="card" style="background:#7c3aed"><label>Dévalidé</label><div>${money(summary.total_deva)}</div></div>
+<div class="card" style="background:#d97706"><label>Reporté</label><div>${money(summary.total_repo)}</div></div>
+<div class="card" style="background:#1e3a5f"><label>Débit</label><div>${money(summary.total_debit)}</div></div>
+<div class="card" style="background:#059669"><label>Crédit</label><div>${money(summary.total_credit)}</div></div>
+<div class="card" style="background:#ea580c"><label>Solde</label><div>${money(summary.solde)}</div></div>
 </div>
 <table>
 <thead><tr>${columns.map((c) => `<th>${c}</th>`).join('')}</tr></thead>
-<tbody>${body || '<tr><td colspan="17">Aucune opération</td></tr>'}</tbody>
+<tbody>${body || `<tr><td colspan="${columns.length}">Aucune opération</td></tr>`}</tbody>
 </table>
+<p class="note">${grouped.length} ligne(s) — bons d'achat suivis de leurs règlements — historique complet du client.</p>
 </body></html>`;
 }
 
 const RELEVE_PRINT_OPTIONS = { title: 'Relevé de compte fournisseur', filename: 'releve-compte-fournisseur', orientation: 'landscape', width: 1400 };
 
-function openPrintable(rows, summary, filtersLabel) {
-    openPrintPreview(buildPrintHtml(rows, summary, filtersLabel), RELEVE_PRINT_OPTIONS);
+function summaryFromMeta(meta = {}) {
+    return {
+        total_imp: Number(meta.total_imp) || 0,
+        total_deva: Number(meta.total_deva) || 0,
+        total_repo: Number(meta.total_repo) || 0,
+        total_debit: Number(meta.total_debit) || 0,
+        total_credit: Number(meta.total_credit) || 0,
+        total_encaisse: Number(meta.total_encaisse) || 0,
+        total_coffre: Number(meta.total_coffre) || 0,
+        solde: Number(meta.solde) || 0,
+        total_qte: Number(meta.total_qte) || 0,
+    };
 }
 
-function exportPdf(rows, summary, filtersLabel) {
-    return downloadPdf(buildPrintHtml(rows, summary, filtersLabel), { ...RELEVE_PRINT_OPTIONS, share: true });
+/** Pour impression : tout l'historique du client (sans filtre de dates). */
+async function fetchFullClientReleve(applied) {
+    const params = {};
+    if (applied.supplier_id) params.supplier_id = applied.supplier_id;
+    if (applied.client_id) params.client_id = applied.client_id;
+    if (applied.client_livres?.length) params.client_livres = applied.client_livres.join(',');
+
+    const hasClient = Boolean(applied.client_id || applied.client_livres?.length);
+    // Sans client ciblé, on conserve la période affichée à l'écran
+    if (!hasClient) {
+        if (applied.date_from) params.date_from = applied.date_from;
+        if (applied.date_to) params.date_to = applied.date_to;
+    }
+
+    const r = await api.get('/supplier-releve', { params });
+    return {
+        rows: r.data.data ?? [],
+        summary: summaryFromMeta(r.data.meta),
+        fullHistory: hasClient,
+    };
 }
 
 export default function SupplierRelevePage() {
@@ -529,6 +587,31 @@ export default function SupplierRelevePage() {
         applied.client_livres?.length ? `Clients : ${applied.client_livres.join(', ')}` : null,
     ].filter(Boolean).join(' · ');
 
+    const buildPrintLabel = (fullHistory) => [
+        fullHistory ? 'Historique complet' : (applied.date_from ? `Du ${applied.date_from}` : null),
+        fullHistory ? null : (applied.date_to ? `au ${applied.date_to}` : null),
+        supplierName,
+        applied.client_livres?.length ? `Client : ${applied.client_livres.join(', ')}` : null,
+    ].filter(Boolean).join(' · ');
+
+    const runPrintOrPdf = async (asPdf) => {
+        setPdfBusy(true);
+        try {
+            const { rows: printRows, summary: printSummary, fullHistory } = await fetchFullClientReleve(applied);
+            const label = buildPrintLabel(fullHistory);
+            const html = buildPrintHtml(printRows, printSummary, label);
+            if (asPdf) {
+                await downloadPdf(html, { ...RELEVE_PRINT_OPTIONS, share: true });
+            } else {
+                openPrintPreview(html, RELEVE_PRINT_OPTIONS);
+            }
+        } catch {
+            window.alert(asPdf ? 'Impossible de générer le PDF.' : 'Impossible de préparer l\'impression.');
+        } finally {
+            setPdfBusy(false);
+        }
+    };
+
     return (
         <div className="flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden gap-2.5 sm:gap-3">
             <div className={`shrink-0 space-y-2.5 lg:space-y-3 bg-slate-50 dark:bg-slate-950 ${visibility.showFilters ? 'overflow-visible relative z-20' : ''}`}>
@@ -543,18 +626,18 @@ export default function SupplierRelevePage() {
                             <button
                                 type="button"
                                 disabled={pdfBusy || loading}
-                                onClick={() => {
-                                    setPdfBusy(true);
-                                    exportPdf(rows, summary, filtersLabel)
-                                        .catch(() => window.alert('Impossible de générer le PDF.'))
-                                        .finally(() => setPdfBusy(false));
-                                }}
+                                onClick={() => runPrintOrPdf(true)}
                                 className="btn-primary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center"
                             >
                                 <FileText className="w-3.5 h-3.5" /> {pdfBusy ? 'PDF…' : 'Envoyer PDF'}
                             </button>
-                            <button type="button" onClick={() => openPrintable(rows, summary, filtersLabel)} className="btn-secondary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center">
-                                <Printer className="w-3.5 h-3.5" /> Imprimer
+                            <button
+                                type="button"
+                                disabled={pdfBusy || loading}
+                                onClick={() => runPrintOrPdf(false)}
+                                className="btn-secondary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center"
+                            >
+                                <Printer className="w-3.5 h-3.5" /> {pdfBusy ? '…' : 'Imprimer'}
                             </button>
                             <button type="button" onClick={() => navigate('/')} className="btn-muted text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center">
                                 <X className="w-3.5 h-3.5" /> Fermer
