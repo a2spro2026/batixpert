@@ -18,8 +18,53 @@ const emptyFilters = {
     client_livres: [],
 };
 
+const RELEVE_BOOTSTRAP_KEY = 'batixpert_supplier_releve_bootstrap';
+
 function normalizeClientKey(name) {
     return String(name || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function readReleveBootstrap() {
+    try {
+        const raw = sessionStorage.getItem(RELEVE_BOOTSTRAP_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') return null;
+        return {
+            date_from: data.date_from || '',
+            date_to: data.date_to || '',
+            supplier_id: data.supplier_id ? String(data.supplier_id) : '',
+            client_id: data.client_id ? String(data.client_id) : '',
+            client_livres: Array.isArray(data.client_livres)
+                ? data.client_livres.map((n) => String(n).trim()).filter(Boolean)
+                : (data.client_livre ? [String(data.client_livre).trim()] : []),
+        };
+    } catch {
+        return null;
+    }
+}
+
+function clearReleveBootstrap() {
+    try {
+        sessionStorage.removeItem(RELEVE_BOOTSTRAP_KEY);
+    } catch {
+        /* ignore */
+    }
+}
+
+function filtersFromSearchParams(params) {
+    const clientsParam = params.getAll('client_livres[]').concat(params.getAll('client_livres'));
+    const single = params.get('client_livre');
+    const client_livres = clientsParam.length
+        ? clientsParam.filter(Boolean)
+        : (single ? [single] : []);
+    return {
+        date_from: params.get('date_from') || '',
+        date_to: params.get('date_to') || '',
+        supplier_id: params.get('supplier_id') || '',
+        client_id: params.get('client_id') || '',
+        client_livres,
+    };
 }
 
 const columns = [
@@ -252,8 +297,34 @@ export default function SupplierRelevePage() {
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const bootstrapped = useRef(false);
-    const [filters, setFilters] = useState(emptyFilters);
-    const [applied, setApplied] = useState(emptyFilters);
+    const initialRef = useRef(null);
+    if (initialRef.current === null) {
+        const fromStorage = readReleveBootstrap();
+        if (fromStorage && (fromStorage.supplier_id || fromStorage.client_id || fromStorage.client_livres.length)) {
+            initialRef.current = { ...emptyFilters, ...fromStorage };
+        } else {
+            const fromUrl = filtersFromSearchParams(params);
+            if (fromUrl.supplier_id || fromUrl.client_id || fromUrl.client_livres.length || fromUrl.date_from || fromUrl.date_to) {
+                initialRef.current = { ...emptyFilters, ...fromUrl };
+            } else {
+                initialRef.current = emptyFilters;
+            }
+        }
+        if (
+            initialRef.current.supplier_id
+            || initialRef.current.client_id
+            || initialRef.current.client_livres.length
+            || initialRef.current.date_from
+            || initialRef.current.date_to
+        ) {
+            bootstrapped.current = params.toString() || 'storage';
+        }
+    }
+    const [filters, setFilters] = useState(initialRef.current);
+    const [applied, setApplied] = useState(initialRef.current);
+    useEffect(() => {
+        clearReleveBootstrap();
+    }, []);
     const [suppliers, setSuppliers] = useState([]);
     const [clientOptions, setClientOptions] = useState([]);
     const [clientsOpen, setClientsOpen] = useState(false);

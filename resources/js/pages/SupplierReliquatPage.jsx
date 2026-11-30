@@ -210,17 +210,32 @@ function printOptions(filters) {
     };
 }
 
-function buildRelevePath(row, mois) {
-    const qs = new URLSearchParams();
-    if (row.supplier_id) qs.set('supplier_id', String(row.supplier_id));
-    if (row.client_id) qs.set('client_id', String(row.client_id));
-    if (row.client && row.client !== '—') qs.set('client_livres', row.client);
+export const RELEVE_BOOTSTRAP_KEY = 'batixpert_supplier_releve_bootstrap';
+
+function buildReleveBootstrap(row, mois) {
+    const bootstrap = {
+        supplier_id: row.supplier_id ? String(row.supplier_id) : '',
+        client_id: row.client_id ? String(row.client_id) : '',
+        client_livres: (row.client && row.client !== '—') ? [row.client] : [],
+        date_from: '',
+        date_to: '',
+    };
     if (mois && /^\d{4}-\d{2}$/.test(mois)) {
         const [year, month] = mois.split('-').map(Number);
         const lastDay = new Date(year, month, 0).getDate();
-        qs.set('date_from', `${mois}-01`);
-        qs.set('date_to', `${mois}-${String(lastDay).padStart(2, '0')}`);
+        bootstrap.date_from = `${mois}-01`;
+        bootstrap.date_to = `${mois}-${String(lastDay).padStart(2, '0')}`;
     }
+    return bootstrap;
+}
+
+function buildRelevePath(bootstrap) {
+    const qs = new URLSearchParams();
+    if (bootstrap.supplier_id) qs.set('supplier_id', bootstrap.supplier_id);
+    if (bootstrap.client_id) qs.set('client_id', bootstrap.client_id);
+    (bootstrap.client_livres || []).forEach((name) => qs.append('client_livres', name));
+    if (bootstrap.date_from) qs.set('date_from', bootstrap.date_from);
+    if (bootstrap.date_to) qs.set('date_to', bootstrap.date_to);
     const query = qs.toString();
     return query ? `/fournisseurs/releve-compte?${query}` : '/fournisseurs/releve-compte';
 }
@@ -304,7 +319,13 @@ export default function SupplierReliquatPage() {
     };
 
     const openReleveDetail = (row) => {
-        const path = buildRelevePath(row, filters.mois);
+        const bootstrap = buildReleveBootstrap(row, filters.mois);
+        try {
+            sessionStorage.setItem(RELEVE_BOOTSTRAP_KEY, JSON.stringify(bootstrap));
+        } catch {
+            /* ignore quota / private mode */
+        }
+        const path = buildRelevePath(bootstrap);
         if (workspace?.openSide?.(path)) return;
         navigate(path);
     };

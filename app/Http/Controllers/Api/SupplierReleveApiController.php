@@ -72,15 +72,20 @@ class SupplierReleveApiController extends Controller
         $supplierId = $request->supplier_id;
         $clientLivres = $this->resolveClientLivres($request);
 
+        $clientKeys = collect($clientLivres)
+            ->map(fn (string $name) => $this->normalizeClientLivreKey($name))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         $orders = PurchaseOrder::query()
             ->with(['supplier', 'items'])
             ->where('status', '!=', 'annule')
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
             ->when($dateFrom, fn ($q, $d) => $q->whereDate('order_date', '>=', $d))
             ->when($dateTo, fn ($q, $d) => $q->whereDate('order_date', '<=', $d))
-            ->when(count($clientLivres) > 0, function ($q) use ($clientLivres) {
-                $q->whereIn('client_livre', $clientLivres);
-            })
+            ->when(count($clientKeys) > 0, fn ($q) => $this->constrainClientLivre($q, $clientLivres, $clientKeys))
             ->orderBy('order_date')
             ->orderBy('id')
             ->get();
@@ -90,9 +95,9 @@ class SupplierReleveApiController extends Controller
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
             ->when($dateFrom, fn ($q, $d) => $q->whereDate('payment_date', '>=', $d))
             ->when($dateTo, fn ($q, $d) => $q->whereDate('payment_date', '<=', $d))
-            ->when(count($clientLivres) > 0, function ($q) use ($clientLivres) {
-                $q->whereHas('allocations.purchaseOrder', function ($oq) use ($clientLivres) {
-                    $oq->whereIn('client_livre', $clientLivres);
+            ->when(count($clientKeys) > 0, function ($q) use ($clientLivres, $clientKeys) {
+                $q->whereHas('allocations.purchaseOrder', function ($oq) use ($clientLivres, $clientKeys) {
+                    $this->constrainClientLivre($oq, $clientLivres, $clientKeys);
                 });
             })
             ->orderBy('payment_date')
@@ -134,6 +139,15 @@ class SupplierReleveApiController extends Controller
             $allocatedOrders = $payment->allocations
                 ->map(fn ($a) => $a->purchaseOrder)
                 ->filter();
+
+            if (count($clientKeys) > 0) {
+                $allocatedOrders = $allocatedOrders->filter(
+                    fn ($order) => in_array($this->normalizeClientLivreKey((string) ($order->client_livre ?? '')), $clientKeys, true)
+                );
+                if ($allocatedOrders->isEmpty()) {
+                    continue;
+                }
+            }
 
             $client = $allocatedOrders
                 ->pluck('client_livre')
@@ -281,6 +295,26 @@ class SupplierReleveApiController extends Controller
         $name = mb_strtolower(trim($name));
 
         return preg_replace('/\s+/u', '', $name) ?? $name;
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder  $query
+     * @param  list<string>  $clientLivres
+     * @param  list<string>  $clientKeys
+     */
+    private function constrainClientLivre($query, array $clientLivres, array $clientKeys): void
+    {
+        $query->where(function ($q) use ($clientLivres, $clientKeys) {
+            if ($clientLivres !== []) {
+                $q->whereIn('client_livre', $clientLivres);
+            }
+            foreach ($clientKeys as $key) {
+                $q->orWhereRaw(
+                    "REPLACE(LOWER(TRIM(COALESCE(client_livre, ''))), ' ', '') = ?",
+                    [$key]
+                );
+            }
+        });
     }
 
     /**
