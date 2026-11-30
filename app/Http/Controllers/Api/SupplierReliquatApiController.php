@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Client;
 use App\Models\PurchaseOrder;
 use App\Models\SupplierPayment;
 use App\Support\PaymentSettlement;
@@ -15,6 +16,7 @@ class SupplierReliquatApiController extends Controller
         $mois = (string) $request->input('mois', '');
         $supplierId = $request->input('supplier_id');
         $client = mb_strtolower(trim((string) $request->input('client', '')));
+        $clientKey = $client !== '' ? $this->normalizeClientKey($client) : '';
 
         $reglementsParBon = $this->reglementsParBon($supplierId);
 
@@ -31,38 +33,94 @@ class SupplierReliquatApiController extends Controller
             ->orderBy('id')
             ->get();
 
-        $rows = $orders
-            ->filter(fn (PurchaseOrder $o) => $client === ''
-                || mb_strtolower(trim((string) $o->client_livre)) === $client)
-            ->map(function (PurchaseOrder $o) use ($reglementsParBon) {
-                $montantBon = round((float) $o->total_ttc, 2);
-                $totalReg = round($reglementsParBon[$o->id] ?? 0, 2);
+        $clientsByNorm = Client::query()
+            ->get(['id', 'name'])
+            ->keyBy(fn (Client $c) => $this->normalizeClientKey($c->name));
 
-                return [
-                    'id' => $o->id,
-                    'date' => $o->order_date?->format('d/m/Y'),
-                    'date_raw' => $o->order_date?->format('Y-m-d'),
-                    'reference' => $o->reference,
-                    'supplier_id' => $o->supplier_id,
-                    'fournisseur' => $o->supplier?->name,
-                    'client' => $o->client_livre,
-                    'montant_bon' => $montantBon,
-                    'total_reg' => $totalReg,
-                    'reliquat' => round($totalReg - $montantBon, 2),
+        $groups = [];
+
+        foreach ($orders as $order) {
+            $clientName = trim((string) ($order->client_livre ?? ''));
+            $norm = $this->normalizeClientKey($clientName);
+
+            if ($clientKey !== '' && $norm !== $clientKey) {
+                continue;
+            }
+
+            $montantBon = round((float) $order->total_ttc, 2);
+            $totalReg = round($reglementsParBon[$order->id] ?? 0, 2);
+            $reliquat = round($totalReg - $montantBon, 2);
+
+            if ($reliquat <= 0.009) {
+                continue;
+            }
+
+            $key = ((int) $order->supplier_id).'|'.$norm;
+            if (! isset($groups[$key])) {
+                $matchedClient = $norm !== '' ? ($clientsByNorm->get($norm) ?? null) : null;
+                $preferredClientName = $clientName !== '' ? $clientName : ($matchedClient?->name ?? '—');
+
+                $groups[$key] = [
+                    'supplier_id' => $order->supplier_id,
+                    'fournisseur' => $order->supplier?->name,
+                    'client_id' => $matchedClient?->id,
+                    'client' => $preferredClientName,
+                    'total_ba' => 0.0,
+                    'total_reg' => 0.0,
+                    'reliquat' => 0.0,
+                    'bons' => 0,
                 ];
-            })
-            ->filter(fn (array $row) => $row['reliquat'] > 0.009)
-            ->values();
+            } else {
+                // Préférer le libellé client avec espaces (lecture plus claire)
+                $current = $groups[$key]['client'];
+                if (substr_count($clientName, ' ') > substr_count((string) $current, ' ')) {
+                    $groups[$key]['client'] = $clientName;
+                }
+            }
+
+            $groups[$key]['total_ba'] = round($groups[$key]['total_ba'] + $montantBon, 2);
+            $groups[$key]['total_reg'] = round($groups[$key]['total_reg'] + $totalReg, 2);
+            $groups[$key]['reliquat'] = round($groups[$key]['reliquat'] + $reliquat, 2);
+            $groups[$key]['bons']++;
+        }
+
+        $rows = collect($groups)
+            ->values()
+            ->sortBy([
+                ['fournisseur', 'asc'],
+                ['client', 'asc'],
+            ])
+            ->values()
+            ->map(function (array $row, int $index) {
+                return [
+                    'id' => $index + 1,
+                    'supplier_id' => $row['supplier_id'],
+                    'fournisseur' => $row['fournisseur'],
+                    'client_id' => $row['client_id'],
+                    'client' => $row['client'],
+                    'total_ba' => $row['total_ba'],
+                    'total_reg' => $row['total_reg'],
+                    'reliquat' => $row['reliquat'],
+                    'bons' => $row['bons'],
+                ];
+            });
 
         return response()->json([
             'data' => $rows,
             'meta' => [
                 'count' => $rows->count(),
-                'total_montant_bon' => round($rows->sum('montant_bon'), 2),
+                'total_montant_bon' => round($rows->sum('total_ba'), 2),
                 'total_reg' => round($rows->sum('total_reg'), 2),
                 'total_reliquat' => round($rows->sum('reliquat'), 2),
             ],
         ]);
+    }
+
+    private function normalizeClientKey(string $name): string
+    {
+        $name = mb_strtolower(trim($name));
+
+        return preg_replace('/\s+/u', '', $name) ?? $name;
     }
 
     /**

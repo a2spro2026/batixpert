@@ -19,7 +19,15 @@ const emptyTotals = {
     total_reliquat: 0,
 };
 
-const columns = ['Date', 'N° Bon', 'Fournisseur', 'Nom Client', 'Montant Bon', 'Total Rég', 'Total Reliquat'];
+const columns = [
+    'ID Fournisseur',
+    'Nom Fournisseur',
+    'ID Client',
+    'Nom Client',
+    'Total BA',
+    'Total Rég',
+    'Total Reliquat',
+];
 
 function formatMontant(value) {
     return (Number(value) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -66,25 +74,25 @@ function buildPrintHtml({ rows, totals, filters }) {
 
     const body = rows.map((row, idx) => `<tr>
         <td class="c muted">${idx + 1}</td>
-        <td class="c">${escapeHtml(row.date || '—')}</td>
-        <td class="c ref">${escapeHtml(row.reference || '—')}</td>
+        <td class="c">${escapeHtml(row.supplier_id ?? '—')}</td>
         <td>${escapeHtml(row.fournisseur || '—')}</td>
+        <td class="c">${escapeHtml(row.client_id ?? '—')}</td>
         <td>${escapeHtml(row.client || '—')}</td>
-        <td class="num">${formatMontant(row.montant_bon)}</td>
-        <td class="num">${formatMontant(row.total_reg)}</td>
-        <td class="num strong">${formatMontant(row.reliquat)}</td>
+        <td class="num ba">${formatMontant(row.total_ba)}</td>
+        <td class="num reg">${formatMontant(row.total_reg)}</td>
+        <td class="num rel">${formatMontant(row.reliquat)}</td>
     </tr>`).join('');
 
     return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <title>Etat Reliquat Fournisseur — ${escapeHtml(editedOn)}</title>
 <style>
-@page{size:A4 portrait;margin:14mm 12mm 16mm;
+@page{size:A4 landscape;margin:12mm 10mm 14mm;
   @bottom-left{content:"BatiXpert — Etat reliquat fournisseur";font:8px Arial,sans-serif;color:#94a3b8}
   @bottom-right{content:"Page " counter(page) " / " counter(pages);font:8px Arial,sans-serif;color:#94a3b8}}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 html,body{margin:0;padding:0}
 body{font-family:"Segoe UI",Arial,sans-serif;color:#1e293b;font-size:10.5px;background:#e2e8f0}
-.sheet{width:210mm;min-height:297mm;margin:0 auto;padding:14mm 12mm 16mm;background:#fff;box-shadow:0 10px 40px rgba(15,23,42,.18)}
+.sheet{width:297mm;min-height:210mm;margin:0 auto;padding:12mm 10mm 14mm;background:#fff;box-shadow:0 10px 40px rgba(15,23,42,.18)}
 .header{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:12px;border-bottom:3px solid #1e3a5f;position:relative}
 .header:after{content:"";position:absolute;left:0;bottom:-3px;width:90px;height:3px;background:#f97316}
 .brand{display:flex;align-items:center;gap:10px}
@@ -105,19 +113,22 @@ body{font-family:"Segoe UI",Arial,sans-serif;color:#1e293b;font-size:10.5px;back
 .kpi{border-radius:8px;padding:9px 10px;color:#fff}
 .kpi label{display:block;font-size:7.5px;text-transform:uppercase;letter-spacing:.1em;opacity:.85;font-weight:700}
 .kpi div{font-size:13px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
-.k1{background:#475569}.k2{background:#1e3a5f}.k3{background:#047857}.k4{background:#ea580c}
+.k1{background:#475569}.k2{background:#dc2626}.k3{background:#059669}.k4{background:#f97316}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 thead th{background:#1e3a5f;color:#fff;font-size:8px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;padding:7px 6px;text-align:left;border:1px solid #1e3a5f}
 thead th.num,thead th.c{text-align:center}
 tbody td{padding:6px;border-bottom:1px solid #e2e8f0;border-left:1px solid #f1f5f9;border-right:1px solid #f1f5f9}
 tbody tr:nth-child(even) td{background:#f8fafc}
 tbody tr{page-break-inside:avoid}
-td.c{text-align:center}td.num{text-align:right;white-space:nowrap}
-td.ref{font-family:Consolas,"Courier New",monospace;font-weight:700;color:#1e3a5f}
-td.muted{color:#94a3b8}td.strong{font-weight:800;color:#ea580c}
+td.c{text-align:center}td.num{text-align:right;white-space:nowrap;font-weight:700}
+td.ba{color:#dc2626}td.reg{color:#059669}
+td.rel{color:#f97316;font-weight:900;text-shadow:0 0 8px rgba(249,115,22,.45)}
+td.muted{color:#94a3b8}
 tfoot td{background:#0f172a;color:#fff;font-weight:800;padding:8px 6px;font-size:10.5px}
 tfoot td.label{text-align:right;text-transform:uppercase;letter-spacing:.08em;font-size:8.5px}
-tfoot td.hl{background:#ea580c}
+tfoot td.ba{color:#fecaca;background:#7f1d1d}
+tfoot td.reg{color:#a7f3d0;background:#064e3b}
+tfoot td.hl{background:#ea580c;color:#fff}
 .empty{text-align:center;padding:28px;color:#94a3b8;font-style:italic}
 .note{margin-top:10px;font-size:8.5px;color:#64748b;line-height:1.5}
 .signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px;page-break-inside:avoid}
@@ -140,7 +151,7 @@ tfoot td.hl{background:#ea580c}
     </div>
     <div class="doc">
       <div class="doc-title">Etat Reliquat Fournisseur</div>
-      <div class="doc-sub">Bons d'achat réglés dont le règlement dépasse le montant du bon</div>
+      <div class="doc-sub">Totaux BA / règlements / reliquat par fournisseur et client</div>
       <dl class="doc-meta">
         <dt>Édité le</dt><dd>${escapeHtml(editedOn)} à ${escapeHtml(editedAt)}</dd>
         ${filters.editedBy ? `<dt>Édité par</dt><dd>${escapeHtml(filters.editedBy)}</dd>` : ''}
@@ -155,27 +166,27 @@ tfoot td.hl{background:#ea580c}
   </div>
 
   <div class="kpis">
-    <div class="kpi k1"><label>Nombre de bons</label><div>${totals.count}</div></div>
-    <div class="kpi k2"><label>Montant des bons</label><div>${formatMontant(totals.total_montant_bon)}</div></div>
-    <div class="kpi k3"><label>Total règlements</label><div>${formatMontant(totals.total_reg)}</div></div>
-    <div class="kpi k4"><label>Total reliquat</label><div>${formatMontant(totals.total_reliquat)}</div></div>
+    <div class="kpi k1"><label>Lignes</label><div>${totals.count}</div></div>
+    <div class="kpi k2"><label>Total BA</label><div>${formatMontant(totals.total_montant_bon)}</div></div>
+    <div class="kpi k3"><label>Total Rég</label><div>${formatMontant(totals.total_reg)}</div></div>
+    <div class="kpi k4"><label>Total Reliquat</label><div>${formatMontant(totals.total_reliquat)}</div></div>
   </div>
 
   <table>
     <thead><tr>
       <th class="c" style="width:26px">#</th>
-      ${columns.map((c, i) => `<th class="${i >= 4 ? 'num' : i < 2 ? 'c' : ''}">${c}</th>`).join('')}
+      ${columns.map((c, i) => `<th class="${i >= 4 ? 'num' : i === 0 || i === 2 ? 'c' : ''}">${c}</th>`).join('')}
     </tr></thead>
-    <tbody>${body || `<tr><td colspan="${columns.length + 1}" class="empty">Aucun bon d'achat avec reliquat pour ces critères</td></tr>`}</tbody>
+    <tbody>${body || `<tr><td colspan="${columns.length + 1}" class="empty">Aucun reliquat pour ces critères</td></tr>`}</tbody>
     ${rows.length ? `<tfoot><tr>
-      <td colspan="5" class="label">Total — ${totals.count} bon(s)</td>
-      <td class="num">${formatMontant(totals.total_montant_bon)}</td>
-      <td class="num">${formatMontant(totals.total_reg)}</td>
+      <td colspan="5" class="label">Total — ${totals.count} ligne(s)</td>
+      <td class="num ba">${formatMontant(totals.total_montant_bon)}</td>
+      <td class="num reg">${formatMontant(totals.total_reg)}</td>
       <td class="num hl">${formatMontant(totals.total_reliquat)}</td>
     </tr></tfoot>` : ''}
   </table>
 
-  <p class="note">Total Rég : règlements effectifs affectés au bon, hors règlements impayés, dévalidés ou reportés. Total Reliquat : Total Rég − Montant Bon.</p>
+  <p class="note">Total BA : somme des bons d'achat avec reliquat. Total Rég : règlements effectifs (hors impayés / dévalidés / reportés). Total Reliquat : Total Rég − Total BA.</p>
 
   <div class="signatures">
     <div class="sign"><label>Établi par</label></div>
@@ -280,7 +291,7 @@ export default function SupplierReliquatPage() {
             <div className="shrink-0 space-y-3">
                 <PageVisibilityHeader
                     title="Etat reliquat fournisseur"
-                    subtitle="Bons d'achat réglés dont le règlement dépasse le montant du bon"
+                    subtitle="Totaux BA / règlements / reliquat par fournisseur et client"
                     visibility={visibility}
                 />
 
@@ -342,7 +353,7 @@ export default function SupplierReliquatPage() {
             <div className="flex-1 min-h-0 min-w-0 glass-card max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60 flex flex-col">
                 <div className="px-5 py-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-orange-700 border-b border-white/10 shrink-0 flex items-center justify-between">
                     <h3 className="text-sm font-bold text-white uppercase tracking-wide">Tableau Etat Reliquat</h3>
-                    <span className="text-[11px] font-semibold text-white/85 tabular-nums">{totals.count} bon(s)</span>
+                    <span className="text-[11px] font-semibold text-white/85 tabular-nums">{totals.count} ligne(s)</span>
                 </div>
                 <div className="flex-1 min-h-0 overflow-auto">
                     <table className="w-full text-sm min-w-[900px]">
@@ -368,20 +379,20 @@ export default function SupplierReliquatPage() {
                                 ))
                             ) : rows.length ? (
                                 rows.map((row) => (
-                                    <tr key={row.id} className="hover:bg-orange-50/40 dark:hover:bg-slate-800/40">
-                                        <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date || '—'}</td>
-                                        <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-brand-navy dark:text-orange-400">{row.reference}</td>
+                                    <tr key={`${row.supplier_id}-${row.client_id || row.client}`} className="hover:bg-orange-50/40 dark:hover:bg-slate-800/40">
+                                        <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 dark:text-slate-300">{row.supplier_id ?? '—'}</td>
                                         <td className="px-3 py-2.5 text-center font-medium text-slate-800 dark:text-white">{row.fournisseur || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 dark:text-slate-300">{row.client_id ?? '—'}</td>
                                         <td className="px-3 py-2.5 text-center text-slate-700 dark:text-slate-200">{row.client || '—'}</td>
-                                        <td className="px-3 py-2.5 text-center tabular-nums text-slate-700 dark:text-slate-200">{formatMontant(row.montant_bon)}</td>
-                                        <td className="px-3 py-2.5 text-center tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{formatMontant(row.total_reg)}</td>
-                                        <td className="px-3 py-2.5 text-center tabular-nums font-bold text-orange-600 dark:text-orange-400">{formatMontant(row.reliquat)}</td>
+                                        <td className="px-3 py-2.5 text-center tabular-nums font-semibold text-red-600 dark:text-red-400">{formatMontant(row.total_ba)}</td>
+                                        <td className="px-3 py-2.5 text-center tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">{formatMontant(row.total_reg)}</td>
+                                        <td className="px-3 py-2.5 text-center tabular-nums font-extrabold text-orange-500 dark:text-orange-400 drop-shadow-[0_0_8px_rgba(249,115,22,0.65)]">{formatMontant(row.reliquat)}</td>
                                     </tr>
                                 ))
                             ) : (
                                 <tr>
                                     <td colSpan={columns.length} className="px-4 py-12 text-center text-slate-400">
-                                        Aucun bon d&apos;achat avec reliquat pour ces critères
+                                        Aucun reliquat pour ces critères
                                     </td>
                                 </tr>
                             )}
@@ -390,9 +401,9 @@ export default function SupplierReliquatPage() {
                             <tfoot className="sticky bottom-0">
                                 <tr className="bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-600 font-bold">
                                     <td colSpan={4} className="px-3 py-3 text-right text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300">Total</td>
-                                    <td className="px-3 py-3 text-center tabular-nums text-slate-800 dark:text-white">{formatMontant(totals.total_montant_bon)}</td>
-                                    <td className="px-3 py-3 text-center tabular-nums text-emerald-700 dark:text-emerald-400">{formatMontant(totals.total_reg)}</td>
-                                    <td className="px-3 py-3 text-center tabular-nums text-orange-600 dark:text-orange-400">{formatMontant(totals.total_reliquat)}</td>
+                                    <td className="px-3 py-3 text-center tabular-nums text-red-600 dark:text-red-400">{formatMontant(totals.total_montant_bon)}</td>
+                                    <td className="px-3 py-3 text-center tabular-nums text-emerald-600 dark:text-emerald-400">{formatMontant(totals.total_reg)}</td>
+                                    <td className="px-3 py-3 text-center tabular-nums font-extrabold text-orange-500 dark:text-orange-400 drop-shadow-[0_0_8px_rgba(249,115,22,0.65)]">{formatMontant(totals.total_reliquat)}</td>
                                 </tr>
                             </tfoot>
                         )}
