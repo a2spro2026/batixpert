@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-    Plus, Eye, EyeOff, Pencil, Trash2, Printer, FileText, X, RefreshCw, Receipt, Upload, Image, Package,
+    Plus, Eye, Pencil, Trash2, Printer, FileText, X, RefreshCw, Receipt, Upload, Image, Package, Minus,
 } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
@@ -346,9 +346,12 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
-    const [stockVisible, setStockVisible] = useState(false);
     const [stockRows, setStockRows] = useState([]);
     const [stockLoading, setStockLoading] = useState(false);
+    const [stockBusyKey, setStockBusyKey] = useState('');
+    const [stockForm, setStockForm] = useState({ reference: '', designation: '', quantity: '1' });
+    const [stockFormOpen, setStockFormOpen] = useState(false);
+    const [stockError, setStockError] = useState('');
 
     const loadMeta = useCallback(() => {
         api.get('/supplier-invoices/meta').then((r) => setMeta(r.data ?? {})).catch(() => {});
@@ -462,7 +465,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
             closeModal();
             load();
             loadMeta();
-            if (stockVisible) loadStock();
+            if (depotFilter) loadStock();
         } catch (err) {
             setError(err.response?.data?.message || 'Erreur lors de l\'enregistrement');
         } finally {
@@ -476,13 +479,17 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
             await api.delete(`/supplier-invoices/${row.id}`);
             if (editingId === row.id) closeModal();
             load();
-            if (stockVisible) loadStock();
+            if (depotFilter) loadStock();
         } catch {
             setError('Impossible de supprimer cette facture');
         }
     };
 
-    const loadStock = async () => {
+    const loadStock = useCallback(async () => {
+        if (!depotFilter) {
+            setStockRows([]);
+            return;
+        }
         setStockLoading(true);
         try {
             const response = await api.get('/supplier-invoices/stock', { params: { depot: depotFilter } });
@@ -492,12 +499,70 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
         } finally {
             setStockLoading(false);
         }
+    }, [depotFilter]);
+
+    useEffect(() => {
+        if (depotFilter) loadStock();
+    }, [depotFilter, loadStock]);
+
+    const patchStockRow = (updated) => {
+        if (!updated?.article_key) {
+            loadStock();
+            return;
+        }
+        setStockRows((prev) => {
+            const idx = prev.findIndex((r) => r.article_key === updated.article_key);
+            if (idx < 0) return [...prev, updated];
+            const next = [...prev];
+            next[idx] = { ...next[idx], ...updated };
+            return next;
+        });
     };
 
-    const toggleStock = () => {
-        const nextVisible = !stockVisible;
-        setStockVisible(nextVisible);
-        if (nextVisible && !stockRows.length) loadStock();
+    const adjustStock = async (stock, { qty_adjust, delta }) => {
+        if (!depotFilter) return;
+        const key = stock.article_key || `${stock.reference}-${stock.designation}`;
+        setStockBusyKey(key);
+        setStockError('');
+        try {
+            const payload = {
+                depot: depotFilter,
+                reference: stock.reference || '',
+                designation: stock.designation || '',
+            };
+            if (delta !== undefined) payload.delta = delta;
+            else payload.qty_adjust = qty_adjust;
+            const r = await api.post('/supplier-invoices/stock/adjust', payload);
+            if (r.data.data) patchStockRow(r.data.data);
+            else loadStock();
+        } catch (err) {
+            setStockError(err.response?.data?.message || 'Ajustement impossible');
+        } finally {
+            setStockBusyKey('');
+        }
+    };
+
+    const addStockArticle = async (e) => {
+        e.preventDefault();
+        if (!depotFilter) return;
+        setStockError('');
+        setStockBusyKey('new');
+        try {
+            const r = await api.post('/supplier-invoices/stock/items', {
+                depot: depotFilter,
+                reference: stockForm.reference || '',
+                designation: stockForm.designation,
+                quantity: parseFloat(String(stockForm.quantity).replace(',', '.')) || 0,
+            });
+            if (r.data.data) patchStockRow(r.data.data);
+            else loadStock();
+            setStockForm({ reference: '', designation: '', quantity: '1' });
+            setStockFormOpen(false);
+        } catch (err) {
+            setStockError(err.response?.data?.message || 'Ajout impossible');
+        } finally {
+            setStockBusyKey('');
+        }
     };
 
     const headers = ['Date', 'N° Facture', 'Fournisseur', 'Destination', 'Mode Paiement', 'Photo', 'Total HT', 'TVA', 'Total TTC', 'Actions'];
@@ -538,20 +603,6 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                 visibility={visibility}
             />
 
-            {visibility.showActions && (
-                <div className="flex flex-wrap items-center gap-2">
-                    {depotFilter && (
-                        <button type="button" onClick={toggleStock} className="btn-secondary text-sm">
-                            {stockVisible ? <EyeOff className="w-4 h-4" /> : <Package className="w-4 h-4" />}
-                            Stock {stockVisible ? '(Masquer)' : '(Afficher)'}
-                        </button>
-                    )}
-                    <button type="button" onClick={openNouveau} className="btn-primary text-sm">
-                        <Plus className="w-4 h-4" /> Nouveau
-                    </button>
-                </div>
-            )}
-
             {visibility.showKpi && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 max-w-3xl">
                     <div className="rounded-xl bg-gradient-to-br from-slate-600 to-slate-800 p-4 text-white shadow-lg">
@@ -569,53 +620,28 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                 </div>
             )}
 
-            {stockVisible && (
-                <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className={`px-5 py-3 bg-gradient-to-r ${accent} text-white flex items-center justify-between`}>
-                        <h3 className="text-sm font-bold uppercase tracking-wide flex items-center gap-2">
-                            <Package className="w-4 h-4" /> Stock - {pageTitle}
-                        </h3>
-                        <button type="button" onClick={toggleStock} className="p-1.5 rounded-lg text-white/75 hover:text-white hover:bg-white/10" title="Masquer">
-                            <EyeOff className="w-4 h-4" />
-                        </button>
-                    </div>
-                    <div className="min-w-0 overflow-x-auto max-h-[360px] overflow-y-auto">
-                        <table className="w-full text-sm min-w-[700px]">
-                            <thead className="sticky top-0 z-10">
-                                <tr className="bg-slate-100 dark:bg-slate-800 border-b-2 border-slate-200 dark:border-slate-700">
-                                    {['Réf', 'Désignation', 'Stock Initial', 'Vente/mois', 'Stock Actuel'].map((heading) => (
-                                        <th key={heading} className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 text-center">{heading}</th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {stockLoading ? (
-                                    <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-400">Chargement...</td></tr>
-                                ) : stockRows.length ? stockRows.map((stock) => (
-                                    <tr key={`${stock.reference}-${stock.designation}`} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40">
-                                        <td className="px-4 py-2.5 text-center font-mono text-xs font-semibold text-brand-navy dark:text-orange-400">{stock.reference || '—'}</td>
-                                        <td className="px-4 py-2.5 text-center font-medium text-slate-800 dark:text-white">{stock.designation || '—'}</td>
-                                        <td className="px-4 py-2.5 text-center tabular-nums">{formatQty(stock.stock_initial)}</td>
-                                        <td className="px-4 py-2.5 text-center tabular-nums text-rose-700 dark:text-rose-400">{formatQty(stock.vente_mois)}</td>
-                                        <td className="px-4 py-2.5 text-center tabular-nums font-bold text-brand-navy dark:text-orange-400">{formatQty(stock.stock_actuel)}</td>
-                                    </tr>
-                                )) : (
-                                    <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-400">Aucun produit en stock</td></tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+            {stockError && (
+                <div className="px-4 py-2.5 rounded-xl text-sm border bg-red-50 text-red-700 border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+                    {stockError}
                 </div>
             )}
 
+            {/* 1. Factures d'achat */}
             <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className={`px-5 py-3.5 bg-gradient-to-r ${accent} border-b border-white/10 flex items-center justify-between`}>
+                <div className={`px-5 py-3.5 bg-gradient-to-r ${accent} border-b border-white/10 flex items-center justify-between gap-2`}>
                     <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
-                        <Receipt className="w-4 h-4" /> Liste des factures
+                        <Receipt className="w-4 h-4" /> Factures d&apos;achat
                     </h3>
-                    <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
+                    <div className="flex items-center gap-1">
+                        {visibility.showActions && (
+                            <button type="button" onClick={openNouveau} className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1.5 text-xs font-bold text-white" title="Ajouter une facture">
+                                <Plus className="w-4 h-4" /> Ajouter
+                            </button>
+                        )}
+                        <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
+                            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                        </button>
+                    </div>
                 </div>
 
                 <div className="min-w-0 overflow-x-auto">
@@ -677,6 +703,127 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                     </table>
                 </div>
             </div>
+
+            {/* 2. Stock articles (importés des factures + ajustements) */}
+            {depotFilter && (
+                <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
+                    <div className={`px-5 py-3 bg-gradient-to-r ${accent} text-white flex items-center justify-between gap-2`}>
+                        <h3 className="text-sm font-bold uppercase tracking-wide flex items-center gap-2">
+                            <Package className="w-4 h-4" /> Stock facturation — {pageTitle}
+                        </h3>
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => setStockFormOpen((v) => !v)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1.5 text-xs font-bold text-white"
+                                title="Ajouter un article"
+                            >
+                                <Plus className="w-4 h-4" /> Article
+                            </button>
+                            <button type="button" onClick={loadStock} disabled={stockLoading} className="p-1.5 rounded-lg text-white/75 hover:text-white hover:bg-white/10" title="Actualiser stock">
+                                <RefreshCw className={`w-4 h-4 ${stockLoading ? 'animate-spin' : ''}`} />
+                            </button>
+                        </div>
+                    </div>
+
+                    {stockFormOpen && (
+                        <form onSubmit={addStockArticle} className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_0.7fr_auto] gap-2 p-3 border-b border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/40">
+                            <input
+                                value={stockForm.reference}
+                                onChange={(e) => setStockForm((f) => ({ ...f, reference: e.target.value }))}
+                                placeholder="Réf."
+                                className={inputClass}
+                            />
+                            <input
+                                required
+                                value={stockForm.designation}
+                                onChange={(e) => setStockForm((f) => ({ ...f, designation: e.target.value }))}
+                                placeholder="Désignation"
+                                className={inputClass}
+                            />
+                            <input
+                                required
+                                value={stockForm.quantity}
+                                onChange={(e) => setStockForm((f) => ({ ...f, quantity: e.target.value }))}
+                                placeholder="Qté"
+                                className={inputClass}
+                            />
+                            <button type="submit" disabled={stockBusyKey === 'new'} className="btn-primary text-xs justify-center">
+                                {stockBusyKey === 'new' ? '…' : 'Ajouter'}
+                            </button>
+                        </form>
+                    )}
+
+                    <div className="min-w-0 overflow-x-auto max-h-[420px] overflow-y-auto">
+                        <table className="w-full text-sm min-w-[860px]">
+                            <thead className="sticky top-0 z-10">
+                                <tr className="bg-slate-100 dark:bg-slate-800 border-b-2 border-slate-200 dark:border-slate-700">
+                                    {['Réf', 'Désignation', 'Stock factures', 'Ajustement', 'Vente/mois', 'Stock actuel'].map((heading) => (
+                                        <th key={heading} className="px-3 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 text-center">{heading}</th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {stockLoading ? (
+                                    <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-400">Chargement...</td></tr>
+                                ) : stockRows.length ? stockRows.map((stock) => {
+                                    const rowKey = stock.article_key || `${stock.reference}-${stock.designation}`;
+                                    const busy = stockBusyKey === rowKey;
+                                    return (
+                                        <tr key={rowKey} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40">
+                                            <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-brand-navy dark:text-orange-400">{stock.reference || '—'}</td>
+                                            <td className="px-3 py-2.5 text-center font-medium text-slate-800 dark:text-white">{stock.designation || '—'}</td>
+                                            <td className="px-3 py-2.5 text-center tabular-nums">{formatQty(stock.stock_initial)}</td>
+                                            <td className="px-3 py-2.5">
+                                                <div className="flex items-center justify-center gap-1">
+                                                    <button
+                                                        type="button"
+                                                        disabled={busy}
+                                                        onClick={() => adjustStock(stock, { delta: -1 })}
+                                                        className="p-1 rounded-md border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 disabled:opacity-40"
+                                                        title="Diminuer"
+                                                    >
+                                                        <Minus className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <input
+                                                        type="number"
+                                                        step="0.001"
+                                                        disabled={busy}
+                                                        defaultValue={stock.qty_adjust ?? 0}
+                                                        key={`${rowKey}-${stock.qty_adjust}`}
+                                                        onBlur={(e) => {
+                                                            const next = parseFloat(String(e.target.value).replace(',', '.'));
+                                                            if (Number.isNaN(next) || next === Number(stock.qty_adjust)) return;
+                                                            adjustStock(stock, { qty_adjust: next });
+                                                        }}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter') e.currentTarget.blur();
+                                                        }}
+                                                        className="w-20 rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-center text-xs tabular-nums px-1 py-1 outline-none focus:ring-1 focus:ring-brand-navy/30"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        disabled={busy}
+                                                        onClick={() => adjustStock(stock, { delta: 1 })}
+                                                        className="p-1 rounded-md border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 disabled:opacity-40"
+                                                        title="Augmenter"
+                                                    >
+                                                        <Plus className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                            <td className="px-3 py-2.5 text-center tabular-nums text-rose-700 dark:text-rose-400">{formatQty(stock.vente_mois)}</td>
+                                            <td className="px-3 py-2.5 text-center tabular-nums font-bold text-orange-500 dark:text-orange-400">{formatQty(stock.stock_actuel)}</td>
+                                        </tr>
+                                    );
+                                }) : (
+                                    <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-400">Aucun produit en stock — ajoutez une facture ou un article</td></tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

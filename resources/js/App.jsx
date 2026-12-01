@@ -24,6 +24,7 @@ import DevisFormPage from './pages/devis/DevisFormPage';
 import TransactionsPage from './pages/TransactionsPage';
 import ChargesPage from './pages/ChargesPage';
 import FactureAchatsPage from './pages/FactureAchatsPage';
+import FactureVentesPage from './pages/FactureVentesPage';
 import SupplierBalancePage from './pages/SupplierBalancePage';
 import SupplierRelevePage from './pages/SupplierRelevePage';
 import SupplierReliquatPage from './pages/SupplierReliquatPage';
@@ -121,7 +122,7 @@ function AppRoutes() {
                 <Route path="facturation/depot-b" element={<FactureAchatsPage depotFilter="depot_b" pageTitle="Ste Fatari et Associes" />} />
                 <Route path="facturation/depot-c" element={<FactureAchatsPage depotFilter="depot_c" pageTitle="Ste Aabach Lilbinae" />} />
                 <Route path="facturation/reglement" element={<ReglementFournisseurPage />} />
-                <Route path="facturation/factures-ventes" element={<ModulePage />} />
+                <Route path="facturation/factures-ventes" element={<FactureVentesPage />} />
                 <Route path="facturation/reglements" element={<ReglementFactureVentePage />} />
                 <Route path="facturation/balance" element={<ModulePage />} />
                 <Route path="fournisseurs/reglements-achats" element={<ReglementFournisseurPage />} />

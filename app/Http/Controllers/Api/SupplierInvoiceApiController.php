@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\DepotStockAdjustment;
 use App\Models\SupplierInvoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class SupplierInvoiceApiController extends Controller
@@ -41,61 +43,88 @@ class SupplierInvoiceApiController extends Controller
             'depot' => 'required|in:'.implode(',', self::DEPOTS),
         ]);
 
-        $keyFor = static function (?string $reference, ?string $description): string {
-            $reference = mb_strtolower(trim((string) $reference));
+        return response()->json(['data' => $this->buildStock($validated['depot'])]);
+    }
 
-            return $reference !== '' ? 'ref:'.$reference : 'desc:'.mb_strtolower(trim((string) $description));
-        };
+    /**
+     * Ajuste / augmente le stock d'un article (qty_adjust relatif aux factures).
+     */
+    public function adjustStock(Request $request)
+    {
+        $validated = $request->validate([
+            'depot' => 'required|in:'.implode(',', self::DEPOTS),
+            'reference' => 'nullable|string|max:100',
+            'designation' => 'nullable|string|max:255',
+            'qty_adjust' => 'nullable|numeric',
+            'delta' => 'nullable|numeric',
+        ]);
 
-        $products = [];
-        $purchaseRows = DB::table('supplier_invoice_items as i')
-            ->join('supplier_invoices as f', 'f.id', '=', 'i.supplier_invoice_id')
-            ->where('f.depot', $validated['depot'])
-            ->select('i.article_reference', 'i.description', 'i.quantity')
-            ->get();
-
-        foreach ($purchaseRows as $row) {
-            $key = $keyFor($row->article_reference, $row->description);
-            if (! isset($products[$key])) {
-                $products[$key] = [
-                    'reference' => $row->article_reference,
-                    'designation' => $row->description,
-                    'stock_initial' => 0.0,
-                ];
-            }
-            $products[$key]['stock_initial'] += (float) $row->quantity;
+        if (! array_key_exists('delta', $validated) && ! array_key_exists('qty_adjust', $validated)) {
+            return response()->json(['message' => 'qty_adjust ou delta requis.'], 422);
         }
 
-        $sales = [];
-        $currentMonth = now()->format('Y-m');
-        $saleRows = DB::table('sales_order_items as i')
-            ->join('sales_orders as o', 'o.id', '=', 'i.sales_order_id')
-            ->where('o.status', '!=', 'annule')
-            ->select('i.article_ref', 'i.description', 'i.quantity', 'o.order_date')
-            ->get();
-
-        foreach ($saleRows as $row) {
-            $key = $keyFor($row->article_ref, $row->description);
-            $sales[$key] ??= ['month' => 0.0, 'total' => 0.0];
-            $sales[$key]['total'] += (float) $row->quantity;
-            if (substr((string) $row->order_date, 0, 7) === $currentMonth) {
-                $sales[$key]['month'] += (float) $row->quantity;
-            }
+        $reference = trim((string) ($validated['reference'] ?? ''));
+        $designation = trim((string) ($validated['designation'] ?? ''));
+        if ($reference === '' && $designation === '') {
+            return response()->json(['message' => 'Référence ou désignation requise.'], 422);
         }
 
-        $data = collect($products)->map(function (array $product, string $key) use ($sales) {
-            $sold = $sales[$key] ?? ['month' => 0.0, 'total' => 0.0];
+        $key = $this->articleKey($reference, $designation);
+        $row = DepotStockAdjustment::query()->firstOrNew([
+            'depot' => $validated['depot'],
+            'article_key' => $key,
+        ]);
 
-            return [
-                'reference' => $product['reference'],
-                'designation' => $product['designation'],
-                'stock_initial' => round($product['stock_initial'], 3),
-                'vente_mois' => round($sold['month'], 3),
-                'stock_actuel' => round($product['stock_initial'] - $sold['total'], 3),
-            ];
-        })->sortBy('reference', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
+        $current = (float) ($row->exists ? $row->qty_adjust : 0);
+        if (array_key_exists('delta', $validated) && $validated['delta'] !== null) {
+            $next = round($current + (float) $validated['delta'], 3);
+        } else {
+            $next = round((float) $validated['qty_adjust'], 3);
+        }
 
-        return response()->json(['data' => $data]);
+        $row->fill([
+            'article_reference' => $reference !== '' ? $reference : null,
+            'designation' => $designation !== '' ? $designation : ($row->designation ?: null),
+            'qty_adjust' => $next,
+        ])->save();
+
+        return response()->json([
+            'data' => collect($this->buildStock($validated['depot']))
+                ->first(fn (array $item) => $item['article_key'] === $key),
+            'meta' => ['qty_adjust' => $next],
+        ]);
+    }
+
+    /**
+     * Ajoute un article manuel au stock du dépôt (hors facture).
+     */
+    public function addStockItem(Request $request)
+    {
+        $validated = $request->validate([
+            'depot' => 'required|in:'.implode(',', self::DEPOTS),
+            'reference' => 'nullable|string|max:100',
+            'designation' => 'required|string|max:255',
+            'quantity' => 'required|numeric|min:0',
+        ]);
+
+        $reference = trim((string) ($validated['reference'] ?? ''));
+        $designation = trim((string) $validated['designation']);
+        $key = $this->articleKey($reference, $designation);
+
+        $row = DepotStockAdjustment::query()->firstOrNew([
+            'depot' => $validated['depot'],
+            'article_key' => $key,
+        ]);
+        $row->fill([
+            'article_reference' => $reference !== '' ? $reference : null,
+            'designation' => $designation,
+            'qty_adjust' => round((float) ($row->exists ? $row->qty_adjust : 0) + (float) $validated['quantity'], 3),
+        ])->save();
+
+        return response()->json([
+            'data' => collect($this->buildStock($validated['depot']))
+                ->first(fn (array $item) => $item['article_key'] === $key),
+        ], 201);
     }
 
     public function meta()
@@ -138,7 +167,8 @@ class SupplierInvoiceApiController extends Controller
 
             foreach ($validated['items'] as $item) {
                 $invoice->items()->create([
-                    'product_id' => $item['product_id'] ?? null,
+                    // Stock facturation STE isolé : pas de lien products / bons / mouvements.
+                    'product_id' => null,
                     'article_reference' => $item['article_reference'] ?? null,
                     'description' => $item['description'],
                     'quantity' => $item['quantity'],
@@ -184,7 +214,7 @@ class SupplierInvoiceApiController extends Controller
             $supplier_invoice->items()->delete();
             foreach ($validated['items'] as $item) {
                 $supplier_invoice->items()->create([
-                    'product_id' => $item['product_id'] ?? null,
+                    'product_id' => null,
                     'article_reference' => $item['article_reference'] ?? null,
                     'description' => $item['description'],
                     'quantity' => $item['quantity'],
@@ -229,7 +259,6 @@ class SupplierInvoiceApiController extends Controller
             'payment_mode' => 'nullable|string|max:100',
             'photo' => 'nullable|image|max:5120',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'nullable|exists:products,id',
             'items.*.article_reference' => 'nullable|string|max:100',
             'items.*.description' => 'required|string|max:255',
             'items.*.quantity' => 'required|numeric|min:0.001',
@@ -283,5 +312,102 @@ class SupplierInvoiceApiController extends Controller
             'depot_c' => 'Ste Aabach Lilbinae',
             default => 'Ste A. BOUYAHYA',
         };
+    }
+
+    private function articleKey(?string $reference, ?string $description): string
+    {
+        $reference = mb_strtolower(trim((string) $reference));
+
+        return $reference !== ''
+            ? 'ref:'.$reference
+            : 'desc:'.mb_strtolower(trim((string) $description));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function buildStock(string $depot): array
+    {
+        $products = [];
+        $purchaseRows = DB::table('supplier_invoice_items as i')
+            ->join('supplier_invoices as f', 'f.id', '=', 'i.supplier_invoice_id')
+            ->where('f.depot', $depot)
+            ->select('i.article_reference', 'i.description', 'i.quantity')
+            ->get();
+
+        foreach ($purchaseRows as $row) {
+            $key = $this->articleKey($row->article_reference, $row->description);
+            if (! isset($products[$key])) {
+                $products[$key] = [
+                    'article_key' => $key,
+                    'reference' => $row->article_reference,
+                    'designation' => $row->description,
+                    'stock_initial' => 0.0,
+                    'qty_adjust' => 0.0,
+                ];
+            }
+            $products[$key]['stock_initial'] += (float) $row->quantity;
+        }
+
+        $adjustments = DepotStockAdjustment::query()
+            ->where('depot', $depot)
+            ->get();
+
+        foreach ($adjustments as $adj) {
+            $key = $adj->article_key;
+            if (! isset($products[$key])) {
+                $products[$key] = [
+                    'article_key' => $key,
+                    'reference' => $adj->article_reference,
+                    'designation' => $adj->designation,
+                    'stock_initial' => 0.0,
+                    'qty_adjust' => 0.0,
+                ];
+            }
+            $products[$key]['qty_adjust'] = (float) $adj->qty_adjust;
+            if (! $products[$key]['reference'] && $adj->article_reference) {
+                $products[$key]['reference'] = $adj->article_reference;
+            }
+            if (! $products[$key]['designation'] && $adj->designation) {
+                $products[$key]['designation'] = $adj->designation;
+            }
+        }
+
+        // Sorties STE : uniquement factures de vente (aucun lien avec bons de vente / mouvements stock).
+        $sales = [];
+        $currentMonth = now()->format('Y-m');
+        if (Schema::hasColumn('client_invoices', 'depot')) {
+            $invoiceSaleRows = DB::table('client_invoice_items as i')
+                ->join('client_invoices as f', 'f.id', '=', 'i.client_invoice_id')
+                ->where('f.depot', $depot)
+                ->where('f.status', '!=', 'annulee')
+                ->select('i.article_reference', 'i.description', 'i.quantity', 'f.invoice_date')
+                ->get();
+
+            foreach ($invoiceSaleRows as $row) {
+                $key = $this->articleKey($row->article_reference, $row->description);
+                $sales[$key] ??= ['month' => 0.0, 'total' => 0.0];
+                $sales[$key]['total'] += (float) $row->quantity;
+                if (substr((string) $row->invoice_date, 0, 7) === $currentMonth) {
+                    $sales[$key]['month'] += (float) $row->quantity;
+                }
+            }
+        }
+
+        return collect($products)->map(function (array $product, string $key) use ($sales) {
+            $sold = $sales[$key] ?? ['month' => 0.0, 'total' => 0.0];
+            $stockInitial = (float) $product['stock_initial'];
+            $qtyAdjust = (float) $product['qty_adjust'];
+
+            return [
+                'article_key' => $product['article_key'],
+                'reference' => $product['reference'],
+                'designation' => $product['designation'],
+                'stock_initial' => round($stockInitial, 3),
+                'qty_adjust' => round($qtyAdjust, 3),
+                'vente_mois' => round($sold['month'], 3),
+                'stock_actuel' => round($stockInitial + $qtyAdjust - $sold['total'], 3),
+            ];
+        })->sortBy('reference', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
     }
 }

@@ -1,0 +1,295 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Client;
+use App\Models\ClientInvoice;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class ClientInvoiceApiController extends Controller
+{
+    private const DEPOTS = ['depot_a', 'depot_b', 'depot_c'];
+
+    public function index(Request $request)
+    {
+        $mois = (string) $request->input('mois', '');
+        $depot = $request->input('depot');
+
+        $query = ClientInvoice::query()
+            ->with(['client', 'items'])
+            ->when($depot, fn ($q, $d) => $q->where('depot', $d))
+            ->when(preg_match('/^\d{4}-\d{2}$/', $mois), function ($q) use ($mois) {
+                [$year, $month] = explode('-', $mois);
+                $q->whereYear('invoice_date', $year)->whereMonth('invoice_date', $month);
+            })
+            ->latest('invoice_date')
+            ->latest('id');
+
+        $rows = $query->get();
+
+        return response()->json([
+            'data' => $rows->map(fn (ClientInvoice $i) => $this->format($i))->values()->all(),
+            'meta' => [
+                'count' => $rows->count(),
+                'total_ttc' => round((float) $rows->sum('total_ttc'), 2),
+            ],
+        ]);
+    }
+
+    public function meta()
+    {
+        return response()->json([
+            'date_raw' => now()->format('Y-m-d'),
+            'depots' => [
+                ['value' => 'depot_a', 'label' => 'Ste A. BOUYAHYA'],
+                ['value' => 'depot_b', 'label' => 'Ste Fatari et Associes'],
+                ['value' => 'depot_c', 'label' => 'Ste Aabach Lilbinae'],
+            ],
+            'types' => ['Facture', 'Avoir', 'Proforma', 'Autre'],
+            'ices' => $this->rememberedIces(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $this->validated($request);
+
+        $invoice = DB::transaction(function () use ($validated) {
+            $items = collect($validated['items'])->map(function (array $item) {
+                $qty = (float) $item['quantity'];
+                $price = (float) $item['unit_price'];
+                $remise = (float) ($item['remise'] ?? 0);
+                $subtotal = round(max(($qty * $price) - $remise, 0), 2);
+
+                return [
+                    'article_reference' => $item['article_reference'] ?? null,
+                    'description' => $item['description'],
+                    'quantity' => $qty,
+                    'unit_price' => $price,
+                    'remise' => $remise,
+                    'total' => $subtotal,
+                ];
+            });
+
+            $totalHt = round($items->sum('total'), 2);
+            $tva = round($totalHt * 0.20, 2);
+
+            $clientName = trim((string) ($validated['client_name'] ?? ''));
+            $ice = trim((string) ($validated['ice'] ?? ''));
+
+            $client = Client::query()
+                ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($clientName)])
+                ->first();
+
+            if (! $client) {
+                $client = Client::create([
+                    'name' => $clientName,
+                    'ice' => $ice !== '' ? $ice : null,
+                    'status' => 'actif',
+                ]);
+            } elseif ($ice !== '') {
+                $client->update(['ice' => $ice]);
+            }
+
+            $invoice = ClientInvoice::create([
+                'client_id' => $client->id,
+                'depot' => $validated['depot'],
+                'client_name' => $clientName !== '' ? $clientName : null,
+                'invoice_type' => $validated['invoice_type'] ?? null,
+                'ice' => $ice !== '' ? $ice : null,
+                'reference' => $validated['reference'],
+                'invoice_date' => $validated['invoice_date'],
+                'total_ht' => $totalHt,
+                'tva' => $tva,
+                'total_ttc' => round($totalHt + $tva, 2),
+                'amount_paid' => 0,
+                'status' => 'en_attente',
+            ]);
+
+            foreach ($items as $item) {
+                $invoice->items()->create($item);
+            }
+
+            return $invoice->fresh(['client', 'items']);
+        });
+
+        return response()->json(['data' => $this->format($invoice)], 201);
+    }
+
+    public function show(ClientInvoice $client_invoice)
+    {
+        return response()->json(['data' => $this->format($client_invoice->load(['client', 'items']))]);
+    }
+
+    public function update(Request $request, ClientInvoice $client_invoice)
+    {
+        $validated = $this->validated($request, $client_invoice->id);
+
+        $invoice = DB::transaction(function () use ($validated, $client_invoice) {
+            $items = collect($validated['items'])->map(function (array $item) {
+                $qty = (float) $item['quantity'];
+                $price = (float) $item['unit_price'];
+                $remise = (float) ($item['remise'] ?? 0);
+                $subtotal = round(max(($qty * $price) - $remise, 0), 2);
+
+                return [
+                    'article_reference' => $item['article_reference'] ?? null,
+                    'description' => $item['description'],
+                    'quantity' => $qty,
+                    'unit_price' => $price,
+                    'remise' => $remise,
+                    'total' => $subtotal,
+                ];
+            });
+
+            $totalHt = round($items->sum('total'), 2);
+            $tva = round($totalHt * 0.20, 2);
+            $clientName = trim((string) ($validated['client_name'] ?? ''));
+            $ice = trim((string) ($validated['ice'] ?? ''));
+
+            $client = Client::query()
+                ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($clientName)])
+                ->first();
+
+            if (! $client) {
+                $client = Client::create([
+                    'name' => $clientName,
+                    'ice' => $ice !== '' ? $ice : null,
+                    'status' => 'actif',
+                ]);
+            } elseif ($ice !== '') {
+                $client->update(['ice' => $ice]);
+            }
+
+            $paid = (float) $client_invoice->amount_paid;
+            $totalTtc = round($totalHt + $tva, 2);
+
+            $client_invoice->update([
+                'client_id' => $client->id,
+                'depot' => $validated['depot'],
+                'client_name' => $clientName !== '' ? $clientName : null,
+                'invoice_type' => $validated['invoice_type'] ?? null,
+                'ice' => $ice !== '' ? $ice : null,
+                'reference' => $validated['reference'],
+                'invoice_date' => $validated['invoice_date'],
+                'total_ht' => $totalHt,
+                'tva' => $tva,
+                'total_ttc' => $totalTtc,
+                'status' => $paid + 0.009 >= $totalTtc ? 'payee' : ($paid > 0 ? 'partielle' : 'en_attente'),
+            ]);
+
+            $client_invoice->items()->delete();
+            foreach ($items as $item) {
+                $client_invoice->items()->create($item);
+            }
+
+            return $client_invoice->fresh(['client', 'items']);
+        });
+
+        return response()->json(['data' => $this->format($invoice)]);
+    }
+
+    public function destroy(ClientInvoice $client_invoice)
+    {
+        $client_invoice->delete();
+
+        return response()->json(['message' => 'Facture supprimée']);
+    }
+
+    private function validated(Request $request, ?int $ignoreId = null): array
+    {
+        $refRule = 'required|string|max:50|unique:client_invoices,reference';
+        if ($ignoreId) {
+            $refRule .= ','.$ignoreId;
+        }
+
+        return $request->validate([
+            'depot' => 'required|in:'.implode(',', self::DEPOTS),
+            'reference' => $refRule,
+            'invoice_date' => 'required|date',
+            'client_name' => 'required|string|max:255',
+            'invoice_type' => 'nullable|string|max:100',
+            'ice' => 'nullable|string|max:100',
+            'items' => 'required|array|min:1',
+            'items.*.article_reference' => 'nullable|string|max:100',
+            'items.*.description' => 'required|string|max:255',
+            'items.*.quantity' => 'required|numeric|min:0.001',
+            'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.remise' => 'nullable|numeric|min:0',
+        ]);
+    }
+
+    /**
+     * @return list<array{name: string, ice: string}>
+     */
+    private function rememberedIces(): array
+    {
+        $fromClients = Client::query()
+            ->whereNotNull('ice')
+            ->where('ice', '!=', '')
+            ->get(['name', 'ice'])
+            ->map(fn (Client $c) => [
+                'name' => $c->name,
+                'ice' => (string) $c->ice,
+            ]);
+
+        $fromInvoices = collect();
+        if (Schema::hasColumn('client_invoices', 'ice')) {
+            $fromInvoices = ClientInvoice::query()
+                ->whereNotNull('ice')
+                ->where('ice', '!=', '')
+                ->whereNotNull('client_name')
+                ->orderByDesc('id')
+                ->get(['client_name', 'ice'])
+                ->map(fn (ClientInvoice $i) => [
+                    'name' => (string) $i->client_name,
+                    'ice' => (string) $i->ice,
+                ]);
+        }
+
+        return $fromClients
+            ->concat($fromInvoices)
+            ->unique(fn ($row) => mb_strtolower(trim($row['name'])).'|'.mb_strtolower(trim($row['ice'])))
+            ->values()
+            ->all();
+    }
+
+    private function format(ClientInvoice $i): array
+    {
+        return [
+            'id' => $i->id,
+            'reference' => $i->reference,
+            'invoice_date' => $i->invoice_date?->format('d/m/Y'),
+            'invoice_date_raw' => $i->invoice_date?->format('Y-m-d'),
+            'depot' => $i->depot,
+            'depot_label' => match ($i->depot) {
+                'depot_b' => 'Ste Fatari et Associes',
+                'depot_c' => 'Ste Aabach Lilbinae',
+                'depot_a' => 'Ste A. BOUYAHYA',
+                default => $i->depot ?: '—',
+            },
+            'client_id' => $i->client_id,
+            'client_name' => $i->client_name ?: ($i->client?->name ?? '—'),
+            'invoice_type' => $i->invoice_type,
+            'ice' => $i->ice ?: ($i->client?->ice ?? null),
+            'total_ht' => round((float) $i->total_ht, 2),
+            'tva' => round((float) $i->tva, 2),
+            'total_ttc' => round((float) $i->total_ttc, 2),
+            'amount_paid' => round((float) $i->amount_paid, 2),
+            'solde' => round(max((float) $i->total_ttc - (float) $i->amount_paid, 0), 2),
+            'status' => $i->status,
+            'items' => $i->items->map(fn ($item) => [
+                'id' => $item->id,
+                'article_reference' => $item->article_reference,
+                'description' => $item->description,
+                'quantity' => (float) $item->quantity,
+                'unit_price' => round((float) $item->unit_price, 2),
+                'remise' => round((float) ($item->remise ?? 0), 2),
+                'total' => round((float) $item->total, 2),
+            ])->values()->all(),
+        ];
+    }
+}

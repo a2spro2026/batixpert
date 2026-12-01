@@ -80,6 +80,8 @@ class InvoicePaymentApiController extends Controller
             $invoice = ClientInvoice::lockForUpdate()->findOrFail($validated['invoice_id']);
             $this->assertAmountAllowed($invoice, (float) $validated['amount']);
 
+            $notes = $this->buildNotes($validated);
+
             $payment = Payment::create([
                 'type' => 'client',
                 'payable_type' => ClientInvoice::class,
@@ -88,7 +90,7 @@ class InvoicePaymentApiController extends Controller
                 'payment_date' => $validated['payment_date'],
                 'method' => $validated['method'],
                 'reference' => $validated['reference'] ?? null,
-                'notes' => $validated['notes'] ?? null,
+                'notes' => $notes,
                 'user_id' => $request->user()?->id,
             ]);
 
@@ -159,7 +161,30 @@ class InvoicePaymentApiController extends Controller
             'method' => 'required|in:'.implode(',', self::METHODS),
             'reference' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
+            'amount_basis' => 'nullable|in:TTC,HT,Exonere',
+            'banque' => 'nullable|string|max:100',
+            'nom_tire' => 'nullable|string|max:255',
+            'date_encaiss' => 'nullable|date',
+            'numero' => 'nullable|string|max:100',
         ]);
+    }
+
+    private function buildNotes(array $validated): ?string
+    {
+        $payload = array_filter([
+            'amount_basis' => $validated['amount_basis'] ?? null,
+            'banque' => $validated['banque'] ?? null,
+            'nom_tire' => $validated['nom_tire'] ?? null,
+            'date_encaiss' => $validated['date_encaiss'] ?? null,
+            'numero' => $validated['numero'] ?? null,
+            'text' => $validated['notes'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        if ($payload === []) {
+            return null;
+        }
+
+        return json_encode($payload, JSON_UNESCAPED_UNICODE);
     }
 
     private function assertInvoicePayment(Payment $payment): void

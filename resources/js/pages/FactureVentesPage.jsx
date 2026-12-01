@@ -1,0 +1,981 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Plus, X, RefreshCw, Receipt, Trash2, Package, Pencil, Banknote, Printer } from 'lucide-react';
+import api from '../lib/api';
+import { openPrintPreview } from '../lib/printDocument';
+import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+
+const PAY_METHODS = [
+    { value: 'especes', label: 'ESP' },
+    { value: 'cheque', label: 'CHQ' },
+    { value: 'virement', label: 'VIR' },
+    { value: 'carte', label: 'EFF' },
+];
+
+const emptyPayForm = {
+    amount_basis: 'TTC',
+    method: 'especes',
+    numero: '',
+    banque: '',
+    nom_tire: '',
+    date_encaiss: '',
+};
+
+const DEPOTS = [
+    { value: 'depot_a', label: 'Ste A. BOUYAHYA' },
+    { value: 'depot_b', label: 'Ste Fatari et Associes' },
+    { value: 'depot_c', label: 'Ste Aabach Lilbinae' },
+];
+
+const emptyLine = () => ({
+    key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    article_reference: '',
+    description: '',
+    quantity: '1',
+    unit_price: '',
+    remise: '0',
+});
+
+const emptyForm = {
+    depot: '',
+    reference: '',
+    invoice_date: '',
+    client_name: '',
+    invoice_type: 'Facture',
+    ice: '',
+};
+
+function formatMontant(value) {
+    return (Number(value) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatQty(value) {
+    return (Number(value) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+}
+
+function lineSubtotal(line) {
+    const qty = parseFloat(String(line.quantity).replace(',', '.')) || 0;
+    const price = parseFloat(String(line.unit_price).replace(',', '.')) || 0;
+    const remise = parseFloat(String(line.remise).replace(',', '.')) || 0;
+    return Math.max(qty * price - remise, 0);
+}
+
+const inputClass =
+    'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
+const lineInput =
+    'w-full rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-1.5 py-1 text-[11px] text-center outline-none focus:ring-1 focus:ring-brand-navy/30';
+
+function Field({ label, children }) {
+    return (
+        <div className="min-w-0">
+            <label className="field-label field-label-compact">{label}</label>
+            {children}
+        </div>
+    );
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function buildInvoicePrintHtml(row, withHeader = true) {
+    const items = (row.items || []).map((i) => `<tr>
+        <td>${escapeHtml(i.article_reference || '—')}</td>
+        <td>${escapeHtml(i.description || '—')}</td>
+        <td>${formatQty(i.quantity)}</td>
+        <td>${formatMontant(i.unit_price)}</td>
+        <td>${formatMontant(i.remise)}</td>
+        <td><strong>${formatMontant(i.total)}</strong></td>
+    </tr>`).join('') || '<tr><td colspan="6">—</td></tr>';
+
+    const header = withHeader ? `
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1e3a5f;padding-bottom:10px;margin-bottom:14px;position:relative">
+    <div>
+      <div style="font-size:22px;font-weight:900;letter-spacing:.06em;color:#1e3a5f">BATI<span style="color:#f97316">XPERT</span></div>
+      <div style="font-size:9px;color:#64748b;margin-top:4px">${escapeHtml(row.depot_label || '')}</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:14px;font-weight:800;color:#1e3a5f;text-transform:uppercase">Facture de vente</div>
+      <div style="font-size:11px;margin-top:4px"><b>${escapeHtml(row.reference || '')}</b> — ${escapeHtml(row.invoice_date || '')}</div>
+    </div>
+    <div style="position:absolute;left:0;bottom:-3px;width:80px;height:3px;background:#f97316"></div>
+  </div>` : `
+  <div style="margin-bottom:12px">
+    <div style="font-size:14px;font-weight:800;color:#1e3a5f;text-transform:uppercase">Facture ${escapeHtml(row.reference || '')}</div>
+    <div style="font-size:11px;color:#64748b">${escapeHtml(row.invoice_date || '')}</div>
+  </div>`;
+
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Facture ${escapeHtml(row.reference || '')}</title>
+<style>
+body{font-family:Arial,sans-serif;padding:24px;color:#1e293b;font-size:11px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid #e2e8f0;padding:7px;text-align:center}
+th{background:#1e3a5f;color:#fff;font-size:9px;text-transform:uppercase}
+.info td{border:0;text-align:left;padding:3px 0}
+</style></head><body>
+${header}
+<table class="info">
+<tr><td><b>Client</b> : ${escapeHtml(row.client_name || '—')}</td><td><b>Type</b> : ${escapeHtml(row.invoice_type || '—')}</td></tr>
+<tr><td><b>ICE</b> : ${escapeHtml(row.ice || '—')}</td><td><b>Compte</b> : ${escapeHtml(row.depot_label || '—')}</td></tr>
+</table>
+<table>
+<thead><tr><th>Réf</th><th>Désignation</th><th>Qté</th><th>Prix/U</th><th>Remise</th><th>Sous-total</th></tr></thead>
+<tbody>${items}</tbody>
+</table>
+<table style="margin-top:12px;width:280px;margin-left:auto">
+<tr><td style="text-align:right;border:0">Total HT</td><td style="text-align:right;border:0"><b>${formatMontant(row.total_ht)}</b></td></tr>
+<tr><td style="text-align:right;border:0">TVA</td><td style="text-align:right;border:0"><b>${formatMontant(row.tva)}</b></td></tr>
+<tr><td style="text-align:right;border:0;color:#ea580c">Total TTC</td><td style="text-align:right;border:0;color:#ea580c"><b>${formatMontant(row.total_ttc)}</b></td></tr>
+</table>
+</body></html>`;
+}
+
+export default function FactureVentesPage() {
+    const visibility = usePageVisibility({ actions: true, kpi: true, filters: true });
+    const [filters, setFilters] = useState({ mois: '', depot: '' });
+    const [rows, setRows] = useState([]);
+    const [meta, setMeta] = useState({ date_raw: '', types: ['Facture'], ices: [] });
+    const [summary, setSummary] = useState({ count: 0, total_ttc: 0 });
+    const [loading, setLoading] = useState(true);
+    const [panelOpen, setPanelOpen] = useState(false);
+    const [form, setForm] = useState(emptyForm);
+    const [lines, setLines] = useState([emptyLine()]);
+    const [stockRows, setStockRows] = useState([]);
+    const [stockLoading, setStockLoading] = useState(false);
+    const [compteInvoices, setCompteInvoices] = useState([]);
+    const [compteInvoicesLoading, setCompteInvoicesLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const [editingId, setEditingId] = useState(null);
+    const [payRow, setPayRow] = useState(null);
+    const [payForm, setPayForm] = useState(emptyPayForm);
+    const [paying, setPaying] = useState(false);
+    const [payError, setPayError] = useState('');
+    const [printRow, setPrintRow] = useState(null);
+
+    const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
+    const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+    const setPayField = (key, value) => setPayForm((f) => ({ ...f, [key]: value }));
+
+    const isEsp = payForm.method === 'especes';
+
+    const payAmount = useMemo(() => {
+        if (!payRow) return 0;
+        const solde = Number(payRow.solde) || Math.max((Number(payRow.total_ttc) || 0) - (Number(payRow.amount_paid) || 0), 0);
+        if (payForm.amount_basis === 'HT' || payForm.amount_basis === 'Exonere') {
+            return Math.round(Math.min(Number(payRow.total_ht) || 0, solde) * 100) / 100;
+        }
+        return Math.round(solde * 100) / 100;
+    }, [payRow, payForm.amount_basis]);
+
+    const loadMeta = useCallback(() => {
+        api.get('/client-invoices/meta')
+            .then((r) => setMeta(r.data ?? {}))
+            .catch(() => {});
+    }, []);
+
+    const load = useCallback(() => {
+        setLoading(true);
+        const params = {};
+        if (filters.mois) params.mois = filters.mois;
+        if (filters.depot) params.depot = filters.depot;
+        api.get('/client-invoices', { params })
+            .then((r) => {
+                setRows(r.data.data ?? []);
+                setSummary({
+                    count: Number(r.data.meta?.count) || 0,
+                    total_ttc: Number(r.data.meta?.total_ttc) || 0,
+                });
+            })
+            .catch(() => {
+                setRows([]);
+                setSummary({ count: 0, total_ttc: 0 });
+            })
+            .finally(() => setLoading(false));
+    }, [filters]);
+
+    useEffect(() => {
+        loadMeta();
+    }, [loadMeta]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    const loadStock = useCallback(async (depot) => {
+        if (!depot) {
+            setStockRows([]);
+            return;
+        }
+        setStockLoading(true);
+        try {
+            const r = await api.get('/supplier-invoices/stock', { params: { depot } });
+            const available = (r.data.data ?? []).filter((s) => Number(s.stock_actuel) > 0.0005);
+            setStockRows(available);
+        } catch {
+            setStockRows([]);
+        } finally {
+            setStockLoading(false);
+        }
+    }, []);
+
+    const loadCompteInvoices = useCallback(async (depot) => {
+        if (!depot) {
+            setCompteInvoices([]);
+            return;
+        }
+        setCompteInvoicesLoading(true);
+        try {
+            const r = await api.get('/client-invoices', { params: { depot } });
+            setCompteInvoices(r.data.data ?? []);
+        } catch {
+            setCompteInvoices([]);
+        } finally {
+            setCompteInvoicesLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (panelOpen && form.depot) {
+            loadStock(form.depot);
+            loadCompteInvoices(form.depot);
+        }
+        if (!form.depot) {
+            setStockRows([]);
+            setCompteInvoices([]);
+        }
+    }, [panelOpen, form.depot, loadStock, loadCompteInvoices]);
+
+    const openPanel = () => {
+        setEditingId(null);
+        setForm({
+            ...emptyForm,
+            invoice_date: meta.date_raw || new Date().toISOString().slice(0, 10),
+            invoice_type: 'Facture',
+        });
+        setLines([emptyLine()]);
+        setError('');
+        setStockRows([]);
+        setCompteInvoices([]);
+        setPanelOpen(true);
+        loadMeta();
+    };
+
+    const openEdit = (row) => {
+        setEditingId(row.id);
+        setForm({
+            depot: row.depot || '',
+            reference: row.reference || '',
+            invoice_date: row.invoice_date_raw || '',
+            client_name: row.client_name === '—' ? '' : (row.client_name || ''),
+            invoice_type: row.invoice_type || 'Facture',
+            ice: row.ice || '',
+        });
+        const mapped = (row.items || []).map((item) => ({
+            key: `${item.id || Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            article_reference: item.article_reference || '',
+            description: item.description || '',
+            quantity: String(item.quantity ?? '1'),
+            unit_price: String(item.unit_price ?? ''),
+            remise: String(item.remise ?? '0'),
+        }));
+        setLines(mapped.length ? mapped : [emptyLine()]);
+        setError('');
+        setStockRows([]);
+        setCompteInvoices([]);
+        setPanelOpen(true);
+        loadMeta();
+    };
+
+    const closePanel = () => {
+        setPanelOpen(false);
+        setEditingId(null);
+        setError('');
+        setForm(emptyForm);
+        setLines([emptyLine()]);
+        setStockRows([]);
+        setCompteInvoices([]);
+    };
+
+    const openPay = (row) => {
+        if (row.status === 'payee' || (Number(row.solde) || 0) <= 0.009) return;
+        setPayRow(row);
+        setPayForm({ ...emptyPayForm });
+        setPayError('');
+        setPrintRow(null);
+    };
+
+    const closePay = () => {
+        setPayRow(null);
+        setPayForm({ ...emptyPayForm });
+        setPayError('');
+        setPaying(false);
+    };
+
+    const handlePaySubmit = async (e) => {
+        e.preventDefault();
+        if (!payRow || payAmount <= 0) return;
+        setPaying(true);
+        setPayError('');
+        try {
+            const payload = {
+                invoice_id: payRow.id,
+                amount: payAmount,
+                payment_date: payRow.invoice_date_raw || new Date().toISOString().slice(0, 10),
+                method: payForm.method,
+                reference: payRow.reference || null,
+                amount_basis: payForm.amount_basis,
+            };
+            if (!isEsp) {
+                payload.numero = payForm.numero || null;
+                payload.banque = payForm.banque || null;
+                payload.nom_tire = payForm.nom_tire || null;
+                payload.date_encaiss = payForm.date_encaiss || null;
+            }
+            await api.post('/invoice-payments', payload);
+            closePay();
+            load();
+            if (panelOpen && form.depot) loadCompteInvoices(form.depot);
+        } catch (err) {
+            setPayError(err.response?.data?.message || err.response?.data?.errors?.amount?.[0] || 'Paiement impossible.');
+        } finally {
+            setPaying(false);
+        }
+    };
+
+    const handlePrint = (withHeader) => {
+        if (!printRow) return;
+        const row = printRow;
+        setPrintRow(null);
+        openPrintPreview(buildInvoicePrintHtml(row, withHeader), {
+            title: `Facture ${row.reference || ''}`,
+            fileName: `facture-${row.reference || row.id}`,
+        });
+    };
+
+    const onClientNameChange = (name) => {
+        setField('client_name', name);
+        const match = (meta.ices || []).find(
+            (row) => String(row.name || '').trim().toLowerCase() === String(name || '').trim().toLowerCase(),
+        );
+        if (match?.ice) setField('ice', match.ice);
+    };
+
+    const pickStockArticle = (stock) => {
+        setLines((prev) => {
+            const emptyIdx = prev.findIndex((l) => !l.description && !l.article_reference);
+            const nextLine = {
+                key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                article_reference: stock.reference || '',
+                description: stock.designation || '',
+                quantity: '1',
+                unit_price: '',
+                remise: '0',
+            };
+            if (emptyIdx >= 0) {
+                const copy = [...prev];
+                copy[emptyIdx] = { ...copy[emptyIdx], ...nextLine, key: copy[emptyIdx].key };
+                return copy;
+            }
+            return [...prev, nextLine];
+        });
+    };
+
+    const onLineChange = (key, field, value) => {
+        setLines((prev) => prev.map((l) => (l.key === key ? { ...l, [field]: value } : l)));
+    };
+
+    const totals = useMemo(() => {
+        const ht = lines.reduce((sum, l) => sum + lineSubtotal(l), 0);
+        const tva = ht * 0.2;
+        return { ht, tva, ttc: ht + tva };
+    }, [lines]);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+        setSaving(true);
+        const payload = {
+            depot: form.depot,
+            reference: form.reference,
+            invoice_date: form.invoice_date,
+            client_name: form.client_name,
+            invoice_type: form.invoice_type || null,
+            ice: form.ice || null,
+            items: lines.map((l) => ({
+                article_reference: l.article_reference || null,
+                description: l.description,
+                quantity: parseFloat(String(l.quantity).replace(',', '.')) || 0,
+                unit_price: parseFloat(String(l.unit_price).replace(',', '.')) || 0,
+                remise: parseFloat(String(l.remise).replace(',', '.')) || 0,
+            })),
+        };
+        try {
+            if (editingId) {
+                await api.put(`/client-invoices/${editingId}`, payload);
+            } else {
+                await api.post('/client-invoices', payload);
+            }
+            closePanel();
+            load();
+            loadMeta();
+        } catch (err) {
+            setError(err.response?.data?.message || 'Impossible d\'enregistrer la facture.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDelete = async (row) => {
+        if (!window.confirm(`Supprimer la facture ${row.reference} ?`)) return;
+        try {
+            await api.delete(`/client-invoices/${row.id}`);
+            load();
+        } catch {
+            window.alert('Suppression impossible.');
+        }
+    };
+
+    const headers = ['Date', 'N° Facture', 'Compte', 'Client', 'Type', 'ICE', 'Total TTC', 'Actions'];
+
+    return (
+        <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-3">
+            <PageVisibilityHeader title="Facture Ventes" visibility={visibility} />
+
+            {!panelOpen && visibility.showActions && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={openPanel} className="btn-primary text-sm">
+                        <Plus className="w-4 h-4" /> Nouvelle facture
+                    </button>
+                </div>
+            )}
+
+            {!panelOpen && visibility.showFilters && (
+                <div className="glass-card p-3 shadow-card border border-slate-200/60 dark:border-slate-700/60">
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2.5 items-end">
+                        <Field label="Mois">
+                            <input type="month" value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={inputClass} />
+                        </Field>
+                        <Field label="Compte">
+                            <select value={filters.depot} onChange={(e) => setFilter('depot', e.target.value)} className={inputClass}>
+                                <option value="">Tous les comptes</option>
+                                {DEPOTS.map((d) => (
+                                    <option key={d.value} value={d.value}>{d.label}</option>
+                                ))}
+                            </select>
+                        </Field>
+                        <div className="flex items-center gap-1.5">
+                            <button type="button" onClick={load} disabled={loading} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-brand-navy" title="Actualiser">
+                                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                            </button>
+                            <button type="button" onClick={() => setFilters({ mois: '', depot: '' })} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-red-600" title="Réinitialiser">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {!panelOpen && visibility.showKpi && (
+                <div className="grid grid-cols-2 gap-2 max-w-md">
+                    <div className="rounded-xl bg-gradient-to-br from-slate-600 to-slate-800 p-3 text-white">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80">Factures</p>
+                        <p className="mt-1 text-lg font-bold tabular-nums">{summary.count}</p>
+                    </div>
+                    <div className="rounded-xl bg-gradient-to-br from-emerald-600 to-teal-800 p-3 text-white">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80">Total TTC</p>
+                        <p className="mt-1 text-lg font-bold tabular-nums">{formatMontant(summary.total_ttc)}</p>
+                    </div>
+                </div>
+            )}
+
+            {panelOpen ? (
+                <form onSubmit={handleSubmit} className="glass-card p-3 sm:p-4 shadow-card border border-slate-200/60 dark:border-slate-700/60 space-y-3 flex-1 min-h-0 flex flex-col">
+                    <div className="flex items-center justify-between gap-2 shrink-0">
+                        <h3 className="text-sm font-bold uppercase tracking-wide text-brand-navy dark:text-orange-400 flex items-center gap-2">
+                            <Receipt className="w-4 h-4" /> {editingId ? 'Modifier facture vente' : 'Saisie facture vente'}
+                        </h3>
+                        <button type="button" onClick={closePanel} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+
+                    {error && (
+                        <div className="px-3 py-2 rounded-lg text-sm bg-red-50 text-red-700 border border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800 shrink-0">
+                            {error}
+                        </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 shrink-0">
+                        <Field label="Compte">
+                            <select required value={form.depot} onChange={(e) => setField('depot', e.target.value)} className={inputClass}>
+                                <option value="">Sélectionner…</option>
+                                {DEPOTS.map((d) => (
+                                    <option key={d.value} value={d.value}>{d.label}</option>
+                                ))}
+                            </select>
+                        </Field>
+                        <Field label="N° Facture">
+                            <input required value={form.reference} onChange={(e) => setField('reference', e.target.value)} className={inputClass} placeholder="Ex: FV-2026-001" />
+                        </Field>
+                        <Field label="Date">
+                            <input required type="date" value={form.invoice_date} onChange={(e) => setField('invoice_date', e.target.value)} className={inputClass} />
+                        </Field>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 shrink-0">
+                        <Field label="Nom client">
+                            <input
+                                required
+                                list="facture-ventes-clients"
+                                value={form.client_name}
+                                onChange={(e) => onClientNameChange(e.target.value)}
+                                className={inputClass}
+                            />
+                            <datalist id="facture-ventes-clients">
+                                {(meta.ices || []).map((row) => (
+                                    <option key={`${row.name}-${row.ice}`} value={row.name} />
+                                ))}
+                            </datalist>
+                        </Field>
+                        <Field label="Type">
+                            <select value={form.invoice_type} onChange={(e) => setField('invoice_type', e.target.value)} className={inputClass}>
+                                {(meta.types || ['Facture']).map((t) => (
+                                    <option key={t} value={t}>{t}</option>
+                                ))}
+                            </select>
+                        </Field>
+                        <Field label="ICE">
+                            <input
+                                list="facture-ventes-ices"
+                                value={form.ice}
+                                onChange={(e) => setField('ice', e.target.value)}
+                                className={inputClass}
+                                placeholder="ICE client"
+                            />
+                            <datalist id="facture-ventes-ices">
+                                {(meta.ices || []).map((row) => (
+                                    <option key={`ice-${row.name}-${row.ice}`} value={row.ice}>
+                                        {row.name}
+                                    </option>
+                                ))}
+                            </datalist>
+                        </Field>
+                    </div>
+
+                    {/* Saisie (grand) à gauche · Stock dispo (petit) à droite */}
+                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)] gap-3 min-h-0 flex-1">
+                        <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[280px]">
+                            <div className="px-3 py-2 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 border-b-2 border-brand-orange">
+                                <p className="text-[11px] font-bold uppercase tracking-wide">Tableau de saisie</p>
+                                <button type="button" onClick={() => setLines((prev) => [...prev, emptyLine()])} className="inline-flex items-center gap-1 text-[11px] font-bold text-white/90 hover:text-white">
+                                    <Plus className="w-3.5 h-3.5" /> Ligne
+                                </button>
+                            </div>
+                            <div className="overflow-auto flex-1 min-h-0">
+                                <table className="w-full text-xs table-fixed min-w-[720px]">
+                                    <colgroup>
+                                        <col style={{ width: '16%' }} />
+                                        <col style={{ width: '16%' }} />
+                                        <col style={{ width: '16%' }} />
+                                        <col style={{ width: '16%' }} />
+                                        <col style={{ width: '16%' }} />
+                                        <col style={{ width: '16%' }} />
+                                        <col style={{ width: '4%' }} />
+                                    </colgroup>
+                                    <thead className="sticky top-0 z-10">
+                                        <tr className="bg-[#1e3a5f]">
+                                            {['Réf', 'Désignation', 'Qté', 'Prix/U', 'Remise', 'Sous-total', ''].map((h) => (
+                                                <th key={h || 'x'} className="px-1.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.08em] text-white border-b-2 border-brand-orange">
+                                                    {h}
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {lines.map((line) => (
+                                            <tr key={line.key} className="border-b border-slate-100 dark:border-slate-800">
+                                                <td className="px-1 py-1 align-middle"><input value={line.article_reference} onChange={(e) => onLineChange(line.key, 'article_reference', e.target.value)} className={lineInput} /></td>
+                                                <td className="px-1 py-1 align-middle"><input required value={line.description} onChange={(e) => onLineChange(line.key, 'description', e.target.value)} className={lineInput} /></td>
+                                                <td className="px-1 py-1 align-middle"><input required value={line.quantity} onChange={(e) => onLineChange(line.key, 'quantity', e.target.value)} className={lineInput} /></td>
+                                                <td className="px-1 py-1 align-middle"><input required value={line.unit_price} onChange={(e) => onLineChange(line.key, 'unit_price', e.target.value)} className={lineInput} /></td>
+                                                <td className="px-1 py-1 align-middle"><input value={line.remise} onChange={(e) => onLineChange(line.key, 'remise', e.target.value)} className={lineInput} /></td>
+                                                <td className="px-1.5 py-1 align-middle">
+                                                    <div
+                                                        className="w-full rounded-md border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/50 px-1.5 py-1 text-[11px] text-center font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap overflow-hidden text-ellipsis"
+                                                        title={formatMontant(lineSubtotal(line))}
+                                                    >
+                                                        {formatMontant(lineSubtotal(line))}
+                                                    </div>
+                                                </td>
+                                                <td className="px-0.5 py-1 text-center align-middle">
+                                                    <button
+                                                        type="button"
+                                                        disabled={lines.length <= 1}
+                                                        onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
+                                                        className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div className="flex flex-wrap justify-end gap-4 px-3 py-2 text-xs bg-[#1e3a5f]/[0.06] dark:bg-slate-900/40 border-t border-slate-200 dark:border-slate-700 shrink-0">
+                                <span>HT : <strong>{formatMontant(totals.ht)}</strong></span>
+                                <span>TVA : <strong>{formatMontant(totals.tva)}</strong></span>
+                                <span>TTC : <strong className="text-orange-600">{formatMontant(totals.ttc)}</strong></span>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2 min-h-0 max-h-[520px]">
+                            {/* Factures déjà saisies (même compte) — pour voir le N° à taper */}
+                            <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[140px] flex-1">
+                                <div className="px-2.5 py-2 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 gap-1 border-b-2 border-brand-orange">
+                                    <p className="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 truncate">
+                                        <Receipt className="w-3 h-3 shrink-0" /> Factures compte
+                                    </p>
+                                    {form.depot && (
+                                        <button type="button" onClick={() => loadCompteInvoices(form.depot)} className="text-[9px] font-semibold text-white/80 hover:text-white shrink-0">
+                                            ↻
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="overflow-auto flex-1 min-h-0">
+                                    {!form.depot ? (
+                                        <p className="px-2 py-5 text-center text-[11px] text-slate-400">Choisir un compte</p>
+                                    ) : (
+                                        <table className="w-full text-[10px] table-fixed">
+                                            <thead className="sticky top-0 z-10">
+                                                <tr className="bg-[#1e3a5f]">
+                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">N° Fact</th>
+                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Date</th>
+                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Client</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {compteInvoicesLoading ? (
+                                                    <tr><td colSpan={3} className="px-2 py-4 text-center text-slate-400">…</td></tr>
+                                                ) : compteInvoices.length ? compteInvoices.map((inv) => (
+                                                    <tr
+                                                        key={inv.id}
+                                                        className="border-b border-slate-100 dark:border-slate-800 cursor-pointer hover:bg-indigo-50/60 dark:hover:bg-slate-800/60"
+                                                        title="Réutiliser ce N° comme base"
+                                                        onClick={() => setField('reference', inv.reference || '')}
+                                                    >
+                                                        <td className="px-1.5 py-1 text-center font-mono font-bold text-brand-navy dark:text-orange-400">{inv.reference || '—'}</td>
+                                                        <td className="px-1 py-1 text-center text-slate-600 dark:text-slate-300">{inv.invoice_date || '—'}</td>
+                                                        <td className="px-1 py-1 text-center truncate max-w-[90px]" title={inv.client_name || ''}>{inv.client_name || '—'}</td>
+                                                    </tr>
+                                                )) : (
+                                                    <tr><td colSpan={3} className="px-2 py-4 text-center text-slate-400">Aucune facture</td></tr>
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Stock dispo en bas */}
+                            <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[140px] flex-1">
+                                <div className="px-2.5 py-2 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 gap-1 border-b-2 border-brand-orange">
+                                    <p className="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 truncate">
+                                        <Package className="w-3 h-3 shrink-0" /> Stock dispo
+                                    </p>
+                                    {form.depot && (
+                                        <button type="button" onClick={() => loadStock(form.depot)} className="text-[9px] font-semibold text-white/80 hover:text-white shrink-0">
+                                            ↻
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="overflow-auto flex-1 min-h-0">
+                                    {!form.depot ? (
+                                        <p className="px-2 py-5 text-center text-[11px] text-slate-400">Choisir un compte</p>
+                                    ) : (
+                                        <table className="w-full text-[10px] table-fixed">
+                                            <thead className="sticky top-0 z-10">
+                                                <tr className="bg-[#1e3a5f]">
+                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Art.</th>
+                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Qté</th>
+                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange w-7" />
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {stockLoading ? (
+                                                    <tr><td colSpan={3} className="px-2 py-4 text-center text-slate-400">…</td></tr>
+                                                ) : stockRows.length ? stockRows.map((s) => (
+                                                    <tr key={s.article_key || `${s.reference}-${s.designation}`} className="border-b border-slate-100 dark:border-slate-800 hover:bg-emerald-50/50 dark:hover:bg-slate-800/50">
+                                                        <td className="px-1.5 py-1 text-left leading-tight">
+                                                            <div className="font-mono text-[9px] text-brand-navy dark:text-orange-400 truncate">{s.reference || '—'}</div>
+                                                            <div className="truncate text-slate-700 dark:text-slate-200" title={s.designation || ''}>{s.designation || '—'}</div>
+                                                        </td>
+                                                        <td className="px-1 py-1 text-center font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{formatQty(s.stock_actuel)}</td>
+                                                        <td className="px-0.5 py-1 text-center">
+                                                            <button type="button" onClick={() => pickStockArticle(s)} className="inline-flex rounded bg-brand-navy/10 text-brand-navy dark:bg-orange-500/15 dark:text-orange-400 p-0.5" title="Ajouter à la saisie">
+                                                                <Plus className="w-3 h-3" />
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                )) : (
+                                                    <tr><td colSpan={3} className="px-2 py-4 text-center text-slate-400">Vide</td></tr>
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 shrink-0 pt-1">
+                        <button type="button" onClick={closePanel} className="btn-muted text-sm">Annuler</button>
+                        <button type="submit" disabled={saving} className="btn-primary text-sm">
+                            {saving ? 'Enregistrement…' : (editingId ? 'Enregistrer' : 'Valider')}
+                        </button>
+                    </div>
+                </form>
+            ) : (
+                <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
+                    <div className="px-5 py-3 bg-[#1e3a5f] border-b-2 border-brand-orange flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
+                            <Receipt className="w-4 h-4" /> Factures de vente
+                        </h3>
+                        <button type="button" onClick={openPanel} className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1.5 text-xs font-bold text-white" title="Ajouter">
+                            <Plus className="w-4 h-4" />
+                        </button>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm min-w-[900px]">
+                            <thead>
+                                <tr className="bg-[#1e3a5f]">
+                                    {headers.map((h) => (
+                                        <th key={h} className="px-3 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-white text-center border-b-2 border-brand-orange">{h}</th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {loading ? (
+                                    [...Array(4)].map((_, i) => (
+                                        <tr key={i}>
+                                            {headers.map((__, j) => (
+                                                <td key={j} className="px-3 py-3"><div className="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto max-w-[70px]" /></td>
+                                            ))}
+                                        </tr>
+                                    ))
+                                ) : rows.length ? rows.map((row) => {
+                                    const paid = row.status === 'payee' || (Number(row.solde) || 0) <= 0.009;
+                                    return (
+                                    <tr
+                                        key={row.id}
+                                        className={paid
+                                            ? 'bg-emerald-50/90 dark:bg-emerald-900/25 hover:bg-emerald-100/90 dark:hover:bg-emerald-900/35'
+                                            : 'hover:bg-blue-50/40 dark:hover:bg-slate-800/40'}
+                                    >
+                                        <td className="px-3 py-2.5 text-center">{row.invoice_date || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-brand-navy dark:text-orange-400">{row.reference}</td>
+                                        <td className="px-3 py-2.5 text-center text-xs">{row.depot_label || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center font-medium">{row.client_name || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center text-xs">{row.invoice_type || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center text-xs">{row.ice || '—'}</td>
+                                        <td className={`px-3 py-2.5 text-center tabular-nums font-semibold ${paid ? 'text-emerald-800 dark:text-emerald-300' : 'text-emerald-700 dark:text-emerald-400'}`}>{formatMontant(row.total_ttc)}</td>
+                                        <td className="px-3 py-2.5 text-center">
+                                            <div className="inline-flex items-center justify-center gap-0.5 relative">
+                                                <button type="button" onClick={() => openEdit(row)} className="p-1.5 rounded-lg text-slate-500 hover:text-brand-navy hover:bg-slate-100 dark:hover:bg-slate-800" title="Modifier">
+                                                    <Pencil className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={paid}
+                                                    onClick={() => openPay(row)}
+                                                    className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 disabled:opacity-30 disabled:cursor-not-allowed"
+                                                    title="Payer"
+                                                >
+                                                    <Banknote className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPrintRow(row)}
+                                                    className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                                    title="Imprimer"
+                                                >
+                                                    <Printer className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button type="button" onClick={() => handleDelete(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20" title="Supprimer">
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    );
+                                }) : (
+                                    <tr>
+                                        <td colSpan={headers.length} className="px-4 py-12 text-center text-slate-400">
+                                            Aucune facture de vente
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+
+            {printRow && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50" onClick={() => setPrintRow(null)}>
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden"
+                    >
+                        <div className="px-4 py-3 bg-[#1e3a5f] border-b-2 border-brand-orange flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
+                                <Printer className="w-4 h-4" /> Imprimer
+                            </h3>
+                            <button type="button" onClick={() => setPrintRow(null)} className="p-1 rounded-lg text-white/70 hover:text-white hover:bg-white/10">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="p-4 space-y-2">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 text-center mb-1">
+                                Facture <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{printRow.reference}</span>
+                            </p>
+                            <button type="button" onClick={() => handlePrint(true)} className="w-full rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800">
+                                Avec en-tête
+                            </button>
+                            <button type="button" onClick={() => handlePrint(false)} className="w-full rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800">
+                                Sans en-tête
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {payRow && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50" onClick={closePay}>
+                    <form
+                        onSubmit={handlePaySubmit}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden"
+                    >
+                        <div className="px-4 py-3 bg-[#1e3a5f] border-b-2 border-brand-orange flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
+                                <Banknote className="w-4 h-4" /> Paiement facture
+                            </h3>
+                            <button type="button" onClick={closePay} className="p-1 rounded-lg text-white/70 hover:text-white hover:bg-white/10">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="p-4 space-y-3">
+                            {payError && (
+                                <div className="px-3 py-2 rounded-lg text-xs bg-red-50 text-red-700 border border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+                                    {payError}
+                                </div>
+                            )}
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <Field label="Date facture">
+                                    <input readOnly value={payRow.invoice_date || ''} className={`${inputClass} bg-slate-50 dark:bg-slate-800/80`} />
+                                </Field>
+                                <Field label="Réf N°">
+                                    <input readOnly value={payRow.reference || ''} className={`${inputClass} bg-slate-50 dark:bg-slate-800/80 font-mono`} />
+                                </Field>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <Field label="Montant">
+                                    <input readOnly value={formatMontant(payAmount)} className={`${inputClass} bg-slate-50 dark:bg-slate-800/80 font-bold tabular-nums text-emerald-700 dark:text-emerald-400`} />
+                                </Field>
+                                <Field label="Base">
+                                    <div className="flex rounded-lg border border-slate-200 dark:border-slate-600 overflow-hidden">
+                                        {[
+                                            { value: 'TTC', label: 'TTC' },
+                                            { value: 'HT', label: 'HT' },
+                                            { value: 'Exonere', label: 'Exonéré' },
+                                        ].map((opt) => (
+                                            <button
+                                                key={opt.value}
+                                                type="button"
+                                                onClick={() => setPayField('amount_basis', opt.value)}
+                                                className={`flex-1 px-1.5 py-2 text-[11px] font-bold transition-colors ${
+                                                    payForm.amount_basis === opt.value
+                                                        ? 'bg-brand-navy text-white'
+                                                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                                                }`}
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </Field>
+                            </div>
+                            <Field label="Type">
+                                <div className="flex rounded-lg border border-slate-200 dark:border-slate-600 overflow-hidden">
+                                    {PAY_METHODS.map((m) => (
+                                        <button
+                                            key={m.value}
+                                            type="button"
+                                            onClick={() => setPayField('method', m.value)}
+                                            className={`flex-1 px-1.5 py-2 text-[11px] font-bold transition-colors ${
+                                                payForm.method === m.value
+                                                    ? 'bg-emerald-600 text-white'
+                                                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                                            }`}
+                                        >
+                                            {m.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </Field>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <Field label="N°">
+                                    <input
+                                        value={payForm.numero}
+                                        onChange={(e) => setPayField('numero', e.target.value)}
+                                        disabled={isEsp}
+                                        className={`${inputClass} ${isEsp ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed' : ''}`}
+                                    />
+                                </Field>
+                                <Field label="Bnq">
+                                    <input
+                                        value={payForm.banque}
+                                        onChange={(e) => setPayField('banque', e.target.value)}
+                                        disabled={isEsp}
+                                        className={`${inputClass} ${isEsp ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed' : ''}`}
+                                    />
+                                </Field>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <Field label="Nom tiré">
+                                    <input
+                                        value={payForm.nom_tire}
+                                        onChange={(e) => setPayField('nom_tire', e.target.value)}
+                                        disabled={isEsp}
+                                        className={`${inputClass} ${isEsp ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed' : ''}`}
+                                    />
+                                </Field>
+                                <Field label="Date encaiss.">
+                                    <input
+                                        type="date"
+                                        value={payForm.date_encaiss}
+                                        onChange={(e) => setPayField('date_encaiss', e.target.value)}
+                                        disabled={isEsp}
+                                        className={`${inputClass} ${isEsp ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed' : ''}`}
+                                    />
+                                </Field>
+                            </div>
+                            <div className="flex justify-end gap-2 pt-1">
+                                <button type="button" onClick={closePay} className="btn-muted text-sm">Annuler</button>
+                                <button type="submit" disabled={paying || payAmount <= 0} className="btn-primary text-sm">
+                                    {paying ? '…' : 'Valider'}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+        </div>
+    );
+}

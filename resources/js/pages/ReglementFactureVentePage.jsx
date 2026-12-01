@@ -216,7 +216,6 @@ export default function ReglementFactureVentePage() {
 
             <PageVisibilityHeader
                 title="Règlements Factures Ventes"
-                subtitle="Paiements liés uniquement aux factures de vente — indépendants des règlements clients sur bons de vente."
                 visibility={visibility}
             />
 

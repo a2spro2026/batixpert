@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\PurchaseOrderApiController;
 use App\Http\Controllers\Api\ReportApiController;
 use App\Http\Controllers\Api\SaleOrderApiController;
 use App\Http\Controllers\Api\SupplierInvoiceApiController;
+use App\Http\Controllers\Api\ClientInvoiceApiController;
 use App\Http\Controllers\Api\SupplierPaymentApiController;
 use App\Http\Controllers\Api\SupplierReleveApiController;
 use App\Http\Controllers\Api\SupplierReliquatApiController;
@@ -101,8 +102,13 @@ Route::middleware('auth:sanctum')->group(function () {
         ->only(['index', 'store', 'update', 'destroy']);
 
     Route::get('supplier-invoices/stock', [SupplierInvoiceApiController::class, 'stock']);
+    Route::post('supplier-invoices/stock/adjust', [SupplierInvoiceApiController::class, 'adjustStock']);
+    Route::post('supplier-invoices/stock/items', [SupplierInvoiceApiController::class, 'addStockItem']);
     Route::get('supplier-invoices/meta', [SupplierInvoiceApiController::class, 'meta']);
     Route::apiResource('supplier-invoices', SupplierInvoiceApiController::class);
+
+    Route::get('client-invoices/meta', [ClientInvoiceApiController::class, 'meta']);
+    Route::apiResource('client-invoices', ClientInvoiceApiController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
 
     Route::get('supplier-payments/meta', [SupplierPaymentApiController::class, 'meta']);
     Route::get('supplier-payments/orders', [SupplierPaymentApiController::class, 'orders']);
