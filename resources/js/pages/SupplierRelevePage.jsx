@@ -110,83 +110,41 @@ function clientOptionId(option) {
     return option?.id ?? null;
 }
 
-/** Groupe : chaque client, ses achats puis ses règlements en dessous. */
-function preferClientLabel(current, candidate) {
-    if (!current) return candidate;
-    const curSpaces = (current.match(/ /g) || []).length;
-    const nextSpaces = (String(candidate).match(/ /g) || []).length;
-    if (nextSpaces !== curSpaces) return nextSpaces > curSpaces ? candidate : current;
-    return String(candidate).length > current.length ? candidate : current;
+function parseOpDate(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+    const fr = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (fr) {
+        return `${fr[3]}-${fr[2].padStart(2, '0')}-${fr[1].padStart(2, '0')}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+    return null;
 }
 
-function clientNamesFromRow(row) {
-    return String(row.client_livre || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+function monthKeyFromDate(iso) {
+    return iso ? iso.slice(0, 7) : '';
 }
 
-function regMatchesBon(reg, bonRef) {
-    const ref = String(bonRef || '').trim();
-    if (!ref) return false;
-    return String(reg.numero_bn || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .includes(ref);
+function monthLabelFromKey(key) {
+    if (!key || key.length < 7) return 'Sans date';
+    const [y, m] = key.split('-');
+    const d = new Date(Number(y), Number(m) - 1, 1);
+    if (Number.isNaN(d.getTime())) return 'Sans date';
+    const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-function groupRowsByClient(rows) {
-    const groups = new Map();
-    const ensure = (name) => {
-        const raw = name || '—';
-        const key = raw === '—' ? '—' : (normalizeClientKey(raw) || '—');
-        if (!groups.has(key)) groups.set(key, { name: raw, achats: [], regs: [] });
-        else if (raw !== '—') groups.get(key).name = preferClientLabel(groups.get(key).name, raw);
-        return groups.get(key);
-    };
-
-    rows.forEach((row) => {
-        if (row.operation === 'Achat') {
-            ensure(row.client_livre).achats.push(row);
-            return;
-        }
-        const names = clientNamesFromRow(row);
-        if (!names.length) {
-            ensure('—').regs.push(row);
-            return;
-        }
-        // Un seul groupe (évite de dupliquer le même règlement sous plusieurs clients)
-        ensure(names[0]).regs.push(row);
-    });
-
+/** Chronologique par date d'opération (mois) — ordre API, sans regroupement client. */
+function rowsByOperationDate(rows) {
     const flat = [];
-    let running = 0;
-    const pushRow = (row) => {
-        const debit = Number(row.debit) || 0;
-        const credit = Number(row.credit_effectif ?? row.credit) || 0;
-        running = Math.round((running + debit - credit) * 100) / 100;
-        flat.push({ kind: 'row', row: { ...row, solde: running } });
-    };
-
-    [...groups.values()].forEach((group) => {
-        const usedRegs = new Set();
-
-        // Chaque bon d'achat, puis immédiatement ses règlements
-        group.achats.forEach((achat) => {
-            pushRow(achat);
-            group.regs.forEach((reg, idx) => {
-                if (usedRegs.has(idx)) return;
-                if (!regMatchesBon(reg, achat.numero_bn)) return;
-                usedRegs.add(idx);
-                pushRow(reg);
-            });
-        });
-
-        group.regs.forEach((reg, idx) => {
-            if (usedRegs.has(idx)) return;
-            pushRow(reg);
-        });
+    let lastMonth = null;
+    (rows || []).forEach((row) => {
+        const month = monthKeyFromDate(parseOpDate(row.date));
+        if (month !== lastMonth) {
+            flat.push({ kind: 'month', key: month || 'none', label: monthLabelFromKey(month) });
+            lastMonth = month;
+        }
+        flat.push({ kind: 'row', row });
     });
     return flat;
 }
@@ -246,9 +204,12 @@ function escapePrint(value) {
 }
 
 function buildPrintHtml(rows, summary, filtersLabel) {
-    // Même organisation que l'écran : chaque bon suivi de ses règlements
-    const grouped = groupRowsByClient(rows);
+    const grouped = rowsByOperationDate(rows);
+    const dataCount = grouped.filter((e) => e.kind === 'row').length;
     const body = grouped.map((entry) => {
+        if (entry.kind === 'month') {
+            return `<tr class="month"><td colspan="${columns.length}">${escapePrint(entry.label)}</td></tr>`;
+        }
         const row = entry.row;
         const isAchat = row.operation === 'Achat';
         return `<tr class="${isAchat ? 'achat' : 'reg'}">
@@ -290,6 +251,7 @@ th,td{border:1px solid #e2e8f0;padding:4px 3px;text-align:center}
 th{background:#1e3a5f;color:#fff;font-size:8px;text-transform:uppercase;letter-spacing:.04em}
 tr.achat td{background:#eff6ff}
 tr.reg td{background:#f0fdf4}
+tr.month td{background:#1e3a5f;color:#fff;font-weight:800;text-align:left;letter-spacing:.04em;text-transform:uppercase;font-size:9px}
 td.debit{color:#dc2626;font-weight:700}
 td.credit{color:#059669;font-weight:700}
 td.solde{color:#ea580c;font-weight:800}
@@ -309,7 +271,7 @@ td.solde{color:#ea580c;font-weight:800}
 <thead><tr>${columns.map((c) => `<th>${c}</th>`).join('')}</tr></thead>
 <tbody>${body || `<tr><td colspan="${columns.length}">Aucune opération</td></tr>`}</tbody>
 </table>
-<p class="note">${grouped.length} ligne(s) — bons d'achat suivis de leurs règlements — historique complet du client.</p>
+<p class="note">${dataCount} ligne(s) — opérations classées par date (mois), hors regroupement client.</p>
 </body></html>`;
 }
 
@@ -577,7 +539,8 @@ export default function SupplierRelevePage() {
                     .map((o) => clientOptionId(o) ?? clientOptionName(o))
                     .join(', ')));
 
-    const groupedRows = groupRowsByClient(rows);
+    const groupedRows = rowsByOperationDate(rows);
+    const dataRows = groupedRows.filter((e) => e.kind === 'row');
 
     const supplierName = suppliers.find((s) => String(s.id) === String(applied.supplier_id))?.name || 'Tous les fournisseurs';
     const filtersLabel = [
@@ -848,6 +811,16 @@ export default function SupplierRelevePage() {
                 <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain">
                     <MobileCardList loading={loading} empty="Aucune opération pour ces critères">
                         {groupedRows.map((entry, idx) => {
+                            if (entry.kind === 'month') {
+                                return (
+                                    <div
+                                        key={`month-${entry.key}-${idx}`}
+                                        className="px-3 py-2 rounded-lg bg-brand-navy text-white text-[11px] font-bold uppercase tracking-wide"
+                                    >
+                                        {entry.label}
+                                    </div>
+                                );
+                            }
                             const row = entry.row;
                             const flags = [
                                 row.paye ? 'Payé' : null,
@@ -910,8 +883,17 @@ export default function SupplierRelevePage() {
                                         ))}
                                     </tr>
                                 ))
-                            ) : groupedRows.length ? (
+                            ) : dataRows.length ? (
                                 groupedRows.map((entry, idx) => {
+                                    if (entry.kind === 'month') {
+                                        return (
+                                            <tr key={`month-${entry.key}-${idx}`} className="bg-brand-navy">
+                                                <td colSpan={columns.length} className="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-white">
+                                                    {entry.label}
+                                                </td>
+                                            </tr>
+                                        );
+                                    }
                                     const row = entry.row;
                                     return (
                                         <tr key={`${row.operation}-${row.numero_bn}-${idx}`} className={`hover:bg-blue-50/40 dark:hover:bg-slate-800/40 ${row.operation === 'Rég' ? 'bg-emerald-50/30 dark:bg-emerald-950/10' : ''}`}>

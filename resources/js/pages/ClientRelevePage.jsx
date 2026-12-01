@@ -106,8 +106,53 @@ function monthOptions() {
 
 const MONTH_OPTIONS = monthOptions();
 
+function parseOpDate(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+    const fr = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (fr) {
+        return `${fr[3]}-${fr[2].padStart(2, '0')}-${fr[1].padStart(2, '0')}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+    return null;
+}
+
+function monthKeyFromDate(iso) {
+    return iso ? iso.slice(0, 7) : '';
+}
+
+function monthLabelFromKey(key) {
+    if (!key || key.length < 7) return 'Sans date';
+    const [y, m] = key.split('-');
+    const d = new Date(Number(y), Number(m) - 1, 1);
+    if (Number.isNaN(d.getTime())) return 'Sans date';
+    const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** Chronologique par date d'opération (mois) — ordre API, sans regroupement client. */
+function rowsByOperationDate(rows) {
+    const flat = [];
+    let lastMonth = null;
+    (rows || []).forEach((row) => {
+        const month = monthKeyFromDate(parseOpDate(row.date));
+        if (month !== lastMonth) {
+            flat.push({ kind: 'month', key: month || 'none', label: monthLabelFromKey(month) });
+            lastMonth = month;
+        }
+        flat.push({ kind: 'row', row });
+    });
+    return flat;
+}
+
 function buildPrintHtml(rows, summary, filtersLabel) {
-    const body = rows.map((row) => `<tr>
+    const grouped = rowsByOperationDate(rows);
+    const body = grouped.map((entry) => {
+        if (entry.kind === 'month') {
+            return `<tr class="month"><td colspan="${columns.length}">${entry.label}</td></tr>`;
+        }
+        const row = entry.row;
+        return `<tr>
         <td>${row.operation || '—'}</td>
         <td>${row.date || '—'}</td>
         <td>${row.numero_bn || '—'}</td>
@@ -125,7 +170,8 @@ function buildPrintHtml(rows, summary, filtersLabel) {
         <td>${row.devalide ? 'Oui' : '—'}</td>
         <td>${row.impaye ? 'Oui' : '—'}</td>
         <td>${row.reporte ? 'Oui' : '—'}</td>
-    </tr>`).join('');
+    </tr>`;
+    }).join('');
 
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relevé Compte Client</title>
 <style>
@@ -137,6 +183,7 @@ h1{color:#1e3a5f;font-size:20px;margin:0 0 4px}
 table{width:100%;border-collapse:collapse}
 th,td{border:1px solid #e2e8f0;padding:5px 4px;text-align:center}
 th{background:#f1f5f9;font-size:9px;text-transform:uppercase}
+tr.month td{background:#1e3a5f;color:#fff;font-weight:800;text-align:left;letter-spacing:.04em;text-transform:uppercase;font-size:9px}
 </style></head><body>
 <h1>BATIXPERT — Relevé de compte client</h1>
 <p class="sub">${filtersLabel}</p>
@@ -254,6 +301,8 @@ export default function ClientRelevePage() {
         clientName !== 'Tous les clients' ? clientName : null,
         applied.tresorerie ? `Trésorerie : ${applied.tresorerie}` : null,
     ].filter(Boolean).join(' · ');
+    const groupedRows = rowsByOperationDate(rows);
+    const dataRows = groupedRows.filter((e) => e.kind === 'row');
 
     return (
         <div className="flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden gap-2.5 sm:gap-3">
@@ -424,7 +473,18 @@ export default function ClientRelevePage() {
 
                 <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain">
                     <MobileCardList loading={loading} empty="Aucune opération pour ces critères">
-                        {rows.map((row, idx) => {
+                        {groupedRows.map((entry, idx) => {
+                            if (entry.kind === 'month') {
+                                return (
+                                    <div
+                                        key={`month-${entry.key}-${idx}`}
+                                        className="px-3 py-2 rounded-lg bg-brand-navy text-white text-[11px] font-bold uppercase tracking-wide"
+                                    >
+                                        {entry.label}
+                                    </div>
+                                );
+                            }
+                            const row = entry.row;
                             const flags = [
                                 row.paye ? 'Payé' : null,
                                 row.devalide ? 'Dévalidé' : null,
@@ -486,38 +546,50 @@ export default function ClientRelevePage() {
                                         ))}
                                     </tr>
                                 ))
-                            ) : rows.length ? (
-                                rows.map((row, idx) => (
-                                    <tr key={`${row.operation}-${row.numero_bn}-${idx}`} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40">
-                                        <td className="px-2.5 py-2 text-center">
-                                            <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
-                                                row.operation === 'Vente'
-                                                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                                                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                                            }`}>
-                                                {row.operation}
-                                            </span>
-                                        </td>
-                                        <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center font-mono text-[11px] font-semibold text-brand-navy dark:text-blue-300">{row.numero_bn || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center text-slate-700 dark:text-slate-200 max-w-[140px] truncate" title={row.client_livre || ''}>{row.client_livre || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300">{row.ville_liv || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700 dark:text-slate-200">{formatQty(row.qte)}</td>
-                                        <td className="px-2.5 py-2 text-center tabular-nums font-semibold text-rose-700 dark:text-rose-400">{formatMontant(row.debit)}</td>
-                                        <td className="px-2.5 py-2 text-center tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{formatMontant(row.credit)}</td>
-                                        <td className="px-2.5 py-2 text-center tabular-nums font-bold text-brand-navy dark:text-orange-400">
-                                            {(Number(row.solde) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                        </td>
-                                        <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300">{row.type_reg || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-600 dark:text-slate-300">{row.numero_reg || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center text-slate-700 dark:text-slate-200 max-w-[120px] truncate" title={row.nom_tire || ''}>{row.nom_tire || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date_encaiss || '—'}</td>
-                                        <td className="px-2.5 py-2 text-center"><StatusMark active={row.paye} tone="green" /></td>
-                                        <td className="px-2.5 py-2 text-center"><StatusMark active={row.devalide} tone="violet" /></td>
-                                        <td className="px-2.5 py-2 text-center"><StatusMark active={row.impaye} tone="red" /></td>
-                                        <td className="px-2.5 py-2 text-center"><StatusMark active={row.reporte} tone="yellow" /></td>
-                                    </tr>
-                                ))
+                            ) : dataRows.length ? (
+                                groupedRows.map((entry, idx) => {
+                                    if (entry.kind === 'month') {
+                                        return (
+                                            <tr key={`month-${entry.key}-${idx}`} className="bg-brand-navy">
+                                                <td colSpan={columns.length} className="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-white">
+                                                    {entry.label}
+                                                </td>
+                                            </tr>
+                                        );
+                                    }
+                                    const row = entry.row;
+                                    return (
+                                        <tr key={`${row.operation}-${row.numero_bn}-${idx}`} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40">
+                                            <td className="px-2.5 py-2 text-center">
+                                                <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                                                    row.operation === 'Vente'
+                                                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                                                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                                                }`}>
+                                                    {row.operation}
+                                                </span>
+                                            </td>
+                                            <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center font-mono text-[11px] font-semibold text-brand-navy dark:text-blue-300">{row.numero_bn || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center text-slate-700 dark:text-slate-200 max-w-[140px] truncate" title={row.client_livre || ''}>{row.client_livre || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300">{row.ville_liv || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center tabular-nums text-slate-700 dark:text-slate-200">{formatQty(row.qte)}</td>
+                                            <td className="px-2.5 py-2 text-center tabular-nums font-semibold text-rose-700 dark:text-rose-400">{formatMontant(row.debit)}</td>
+                                            <td className="px-2.5 py-2 text-center tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{formatMontant(row.credit)}</td>
+                                            <td className="px-2.5 py-2 text-center tabular-nums font-bold text-brand-navy dark:text-orange-400">
+                                                {(Number(row.solde) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </td>
+                                            <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300">{row.type_reg || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center font-mono text-[11px] text-slate-600 dark:text-slate-300">{row.numero_reg || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center text-slate-700 dark:text-slate-200 max-w-[120px] truncate" title={row.nom_tire || ''}>{row.nom_tire || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.date_encaiss || '—'}</td>
+                                            <td className="px-2.5 py-2 text-center"><StatusMark active={row.paye} tone="green" /></td>
+                                            <td className="px-2.5 py-2 text-center"><StatusMark active={row.devalide} tone="violet" /></td>
+                                            <td className="px-2.5 py-2 text-center"><StatusMark active={row.impaye} tone="red" /></td>
+                                            <td className="px-2.5 py-2 text-center"><StatusMark active={row.reporte} tone="yellow" /></td>
+                                        </tr>
+                                    );
+                                })
                             ) : (
                                 <tr>
                                     <td colSpan={columns.length} className="px-4 py-12 text-center text-slate-400">
