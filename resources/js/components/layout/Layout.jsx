@@ -7,6 +7,7 @@ import WorkspaceGrid from './WorkspaceGrid';
 import WindowPagePicker from './WindowPagePicker';
 import DashboardSection from '../dashboard/DashboardSection';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
+import { useAuth } from '../../contexts/AuthContext';
 
 const GHITA_OPEN_KEY = 'ghita-open';
 
@@ -15,7 +16,9 @@ export default function Layout() {
     const [ghitaOpen, setGhitaOpen] = useState(() => localStorage.getItem(GHITA_OPEN_KEY) === '1');
     const { pathname } = useLocation();
     const { pickerOpen, closePicker } = useWorkspace();
+    const { can } = useAuth();
     const isDashboard = pathname === '/';
+    const showDashboard = isDashboard && can('nav.dashboard');
     const isDevisForm = /^\/clients\/devis\/(nouveau|\d+)/.test(pathname);
 
     useEffect(() => {
@@ -89,13 +92,13 @@ export default function Layout() {
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                     <WorkspaceGrid>
                         <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                            {isDashboard && (
+                            {showDashboard && (
                                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
                                     <DashboardSection />
                                 </div>
                             )}
 
-                            {isDashboard ? (
+                            {showDashboard ? (
                                 <main className="hidden" aria-hidden="true">
                                     <Outlet />
                                 </main>

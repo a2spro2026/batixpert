@@ -5,6 +5,7 @@ import { WorkspaceProvider } from './contexts/WorkspaceContext';
 import Layout from './components/layout/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import { firstAllowedPath } from './lib/access';
 import ChantiersPage from './pages/ChantiersPage';
 import BonAchatsPage from './pages/BonAchatsPage';
 import BonVentesPage from './pages/BonVentesPage';
@@ -56,6 +57,19 @@ function ProtectedRoute({ children }) {
     return children;
 }
 
+function HomeRoute() {
+    const { can, loading } = useAuth();
+    if (loading) return null;
+    if (can('nav.dashboard')) return <Dashboard />;
+    const fallback = firstAllowedPath(can);
+    if (fallback && fallback !== '/') return <Navigate to={fallback} replace />;
+    return (
+        <div className="flex flex-1 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-sm text-slate-500">
+            Aucune page autorisée. Contactez l&apos;administrateur.
+        </div>
+    );
+}
+
 function PortalScreen({ perm, children }) {
     const { user } = useAuth();
     if (user?.permissions?.includes(perm)) return children;
@@ -93,7 +107,7 @@ function AppRoutes() {
                 <Route path="releve" element={<PortalScreen perm="portal.releve"><PortalRelevePage /></PortalScreen>} />
             </Route>
             <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-                <Route index element={<Dashboard />} />
+                <Route index element={<HomeRoute />} />
 
                 {/* Fournisseur */}
                 <Route path="fournisseurs/fiches" element={<FicheFournisseurPage />} />
