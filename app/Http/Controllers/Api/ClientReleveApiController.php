@@ -14,6 +14,8 @@ class ClientReleveApiController extends Controller
     {
         $mois = $request->mois;
         $monthFilter = is_string($mois) && preg_match('/^\d{4}-\d{2}$/', $mois);
+        $dateFrom = $monthFilter ? null : $request->date_from;
+        $dateTo = $monthFilter ? null : $request->date_to;
         $clientId = $request->client_id;
         $city = trim((string) $request->city);
         $tresorerie = mb_strtoupper(trim((string) $request->tresorerie));
@@ -26,6 +28,8 @@ class ClientReleveApiController extends Controller
                 [$year, $month] = explode('-', $mois);
                 $q->whereYear('order_date', $year)->whereMonth('order_date', $month);
             })
+            ->when($dateFrom, fn ($q, $d) => $q->whereDate('order_date', '>=', $d))
+            ->when($dateTo, fn ($q, $d) => $q->whereDate('order_date', '<=', $d))
             ->when($city !== '', fn ($q) => $q->where('city', 'like', '%'.$city.'%'))
             ->orderBy('order_date')
             ->orderBy('id')
@@ -38,6 +42,8 @@ class ClientReleveApiController extends Controller
                 [$year, $month] = explode('-', $mois);
                 $q->whereYear('payment_date', $year)->whereMonth('payment_date', $month);
             })
+            ->when($dateFrom, fn ($q, $d) => $q->whereDate('payment_date', '>=', $d))
+            ->when($dateTo, fn ($q, $d) => $q->whereDate('payment_date', '<=', $d))
             ->when($city !== '', function ($q) use ($city) {
                 $q->where(function ($query) use ($city) {
                     $query->where('ville_chantier', 'like', '%'.$city.'%')

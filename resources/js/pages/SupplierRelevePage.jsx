@@ -20,13 +20,20 @@ const emptyFilters = {
 };
 
 function monthOptions() {
-    const now = new Date();
     const options = [{ value: '', label: 'Tous les mois' }];
-    for (let i = 0; i < 24; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const now = new Date();
+    let year = Math.max(now.getFullYear(), 2026);
+    let month = year === now.getFullYear() ? now.getMonth() : 11;
+    while (year > 2026 || (year === 2026 && month >= 0)) {
+        const d = new Date(year, month, 1);
+        const value = `${year}-${String(month + 1).padStart(2, '0')}`;
         const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
         options.push({ value, label: label.charAt(0).toUpperCase() + label.slice(1) });
+        month -= 1;
+        if (month < 0) {
+            month = 11;
+            year -= 1;
+        }
     }
     return options;
 }
@@ -114,6 +121,9 @@ function Field({ label, children }) {
 
 const filterClass =
     'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
+
+const dateFilterClass =
+    'w-full rounded-md border border-slate-200/70 dark:border-slate-600/70 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 px-2 py-1.5 text-[11px] outline-none focus:ring-1 focus:ring-brand-navy/20 focus:border-slate-300';
 
 function clientOptionName(option) {
     return typeof option === 'string' ? option : option?.name;
@@ -712,7 +722,7 @@ export default function SupplierRelevePage() {
 
                 {visibility.showFilters && (
                 <div className="glass-card p-2 sm:p-2.5 shadow-card border border-slate-200/60 dark:border-slate-700/60 overflow-visible">
-                    <div className="grid grid-cols-2 lg:grid-cols-[minmax(9rem,0.9fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] gap-2 items-end">
+                    <div className="grid grid-cols-2 lg:grid-cols-[minmax(8.5rem,0.85fr)_7.2rem_7.2rem_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] gap-2 items-end">
                         <Field label="Mois">
                             <select
                                 value={filters.mois}
@@ -730,6 +740,30 @@ export default function SupplierRelevePage() {
                                     <option key={m.value || 'all'} value={m.value}>{m.label}</option>
                                 ))}
                             </select>
+                        </Field>
+                        <Field label="De">
+                            <input
+                                type="date"
+                                value={filters.date_from}
+                                onChange={(e) => setFilters((f) => ({
+                                    ...f,
+                                    date_from: e.target.value,
+                                    ...(e.target.value ? { mois: '' } : {}),
+                                }))}
+                                className={dateFilterClass}
+                            />
+                        </Field>
+                        <Field label="A">
+                            <input
+                                type="date"
+                                value={filters.date_to}
+                                onChange={(e) => setFilters((f) => ({
+                                    ...f,
+                                    date_to: e.target.value,
+                                    ...(e.target.value ? { mois: '' } : {}),
+                                }))}
+                                className={dateFilterClass}
+                            />
                         </Field>
                         <Field label="Nom Fournisseur">
                             <select

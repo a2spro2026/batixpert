@@ -11,6 +11,8 @@ import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisib
 
 const emptyFilters = {
     mois: '',
+    date_from: '',
+    date_to: '',
     client_id: '',
     tresorerie: '',
 };
@@ -45,6 +47,9 @@ function Field({ label, children }) {
 
 const filterClass =
     'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
+
+const dateFilterClass =
+    'w-full rounded-md border border-slate-200/70 dark:border-slate-600/70 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 px-2 py-1.5 text-[11px] outline-none focus:ring-1 focus:ring-brand-navy/20 focus:border-slate-300';
 
 function SummaryCard({ label, value, gradient, glow, icon: Icon, compact = false, format = 'money' }) {
     const display = format === 'qty'
@@ -93,13 +98,20 @@ function StatusMark({ active, tone }) {
 }
 
 function monthOptions() {
-    const now = new Date();
     const options = [{ value: '', label: 'Tous les mois' }];
-    for (let i = 0; i < 24; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const now = new Date();
+    let year = Math.max(now.getFullYear(), 2026);
+    let month = year === now.getFullYear() ? now.getMonth() : 11;
+    while (year > 2026 || (year === 2026 && month >= 0)) {
+        const d = new Date(year, month, 1);
+        const value = `${year}-${String(month + 1).padStart(2, '0')}`;
         const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
         options.push({ value, label: label.charAt(0).toUpperCase() + label.slice(1) });
+        month -= 1;
+        if (month < 0) {
+            month = 11;
+            year -= 1;
+        }
     }
     return options;
 }
@@ -233,6 +245,8 @@ export default function ClientRelevePage() {
         setLoading(true);
         const params = {};
         if (applied.mois) params.mois = applied.mois;
+        if (!applied.mois && applied.date_from) params.date_from = applied.date_from;
+        if (!applied.mois && applied.date_to) params.date_to = applied.date_to;
         if (applied.client_id) params.client_id = applied.client_id;
         if (applied.tresorerie) params.tresorerie = applied.tresorerie;
 
@@ -279,10 +293,12 @@ export default function ClientRelevePage() {
         if (bootstrapped.current) return;
         const next = {
             mois: params.get('mois') || '',
+            date_from: params.get('date_from') || '',
+            date_to: params.get('date_to') || '',
             client_id: params.get('client_id') || '',
             tresorerie: params.get('tresorerie') || '',
         };
-        if (!next.mois && !next.client_id && !next.tresorerie) return;
+        if (!next.mois && !next.date_from && !next.date_to && !next.client_id && !next.tresorerie) return;
         bootstrapped.current = true;
         setFilters(next);
         setApplied(next);
@@ -297,7 +313,9 @@ export default function ClientRelevePage() {
     const clientName = clients.find((c) => String(c.id) === String(applied.client_id))?.name || 'Tous les clients';
     const monthLabel = MONTH_OPTIONS.find((m) => m.value === applied.mois)?.label || null;
     const filtersLabel = [
-        monthLabel,
+        monthLabel && monthLabel !== 'Tous les mois' ? monthLabel : null,
+        !applied.mois && applied.date_from ? `Du ${applied.date_from}` : null,
+        !applied.mois && applied.date_to ? `au ${applied.date_to}` : null,
         clientName !== 'Tous les clients' ? clientName : null,
         applied.tresorerie ? `Trésorerie : ${applied.tresorerie}` : null,
     ].filter(Boolean).join(' · ');
@@ -420,13 +438,48 @@ export default function ClientRelevePage() {
 
                 {visibility.showFilters && (
                 <div className="glass-card p-2.5 sm:p-3 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="grid grid-cols-2 xl:grid-cols-[1fr_1.3fr_1fr_auto] gap-2 sm:gap-2.5 items-end">
+                    <div className="grid grid-cols-2 xl:grid-cols-[minmax(8.5rem,0.9fr)_7.2rem_7.2rem_minmax(10rem,1.2fr)_minmax(8rem,0.9fr)_auto] gap-2 sm:gap-2.5 items-end">
                         <Field label="Mois">
-                            <select value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={filterClass}>
+                            <select
+                                value={filters.mois}
+                                onChange={(e) => {
+                                    const mois = e.target.value;
+                                    setFilters((f) => ({
+                                        ...f,
+                                        mois,
+                                        ...(mois ? { date_from: '', date_to: '' } : {}),
+                                    }));
+                                }}
+                                className={filterClass}
+                            >
                                 {MONTH_OPTIONS.map((m) => (
                                     <option key={m.value || 'all'} value={m.value}>{m.label}</option>
                                 ))}
                             </select>
+                        </Field>
+                        <Field label="De">
+                            <input
+                                type="date"
+                                value={filters.date_from}
+                                onChange={(e) => setFilters((f) => ({
+                                    ...f,
+                                    date_from: e.target.value,
+                                    ...(e.target.value ? { mois: '' } : {}),
+                                }))}
+                                className={dateFilterClass}
+                            />
+                        </Field>
+                        <Field label="A">
+                            <input
+                                type="date"
+                                value={filters.date_to}
+                                onChange={(e) => setFilters((f) => ({
+                                    ...f,
+                                    date_to: e.target.value,
+                                    ...(e.target.value ? { mois: '' } : {}),
+                                }))}
+                                className={dateFilterClass}
+                            />
                         </Field>
                         <Field label="Nom Client">
                             <select value={filters.client_id} onChange={(e) => setFilter('client_id', e.target.value)} className={filterClass}>
