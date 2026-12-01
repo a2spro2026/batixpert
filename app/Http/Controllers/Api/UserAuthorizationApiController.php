@@ -39,13 +39,24 @@ class UserAuthorizationApiController extends Controller
             ->unique()
             ->values();
 
-        $allowed = AuthorizationMenu::allPermissionSlugs();
+        $allowed = collect(AuthorizationMenu::allPermissionSlugs());
         $invalid = $slugs->diff($allowed);
         if ($invalid->isNotEmpty()) {
             return response()->json(['message' => 'Autorisation invalide.'], 422);
         }
 
-        $permissionIds = Permission::whereIn('slug', $slugs)->pluck('id');
+        $permissionIds = $slugs->map(function (string $slug) {
+            $module = explode('.', str_replace('nav.', '', $slug))[0] ?? 'navigation';
+
+            return Permission::firstOrCreate(
+                ['slug' => $slug],
+                [
+                    'name' => str_replace(['nav.', '.'], ['', ' — '], $slug),
+                    'module' => $module,
+                ]
+            )->id;
+        })->all();
+
         $user->permissions()->sync($permissionIds);
 
         return response()->json([

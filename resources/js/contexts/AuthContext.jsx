@@ -71,10 +71,18 @@ export function AuthProvider({ children }) {
         return user?.is_admin || user?.permissions?.includes(permission);
     };
 
+    /** Accès page : voir | saisir | imprimer | supprimer (voir = perm de base). */
+    const canAccess = (basePerm, action = 'voir') => {
+        if (!basePerm) return false;
+        if (user?.is_admin) return true;
+        const slug = action === 'voir' ? basePerm : `${basePerm}.${action}`;
+        return can(slug);
+    };
+
     const isClientPortal = !!user?.is_client_portal;
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, logout, can, isClientPortal }}>
+        <AuthContext.Provider value={{ user, loading, login, logout, can, canAccess, isClientPortal }}>
             {children}
         </AuthContext.Provider>
     );

@@ -1,55 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Shield, X, Ban, CheckCircle2, RefreshCw } from 'lucide-react';
+import {
+    Shield, X, Ban, CheckCircle2, RefreshCw, Eye, Pencil, Printer, Trash2,
+} from 'lucide-react';
 import api from '../lib/api';
-import { authorizationSections, allAuthorizationPerms } from '../config/authorizationMenu';
+import {
+    ACCESS_ACTIONS,
+    actionPerm,
+    allAuthorizationPerms,
+    authorizationRows,
+    authorizationSections,
+} from '../config/authorizationMenu';
 import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
 
 const ALL_PERMS = allAuthorizationPerms();
+const MATRIX_ROWS = authorizationRows();
 
-function SectionPermissions({ section, selected, onToggle, onToggleSection }) {
-    const childPerms = (section.children || []).map((c) => c.perm);
-    const allChecked = childPerms.length > 0 && childPerms.every((p) => selected.has(p));
-    const someChecked = childPerms.some((p) => selected.has(p));
-    const parentChecked = selected.has(section.perm) || allChecked;
-
-    return (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 overflow-hidden shadow-sm">
-            <div className="flex items-center gap-2 px-3 py-2.5 bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-800 dark:to-slate-800/60 border-b border-slate-200 dark:border-slate-700">
-                <input
-                    type="checkbox"
-                    checked={parentChecked}
-                    ref={(el) => {
-                        if (el) el.indeterminate = !parentChecked && someChecked;
-                    }}
-                    onChange={() => onToggleSection(section)}
-                    className="rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
-                />
-                <span className="text-xs font-bold uppercase tracking-wide text-brand-navy dark:text-orange-400">
-                    {section.label}
-                </span>
-            </div>
-            {section.children?.length ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 p-3">
-                    {section.children.map((child) => (
-                        <label
-                            key={child.perm}
-                            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/80 cursor-pointer"
-                        >
-                            <input
-                                type="checkbox"
-                                checked={selected.has(child.perm)}
-                                onChange={() => onToggle(child.perm, section)}
-                                className="rounded border-slate-300 text-brand-navy focus:ring-brand-navy shrink-0"
-                            />
-                            <span className="truncate">{child.label}</span>
-                        </label>
-                    ))}
-                </div>
-            ) : null}
-        </div>
-    );
-}
+const ACTION_ICONS = {
+    voir: Eye,
+    saisir: Pencil,
+    imprimer: Printer,
+    supprimer: Trash2,
+};
 
 export default function UserAuthorizationsPage() {
     const navigate = useNavigate();
@@ -119,9 +91,7 @@ export default function UserAuthorizationsPage() {
     };
 
     useEffect(() => {
-        if (urlUserId) {
-            setSelectedId(urlUserId);
-        }
+        if (urlUserId) setSelectedId(urlUserId);
     }, [urlUserId]);
 
     useEffect(() => {
@@ -134,25 +104,52 @@ export default function UserAuthorizationsPage() {
         setError('');
     }, [selectedUser]);
 
-    const togglePerm = (perm, section) => {
+    const pageActionSlugs = (basePerm) => ACCESS_ACTIONS.map((a) => actionPerm(basePerm, a.key));
+
+    const toggleAction = (basePerm, actionKey, sectionPerm) => {
+        const slug = actionPerm(basePerm, actionKey);
         setSelectedPerms((prev) => {
             const next = new Set(prev);
-            if (next.has(perm)) {
-                next.delete(perm);
+            if (next.has(slug)) {
+                next.delete(slug);
+                if (actionKey === 'voir') {
+                    pageActionSlugs(basePerm).forEach((p) => next.delete(p));
+                }
             } else {
-                next.add(perm);
-                if (section?.perm) next.add(section.perm);
+                next.add(slug);
+                next.add(actionPerm(basePerm, 'voir'));
+                if (sectionPerm) next.add(sectionPerm);
             }
             return next;
         });
     };
 
-    const toggleSection = (section) => {
-        const perms = [section.perm, ...(section.children || []).map((c) => c.perm)];
-        const allOn = perms.every((p) => selectedPerms.has(p));
+    const togglePageAll = (basePerm, sectionPerm) => {
+        const slugs = pageActionSlugs(basePerm);
+        const allOn = slugs.every((p) => selectedPerms.has(p));
         setSelectedPerms((prev) => {
             const next = new Set(prev);
-            perms.forEach((p) => {
+            slugs.forEach((p) => {
+                if (allOn) next.delete(p);
+                else next.add(p);
+            });
+            if (!allOn && sectionPerm) next.add(sectionPerm);
+            return next;
+        });
+    };
+
+    const toggleSectionAll = (section) => {
+        const targets = section.children?.length
+            ? section.children.map((c) => c.perm)
+            : [section.perm];
+        const slugs = [
+            section.perm,
+            ...targets.flatMap((base) => pageActionSlugs(base)),
+        ].filter(Boolean);
+        const allOn = slugs.every((p) => selectedPerms.has(p));
+        setSelectedPerms((prev) => {
+            const next = new Set(prev);
+            slugs.forEach((p) => {
                 if (allOn) next.delete(p);
                 else next.add(p);
             });
@@ -165,9 +162,7 @@ export default function UserAuthorizationsPage() {
 
     const toggleSelectAll = () => {
         setSelectedPerms((prev) => {
-            if (ALL_PERMS.every((p) => prev.has(p))) {
-                return new Set();
-            }
+            if (ALL_PERMS.every((p) => prev.has(p))) return new Set();
             return new Set(ALL_PERMS);
         });
     };
@@ -227,16 +222,24 @@ export default function UserAuthorizationsPage() {
         }
     };
 
+    const rowsBySection = useMemo(() => {
+        const map = new Map();
+        MATRIX_ROWS.forEach((row) => {
+            if (!map.has(row.sectionId)) map.set(row.sectionId, []);
+            map.get(row.sectionId).push(row);
+        });
+        return map;
+    }, []);
+
     return (
         <div className="flex flex-col flex-1 h-full min-h-0 overflow-hidden gap-3">
             <PageVisibilityHeader
                 title={(
                     <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <Shield className="w-5 h-5 text-brand-navy dark:text-orange-400" />
-                        Autorisations utilisateurs
+                        Autorisations
                     </h1>
                 )}
-                subtitle="Gestion des accès par section et sous-menu"
                 visibility={visibility}
             />
 
@@ -255,129 +258,238 @@ export default function UserAuthorizationsPage() {
                 </div>
             )}
 
-            <div className="shrink-0 min-w-0 glass-card max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-5 py-3 bg-gradient-to-r from-slate-700 via-slate-800 to-brand-navy border-b border-white/10 flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Utilisateurs</h3>
-                    {checkedUsers.length > 0 && (
-                        <span className="text-[10px] font-semibold text-white/80 uppercase tracking-wide">
-                            {checkedUsers.length} sélectionné(s)
-                        </span>
-                    )}
-                </div>
-                <div className="min-w-0 overflow-x-auto">
-                    <table className="w-full text-sm min-w-[780px]">
-                        <thead>
-                            <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                                <th className="px-3 py-2.5 text-center w-10">
-                                    <input
-                                        type="checkbox"
-                                        checked={allUsersChecked}
-                                        ref={(el) => {
-                                            if (el) el.indeterminate = !allUsersChecked && someUsersChecked;
-                                        }}
-                                        onChange={toggleAllUsers}
-                                        className="rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
-                                        title="Tout sélectionner"
-                                    />
-                                </th>
-                                {['ID', 'Nom Complet', 'Statut', 'État'].map((h) => (
-                                    <th key={h} className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-500 text-center">{h}</th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {loading ? (
-                                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">Chargement…</td></tr>
-                            ) : users.length ? users.map((row) => (
-                                <tr
-                                    key={row.id}
-                                    onClick={() => setSelectedId(row.id)}
-                                    className={`cursor-pointer transition-colors ${selectedId === row.id ? 'bg-amber-50/80 dark:bg-amber-900/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}`}
-                                >
-                                    <td className="px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] gap-3 flex-1 min-h-0">
+                {/* Utilisateurs */}
+                <div className="glass-card min-h-0 flex flex-col overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
+                    <div className="px-4 py-3 bg-[#1e3a5f] border-b-2 border-brand-orange flex items-center justify-between gap-2 shrink-0">
+                        <h3 className="text-sm font-bold text-white uppercase tracking-wide">Utilisateurs</h3>
+                        {checkedUsers.length > 0 && (
+                            <span className="text-[10px] font-semibold text-white/80 uppercase tracking-wide">
+                                {checkedUsers.length} sél.
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex-1 min-h-0 overflow-auto">
+                        <table className="w-full text-sm">
+                            <thead className="sticky top-0 z-10">
+                                <tr className="bg-[#1e3a5f]">
+                                    <th className="px-2 py-2.5 text-center w-10 border-b-2 border-brand-orange">
                                         <input
                                             type="checkbox"
-                                            checked={checkedUserIds.has(row.id)}
-                                            onChange={(e) => toggleUserCheck(row.id, e)}
-                                            className="rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
+                                            checked={allUsersChecked}
+                                            ref={(el) => {
+                                                if (el) el.indeterminate = !allUsersChecked && someUsersChecked;
+                                            }}
+                                            onChange={toggleAllUsers}
+                                            className="rounded border-white/40 text-brand-orange focus:ring-brand-orange"
+                                            title="Tout sélectionner"
                                         />
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold">{row.id}</td>
-                                    <td className="px-3 py-2.5 text-center font-medium text-slate-800 dark:text-white">{row.name}</td>
-                                    <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">{row.statut_label || row.statut}</td>
-                                    <td className="px-3 py-2.5 text-center">
-                                        <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${row.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                                            {row.is_active ? 'Actif' : 'Suspendu'}
-                                        </span>
-                                    </td>
+                                    </th>
+                                    {['Nom', 'Statut', 'État'].map((h) => (
+                                        <th key={h} className="px-2 py-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white text-center border-b-2 border-brand-orange">{h}</th>
+                                    ))}
                                 </tr>
-                            )) : (
-                                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">Aucun utilisateur</td></tr>
-                            )}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {loading ? (
+                                    <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">Chargement…</td></tr>
+                                ) : users.length ? users.map((row) => (
+                                    <tr
+                                        key={row.id}
+                                        onClick={() => setSelectedId(row.id)}
+                                        className={`cursor-pointer transition-colors ${selectedId === row.id
+                                            ? 'bg-orange-50 dark:bg-orange-900/20'
+                                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}`}
+                                    >
+                                        <td className="px-2 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                                            <input
+                                                type="checkbox"
+                                                checked={checkedUserIds.has(row.id)}
+                                                onChange={(e) => toggleUserCheck(row.id, e)}
+                                                className="rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
+                                            />
+                                        </td>
+                                        <td className="px-2 py-2.5 text-center font-medium text-slate-800 dark:text-white">
+                                            <div className="leading-tight">
+                                                <div>{row.name}</div>
+                                                <div className="text-[10px] font-mono text-slate-400">#{row.id}</div>
+                                            </div>
+                                        </td>
+                                        <td className="px-2 py-2.5 text-center text-xs text-slate-600 dark:text-slate-300">{row.statut_label || row.statut}</td>
+                                        <td className="px-2 py-2.5 text-center">
+                                            <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${row.is_active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'}`}>
+                                                {row.is_active ? 'Actif' : 'Suspendu'}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                )) : (
+                                    <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">Aucun utilisateur</td></tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
 
-            {selectedUser && (
-                <div className="flex-1 min-h-0 glass-card flex flex-col overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="shrink-0 px-5 py-3 bg-gradient-to-r from-amber-500 via-orange-500 to-orange-700 border-b border-white/10">
-                        <h3 className="text-sm font-bold text-white uppercase tracking-wide">
-                            Autorisations — {selectedUser.name}
-                        </h3>
-                    </div>
-                    <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40">
-                        <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
-                            <input
-                                type="checkbox"
-                                checked={allSelected}
-                                ref={(el) => {
-                                    if (el) el.indeterminate = !allSelected && someSelected;
-                                }}
-                                onChange={toggleSelectAll}
-                                className="rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
-                            />
-                            Tout sélectionner
-                        </label>
-                        <span className="text-[10px] text-slate-500 tabular-nums">
-                            {selectedPerms.size} / {ALL_PERMS.length}
-                        </span>
-                    </div>
-                    <div className="flex-1 min-h-0 overflow-auto p-4">
-                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-                            {authorizationSections.map((section) => (
-                                <SectionPermissions
-                                    key={section.id}
-                                    section={section}
-                                    selected={selectedPerms}
-                                    onToggle={togglePerm}
-                                    onToggleSection={toggleSection}
-                                />
-                            ))}
+                {/* Matrice d'accès */}
+                {selectedUser ? (
+                    <div className="glass-card min-h-0 flex flex-col overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
+                        <div className="shrink-0 px-4 py-3 bg-[#1e3a5f] border-b-2 border-brand-orange flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-white uppercase tracking-wide">
+                                Accès — {selectedUser.name}
+                            </h3>
+                            <div className="flex items-center gap-3">
+                                <label className="flex items-center gap-2 cursor-pointer text-[11px] font-semibold text-white/90">
+                                    <input
+                                        type="checkbox"
+                                        checked={allSelected}
+                                        ref={(el) => {
+                                            if (el) el.indeterminate = !allSelected && someSelected;
+                                        }}
+                                        onChange={toggleSelectAll}
+                                        className="rounded border-white/40 text-brand-orange focus:ring-brand-orange"
+                                    />
+                                    Tout
+                                </label>
+                                <span className="text-[10px] text-white/70 tabular-nums">
+                                    {selectedPerms.size} / {ALL_PERMS.length}
+                                </span>
+                            </div>
                         </div>
+
+                        <div className="flex-1 min-h-0 overflow-auto">
+                            <table className="w-full text-sm min-w-[640px]">
+                                <thead className="sticky top-0 z-10">
+                                    <tr className="bg-[#1e3a5f]">
+                                        <th className="px-3 py-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white text-left border-b-2 border-brand-orange min-w-[180px]">
+                                            Page
+                                        </th>
+                                        <th className="px-2 py-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white text-center border-b-2 border-brand-orange w-14">
+                                            Tout
+                                        </th>
+                                        {ACCESS_ACTIONS.map((action) => {
+                                            const Icon = ACTION_ICONS[action.key];
+                                            return (
+                                                <th key={action.key} className="px-2 py-2.5 text-center border-b-2 border-brand-orange w-[88px]">
+                                                    <div className="inline-flex flex-col items-center gap-0.5 text-white">
+                                                        <Icon className="w-3.5 h-3.5 text-orange-300" />
+                                                        <span className="text-[9px] font-bold uppercase tracking-wide">{action.label}</span>
+                                                    </div>
+                                                </th>
+                                            );
+                                        })}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {authorizationSections.map((section) => {
+                                        const sectionRows = rowsBySection.get(section.id) || [];
+                                        if (!sectionRows.length) return null;
+                                        const sectionSlugs = [
+                                            section.perm,
+                                            ...sectionRows.flatMap((r) => pageActionSlugs(r.perm)),
+                                        ].filter(Boolean);
+                                        const sectionAll = sectionSlugs.every((p) => selectedPerms.has(p));
+
+                                        return (
+                                            <Fragment key={section.id}>
+                                                <tr className="bg-slate-100/90 dark:bg-slate-800/80">
+                                                    <td colSpan={2 + ACCESS_ACTIONS.length} className="px-3 py-2">
+                                                        <label className="inline-flex items-center gap-2 cursor-pointer">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={sectionAll}
+                                                                onChange={() => toggleSectionAll(section)}
+                                                                className="rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
+                                                            />
+                                                            <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-navy dark:text-orange-400">
+                                                                {section.label}
+                                                            </span>
+                                                        </label>
+                                                    </td>
+                                                </tr>
+                                                {sectionRows.map((row) => {
+                                                    const pageSlugs = pageActionSlugs(row.perm);
+                                                    const pageAll = pageSlugs.every((p) => selectedPerms.has(p));
+                                                    const pageSome = pageSlugs.some((p) => selectedPerms.has(p));
+                                                    return (
+                                                        <tr
+                                                            key={row.perm}
+                                                            className="border-b border-slate-100 dark:border-slate-800 hover:bg-blue-50/30 dark:hover:bg-slate-800/40"
+                                                        >
+                                                            <td className="px-3 py-2 text-left text-xs font-medium text-slate-800 dark:text-slate-100">
+                                                                {row.label}
+                                                            </td>
+                                                            <td className="px-2 py-2 text-center">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={pageAll}
+                                                                    ref={(el) => {
+                                                                        if (el) el.indeterminate = !pageAll && pageSome;
+                                                                    }}
+                                                                    onChange={() => togglePageAll(row.perm, row.sectionPerm)}
+                                                                    className="rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
+                                                                    title="Tous les accès de la page"
+                                                                />
+                                                            </td>
+                                                            {ACCESS_ACTIONS.map((action) => {
+                                                                const slug = actionPerm(row.perm, action.key);
+                                                                const checked = selectedPerms.has(slug);
+                                                                return (
+                                                                    <td key={action.key} className="px-2 py-2 text-center">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={checked}
+                                                                            onChange={() => toggleAction(row.perm, action.key, row.sectionPerm)}
+                                                                            className={`rounded border-slate-300 focus:ring-brand-navy ${
+                                                                                action.key === 'supprimer'
+                                                                                    ? 'text-red-600'
+                                                                                    : action.key === 'imprimer'
+                                                                                        ? 'text-slate-600'
+                                                                                        : action.key === 'saisir'
+                                                                                            ? 'text-emerald-600'
+                                                                                            : 'text-brand-navy'
+                                                                            }`}
+                                                                            title={`${action.label} — ${row.label}`}
+                                                                        />
+                                                                    </td>
+                                                                );
+                                                            })}
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </Fragment>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {visibility.showActions && (
+                            <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                                <button type="button" onClick={handleValidate} disabled={saving} className="btn-primary text-xs">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Valider
+                                </button>
+                                <button type="button" onClick={handleSuspend} disabled={saving || (!checkedUsers.length && !selectedUser)} className="btn-secondary text-xs">
+                                    <Ban className="w-3.5 h-3.5" />
+                                    {checkedUsers.length > 1
+                                        ? `Suspendre (${checkedUsers.length})`
+                                        : checkedUsers.length === 1
+                                            ? (checkedUsers[0].is_active ? 'Suspendre' : 'Réactiver')
+                                            : (selectedUser?.is_active ? 'Suspendre' : 'Réactiver')}
+                                </button>
+                                <button type="button" onClick={() => navigate('/configuration/utilisateurs')} className="btn-muted text-xs">
+                                    <X className="w-3.5 h-3.5" />
+                                    Fermer
+                                </button>
+                            </div>
+                        )}
                     </div>
-                    {visibility.showActions && (
-                    <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                        <button type="button" onClick={handleValidate} disabled={saving} className="btn-primary text-xs">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Valider
-                        </button>
-                        <button type="button" onClick={handleSuspend} disabled={saving || (!checkedUsers.length && !selectedUser)} className="btn-secondary text-xs">
-                            <Ban className="w-3.5 h-3.5" />
-                            {checkedUsers.length > 1
-                                ? `Suspendre (${checkedUsers.length})`
-                                : checkedUsers.length === 1
-                                    ? (checkedUsers[0].is_active ? 'Suspendre' : 'Réactiver')
-                                    : (selectedUser?.is_active ? 'Suspendre' : 'Réactiver')}
-                        </button>
-                        <button type="button" onClick={() => navigate('/configuration/utilisateurs')} className="btn-muted text-xs">
-                            <X className="w-3.5 h-3.5" />
-                            Fermer
-                        </button>
+                ) : (
+                    <div className="glass-card flex items-center justify-center text-sm text-slate-400 border border-slate-200/60 dark:border-slate-700/60">
+                        Sélectionnez un utilisateur
                     </div>
-                    )}
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }

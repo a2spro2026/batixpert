@@ -4,6 +4,8 @@ namespace App\Support;
 
 class AuthorizationMenu
 {
+    public const ACTIONS = ['voir', 'saisir', 'imprimer', 'supprimer'];
+
     public static function sections(): array
     {
         return [
@@ -107,14 +109,32 @@ class AuthorizationMenu
         ];
     }
 
+    public static function actionSlug(string $basePerm, string $action): string
+    {
+        return $action === 'voir' ? $basePerm : $basePerm.'.'.$action;
+    }
+
     public static function allPermissionSlugs(): array
     {
         $slugs = [];
 
         foreach (self::sections() as $section) {
-            $slugs[] = $section['perm'];
-            foreach ($section['children'] ?? [] as $child) {
-                $slugs[] = $child['perm'];
+            if (! empty($section['perm'])) {
+                $slugs[] = $section['perm'];
+            }
+
+            $targets = ! empty($section['children'])
+                ? $section['children']
+                : [['perm' => $section['perm'] ?? null]];
+
+            foreach ($targets as $child) {
+                $base = $child['perm'] ?? null;
+                if (! $base) {
+                    continue;
+                }
+                foreach (self::ACTIONS as $action) {
+                    $slugs[] = self::actionSlug($base, $action);
+                }
             }
         }
 
