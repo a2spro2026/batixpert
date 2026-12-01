@@ -179,8 +179,9 @@ export default function UserAuthorizationsPage() {
             const updated = r.data.data;
             if (updated) {
                 setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-                setSelectedPerms(new Set(updated.permissions || []));
             }
+            setSelectedId(null);
+            setSelectedPerms(new Set());
             setMessage(r.data.message || 'Autorisations enregistrées.');
         } catch (err) {
             setError(err.response?.data?.message || 'Enregistrement impossible.');

@@ -1,6 +1,6 @@
 {
-  "_jspdf.es.min-BAlQgpw3.js": {
-    "file": "assets/jspdf.es.min-BAlQgpw3.js",
+  "_jspdf.es.min-DiX0XFpr.js": {
+    "file": "assets/jspdf.es.min-DiX0XFpr.js",
     "name": "jspdf.es.min",
     "isDynamicEntry": true,
     "imports": [
@@ -13,12 +13,12 @@
     ]
   },
   "node_modules/canvg/lib/index.es.js": {
-    "file": "assets/index.es-_bCmnhCT.js",
+    "file": "assets/index.es-ByWVw0l8.js",
     "name": "index.es",
     "src": "node_modules/canvg/lib/index.es.js",
     "isDynamicEntry": true,
     "imports": [
-      "_jspdf.es.min-BAlQgpw3.js",
+      "_jspdf.es.min-DiX0XFpr.js",
       "resources/js/main.jsx"
     ],
     "css": [
@@ -60,14 +60,14 @@
     ]
   },
   "resources/js/main.jsx": {
-    "file": "assets/main-kkSLv8Pw.js",
+    "file": "assets/main-CTBbumav.js",
     "name": "main",
     "src": "resources/js/main.jsx",
     "isEntry": true,
     "dynamicImports": [
       "resources/js/lib/ghitaMic.js",
       "node_modules/html2canvas/dist/html2canvas.esm.js",
-      "_jspdf.es.min-BAlQgpw3.js"
+      "_jspdf.es.min-DiX0XFpr.js"
     ],
     "css": [
       "assets/app-BMMvza1s.css"
