@@ -270,6 +270,11 @@ export default function BonAchatsPage() {
 
     const hasTableFilters = Boolean(tableFilters.month || tableFilters.supplier_id || tableFilters.client_id);
 
+    const totalQteBon = useMemo(
+        () => lines.reduce((sum, l) => sum + (parseFloat(String(l.quantity).replace(',', '.')) || 0), 0),
+        [lines],
+    );
+
     const totalBon = useMemo(
         () => lines.reduce((sum, l) => sum + (parseFloat(lineSubtotal(l)) || 0), 0).toFixed(2),
         [lines],
@@ -582,9 +587,13 @@ export default function BonAchatsPage() {
                             </div>
 
                             <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-                                <div className="px-4 py-2 bg-gradient-to-r from-brand-navy via-blue-800 to-blue-900 flex items-center justify-between">
+                                <div className="px-4 py-2 bg-gradient-to-r from-brand-navy via-blue-800 to-blue-900 flex flex-wrap items-center justify-between gap-2">
                                     <h4 className="text-xs font-bold text-white uppercase tracking-wide">Tableau de saisie</h4>
-                                    <span className="text-[10px] text-blue-200 font-semibold tabular-nums">Total : {totalBon}</span>
+                                    <div className="flex items-center gap-3 text-[11px] font-bold tabular-nums text-white">
+                                        <span>QTE total : <span className="text-orange-300">{totalQteBon.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}</span></span>
+                                        <span className="text-white/40">|</span>
+                                        <span>Montant total : <span className="text-orange-300">{formatMontantDisplay(totalBon)}</span></span>
+                                    </div>
                                 </div>
                                 <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
                                     {lines.map((line, idx) => (
@@ -672,7 +681,12 @@ export default function BonAchatsPage() {
                                         </tbody>
                                     </table>
                                 </div>
-                                <div className="px-3 py-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                                <div className="px-3 py-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-800/40">
+                                    <div className="flex flex-wrap items-center gap-3 text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                                        <span>QTE total : <span className="text-brand-navy dark:text-orange-400">{totalQteBon.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}</span></span>
+                                        <span className="text-slate-300 dark:text-slate-600">|</span>
+                                        <span>Montant total : <span className="text-brand-navy dark:text-orange-400">{formatMontantDisplay(totalBon)}</span></span>
+                                    </div>
                                     <button type="button" onClick={addLine} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide text-brand-navy dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-colors">
                                         <PlusCircle className="w-4 h-4" /> Ajouter article
                                     </button>
