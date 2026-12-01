@@ -67,8 +67,10 @@ class SupplierReleveApiController extends Controller
 
     public function index(Request $request)
     {
-        $dateFrom = $request->date_from;
-        $dateTo = $request->date_to;
+        $mois = $request->mois;
+        $monthFilter = is_string($mois) && preg_match('/^\d{4}-\d{2}$/', $mois);
+        $dateFrom = $monthFilter ? null : $request->date_from;
+        $dateTo = $monthFilter ? null : $request->date_to;
         $supplierId = $request->supplier_id;
         $clientLivres = $this->resolveClientLivres($request);
 
@@ -83,6 +85,10 @@ class SupplierReleveApiController extends Controller
             ->with(['supplier', 'items'])
             ->where('status', '!=', 'annule')
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
+            ->when($monthFilter, function ($q) use ($mois) {
+                [$year, $month] = explode('-', $mois);
+                $q->whereYear('order_date', $year)->whereMonth('order_date', $month);
+            })
             ->when($dateFrom, fn ($q, $d) => $q->whereDate('order_date', '>=', $d))
             ->when($dateTo, fn ($q, $d) => $q->whereDate('order_date', '<=', $d))
             ->when(count($clientKeys) > 0, fn ($q) => $this->constrainClientLivre($q, $clientLivres, $clientKeys))
@@ -93,6 +99,10 @@ class SupplierReleveApiController extends Controller
         $payments = SupplierPayment::query()
             ->with(['supplier', 'allocations.purchaseOrder'])
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
+            ->when($monthFilter, function ($q) use ($mois) {
+                [$year, $month] = explode('-', $mois);
+                $q->whereYear('payment_date', $year)->whereMonth('payment_date', $month);
+            })
             ->when($dateFrom, fn ($q, $d) => $q->whereDate('payment_date', '>=', $d))
             ->when($dateTo, fn ($q, $d) => $q->whereDate('payment_date', '<=', $d))
             ->when(count($clientKeys) > 0, function ($q) use ($clientLivres, $clientKeys) {

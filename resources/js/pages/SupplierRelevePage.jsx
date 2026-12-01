@@ -11,12 +11,27 @@ import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard
 import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
 
 const emptyFilters = {
+    mois: '',
     date_from: '',
     date_to: '',
     supplier_id: '',
     client_id: '',
     client_livres: [],
 };
+
+function monthOptions() {
+    const now = new Date();
+    const options = [{ value: '', label: 'Tous les mois' }];
+    for (let i = 0; i < 24; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+        options.push({ value, label: label.charAt(0).toUpperCase() + label.slice(1) });
+    }
+    return options;
+}
+
+const MONTH_OPTIONS = monthOptions();
 
 const RELEVE_BOOTSTRAP_KEY = 'batixpert_supplier_releve_bootstrap';
 
@@ -31,6 +46,7 @@ function readReleveBootstrap() {
         const data = JSON.parse(raw);
         if (!data || typeof data !== 'object') return null;
         return {
+            mois: data.mois || '',
             date_from: data.date_from || '',
             date_to: data.date_to || '',
             supplier_id: data.supplier_id ? String(data.supplier_id) : '',
@@ -59,6 +75,7 @@ function filtersFromSearchParams(params) {
         ? clientsParam.filter(Boolean)
         : (single ? [single] : []);
     return {
+        mois: params.get('mois') || '',
         date_from: params.get('date_from') || '',
         date_to: params.get('date_to') || '',
         supplier_id: params.get('supplier_id') || '',
@@ -97,9 +114,6 @@ function Field({ label, children }) {
 
 const filterClass =
     'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
-
-const dateFilterClass =
-    'w-full rounded-md border border-slate-200/70 dark:border-slate-600/70 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 px-2 py-1.5 text-[11px] outline-none focus:ring-1 focus:ring-brand-navy/20 focus:border-slate-300';
 
 function clientOptionName(option) {
     return typeof option === 'string' ? option : option?.name;
@@ -301,8 +315,9 @@ async function fetchFullClientReleve(applied) {
     const hasClient = Boolean(applied.client_id || applied.client_livres?.length);
     // Sans client ciblé, on conserve la période affichée à l'écran
     if (!hasClient) {
-        if (applied.date_from) params.date_from = applied.date_from;
-        if (applied.date_to) params.date_to = applied.date_to;
+        if (applied.mois) params.mois = applied.mois;
+        if (!applied.mois && applied.date_from) params.date_from = applied.date_from;
+        if (!applied.mois && applied.date_to) params.date_to = applied.date_to;
     }
 
     const r = await api.get('/supplier-releve', { params });
@@ -324,7 +339,7 @@ export default function SupplierRelevePage() {
             initialRef.current = { ...emptyFilters, ...fromStorage };
         } else {
             const fromUrl = filtersFromSearchParams(params);
-            if (fromUrl.supplier_id || fromUrl.client_id || fromUrl.client_livres.length || fromUrl.date_from || fromUrl.date_to) {
+            if (fromUrl.supplier_id || fromUrl.client_id || fromUrl.client_livres.length || fromUrl.mois || fromUrl.date_from || fromUrl.date_to) {
                 initialRef.current = { ...emptyFilters, ...fromUrl };
             } else {
                 initialRef.current = emptyFilters;
@@ -334,6 +349,7 @@ export default function SupplierRelevePage() {
             initialRef.current.supplier_id
             || initialRef.current.client_id
             || initialRef.current.client_livres.length
+            || initialRef.current.mois
             || initialRef.current.date_from
             || initialRef.current.date_to
         ) {
@@ -375,8 +391,9 @@ export default function SupplierRelevePage() {
     const load = useCallback(() => {
         setLoading(true);
         const params = {};
-        if (applied.date_from) params.date_from = applied.date_from;
-        if (applied.date_to) params.date_to = applied.date_to;
+        if (applied.mois) params.mois = applied.mois;
+        if (!applied.mois && applied.date_from) params.date_from = applied.date_from;
+        if (!applied.mois && applied.date_to) params.date_to = applied.date_to;
         if (applied.supplier_id) params.supplier_id = applied.supplier_id;
         if (applied.client_id) params.client_id = applied.client_id;
         if (applied.client_livres?.length) params.client_livres = applied.client_livres.join(',');
@@ -506,13 +523,14 @@ export default function SupplierRelevePage() {
             ? clientsParam.filter(Boolean)
             : (single ? [single] : []);
         const next = {
+            mois: params.get('mois') || '',
             date_from: params.get('date_from') || '',
             date_to: params.get('date_to') || '',
             supplier_id: params.get('supplier_id') || '',
             client_id: params.get('client_id') || '',
             client_livres,
         };
-        if (!next.date_from && !next.date_to && !next.supplier_id && !next.client_id && !next.client_livres.length) return;
+        if (!next.mois && !next.date_from && !next.date_to && !next.supplier_id && !next.client_id && !next.client_livres.length) return;
         bootstrapped.current = key;
         setFilters(next);
         setApplied(next);
@@ -543,16 +561,19 @@ export default function SupplierRelevePage() {
     const dataRows = groupedRows.filter((e) => e.kind === 'row');
 
     const supplierName = suppliers.find((s) => String(s.id) === String(applied.supplier_id))?.name || 'Tous les fournisseurs';
+    const monthLabel = MONTH_OPTIONS.find((m) => m.value === applied.mois)?.label || null;
     const filtersLabel = [
-        applied.date_from ? `Du ${applied.date_from}` : null,
-        applied.date_to ? `au ${applied.date_to}` : null,
+        monthLabel && monthLabel !== 'Tous les mois' ? monthLabel : null,
+        !applied.mois && applied.date_from ? `Du ${applied.date_from}` : null,
+        !applied.mois && applied.date_to ? `au ${applied.date_to}` : null,
         supplierName,
         applied.client_livres?.length ? `Clients : ${applied.client_livres.join(', ')}` : null,
     ].filter(Boolean).join(' · ');
 
     const buildPrintLabel = (fullHistory) => [
-        fullHistory ? 'Historique complet' : (applied.date_from ? `Du ${applied.date_from}` : null),
-        fullHistory ? null : (applied.date_to ? `au ${applied.date_to}` : null),
+        fullHistory ? 'Historique complet' : (monthLabel && monthLabel !== 'Tous les mois' ? monthLabel : null),
+        fullHistory || applied.mois ? null : (applied.date_from ? `Du ${applied.date_from}` : null),
+        fullHistory || applied.mois ? null : (applied.date_to ? `au ${applied.date_to}` : null),
         supplierName,
         applied.client_livres?.length ? `Client : ${applied.client_livres.join(', ')}` : null,
     ].filter(Boolean).join(' · ');
@@ -691,12 +712,24 @@ export default function SupplierRelevePage() {
 
                 {visibility.showFilters && (
                 <div className="glass-card p-2 sm:p-2.5 shadow-card border border-slate-200/60 dark:border-slate-700/60 overflow-visible">
-                    <div className="grid grid-cols-2 lg:grid-cols-[7.5rem_7.5rem_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] gap-2 items-end">
-                        <Field label="De">
-                            <input type="date" value={filters.date_from} onChange={(e) => setFilter('date_from', e.target.value)} className={dateFilterClass} />
-                        </Field>
-                        <Field label="A">
-                            <input type="date" value={filters.date_to} onChange={(e) => setFilter('date_to', e.target.value)} className={dateFilterClass} />
+                    <div className="grid grid-cols-2 lg:grid-cols-[minmax(9rem,0.9fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] gap-2 items-end">
+                        <Field label="Mois">
+                            <select
+                                value={filters.mois}
+                                onChange={(e) => {
+                                    const mois = e.target.value;
+                                    setFilters((f) => ({
+                                        ...f,
+                                        mois,
+                                        ...(mois ? { date_from: '', date_to: '' } : {}),
+                                    }));
+                                }}
+                                className={filterClass}
+                            >
+                                {MONTH_OPTIONS.map((m) => (
+                                    <option key={m.value || 'all'} value={m.value}>{m.label}</option>
+                                ))}
+                            </select>
                         </Field>
                         <Field label="Nom Fournisseur">
                             <select
