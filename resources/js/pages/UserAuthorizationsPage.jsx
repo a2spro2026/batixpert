@@ -12,6 +12,7 @@ import {
     authorizationSections,
 } from '../config/authorizationMenu';
 import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
+import { useAuth } from '../contexts/AuthContext';
 
 const ALL_PERMS = allAuthorizationPerms();
 const MATRIX_ROWS = authorizationRows();
@@ -25,6 +26,7 @@ const ACTION_ICONS = {
 
 export default function UserAuthorizationsPage() {
     const navigate = useNavigate();
+    const { user: authUser, refreshUser } = useAuth();
     const [searchParams] = useSearchParams();
     const urlUserId = Number(searchParams.get('user_id')) || null;
     const [users, setUsers] = useState([]);
@@ -179,6 +181,9 @@ export default function UserAuthorizationsPage() {
             const updated = r.data.data;
             if (updated) {
                 setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+            }
+            if (updated?.id && authUser?.id && Number(updated.id) === Number(authUser.id) && refreshUser) {
+                await refreshUser();
             }
             setSelectedId(null);
             setSelectedPerms(new Set());

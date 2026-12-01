@@ -6,6 +6,7 @@ import Layout from './components/layout/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import { firstAllowedPath } from './lib/access';
+import { guard } from './components/RequirePerm';
 import ChantiersPage from './pages/ChantiersPage';
 import BonAchatsPage from './pages/BonAchatsPage';
 import BonVentesPage from './pages/BonVentesPage';
@@ -110,62 +111,62 @@ function AppRoutes() {
                 <Route index element={<HomeRoute />} />
 
                 {/* Fournisseur */}
-                <Route path="fournisseurs/fiches" element={<FicheFournisseurPage />} />
-                <Route path="fournisseurs/bons-achats" element={<BonAchatsPage />} />
-                <Route path="fournisseurs/balance" element={<SupplierBalancePage />} />
-                <Route path="fournisseurs/releve-compte" element={<SupplierRelevePage />} />
-                <Route path="fournisseurs/etat-reliquat" element={<SupplierReliquatPage />} />
+                <Route path="fournisseurs/fiches" element={guard('nav.fournisseurs.fiches', <FicheFournisseurPage />)} />
+                <Route path="fournisseurs/bons-achats" element={guard('nav.fournisseurs.bons-achats', <BonAchatsPage />)} />
+                <Route path="fournisseurs/balance" element={guard('nav.fournisseurs.balance', <SupplierBalancePage />)} />
+                <Route path="fournisseurs/releve-compte" element={guard('nav.fournisseurs.releve-compte', <SupplierRelevePage />)} />
+                <Route path="fournisseurs/etat-reliquat" element={guard('nav.fournisseurs.etat-reliquat', <SupplierReliquatPage />)} />
 
                 {/* Client */}
-                <Route path="clients/fiches" element={<FicheClientPage />} />
-                <Route path="clients/bons-de-vente" element={<BonVentesPage />} />
-                <Route path="clients/devis/nouveau" element={<DevisFormPage />} />
-                <Route path="clients/devis/:id" element={<DevisFormPage />} />
-                <Route path="clients/devis" element={<DevisListPage />} />
-                <Route path="clients/bons-vente" element={<BonExecutionListPage />} />
-                <Route path="clients/reglements-vente" element={<ReglementClientPage />} />
-                <Route path="clients/reglements" element={<ReglementClientPage />} />
-                <Route path="clients/factures-ventes" element={<ModulePage />} />
-                <Route path="clients/reglements-factures" element={<ReglementFactureVentePage />} />
-                <Route path="clients/balance" element={<ClientBalancePage />} />
-                <Route path="clients/releve-compte" element={<ClientRelevePage />} />
-                <Route path="clients/relance" element={<ClientRelancePage />} />
+                <Route path="clients/fiches" element={guard('nav.clients.fiches', <FicheClientPage />)} />
+                <Route path="clients/bons-de-vente" element={guard('nav.clients.bons-de-vente', <BonVentesPage />)} />
+                <Route path="clients/devis/nouveau" element={guard('nav.chantiers.devis', <DevisFormPage />)} />
+                <Route path="clients/devis/:id" element={guard('nav.chantiers.devis', <DevisFormPage />)} />
+                <Route path="clients/devis" element={guard('nav.chantiers.devis', <DevisListPage />)} />
+                <Route path="clients/bons-vente" element={guard('nav.chantiers.bons-vente', <BonExecutionListPage />)} />
+                <Route path="clients/reglements-vente" element={guard('nav.clients.reglements-vente', <ReglementClientPage />)} />
+                <Route path="clients/reglements" element={guard('nav.clients.reglements-vente', <ReglementClientPage />)} />
+                <Route path="clients/factures-ventes" element={guard('nav.facturation.factures-ventes', <ModulePage />)} />
+                <Route path="clients/reglements-factures" element={guard('nav.facturation.reglements', <ReglementFactureVentePage />)} />
+                <Route path="clients/balance" element={guard('nav.clients.balance', <ClientBalancePage />)} />
+                <Route path="clients/releve-compte" element={guard('nav.clients.releve-compte', <ClientRelevePage />)} />
+                <Route path="clients/relance" element={guard('nav.clients.relance', <ClientRelancePage />)} />
 
                 {/* Facturation */}
-                <Route path="facturation/depot-a" element={<FactureAchatsPage depotFilter="depot_a" pageTitle="Ste A. BOUYAHYA" />} />
-                <Route path="facturation/depot-b" element={<FactureAchatsPage depotFilter="depot_b" pageTitle="Ste Fatari et Associes" />} />
-                <Route path="facturation/depot-c" element={<FactureAchatsPage depotFilter="depot_c" pageTitle="Ste Aabach Lilbinae" />} />
-                <Route path="facturation/reglement" element={<ReglementFournisseurPage />} />
-                <Route path="facturation/factures-ventes" element={<FactureVentesPage />} />
-                <Route path="facturation/reglements" element={<ReglementFactureVentePage />} />
-                <Route path="facturation/balance" element={<ModulePage />} />
-                <Route path="fournisseurs/reglements-achats" element={<ReglementFournisseurPage />} />
+                <Route path="facturation/depot-a" element={guard('nav.facturation.depot-a', <FactureAchatsPage depotFilter="depot_a" pageTitle="Ste A. BOUYAHYA" />)} />
+                <Route path="facturation/depot-b" element={guard('nav.facturation.depot-b', <FactureAchatsPage depotFilter="depot_b" pageTitle="Ste Fatari et Associes" />)} />
+                <Route path="facturation/depot-c" element={guard('nav.facturation.depot-c', <FactureAchatsPage depotFilter="depot_c" pageTitle="Ste Aabach Lilbinae" />)} />
+                <Route path="facturation/reglement" element={guard('nav.fournisseurs.reglements-achats', <ReglementFournisseurPage />)} />
+                <Route path="facturation/factures-ventes" element={guard('nav.facturation.factures-ventes', <FactureVentesPage />)} />
+                <Route path="facturation/reglements" element={guard('nav.facturation.reglements', <ReglementFactureVentePage />)} />
+                <Route path="facturation/balance" element={guard('nav.facturation.balance', <ModulePage />)} />
+                <Route path="fournisseurs/reglements-achats" element={guard('nav.fournisseurs.reglements-achats', <ReglementFournisseurPage />)} />
 
                 {/* Stock */}
-                <Route path="stock/produits" element={<FicheProduitPage />} />
-                <Route path="stock/mouvements" element={<StockMouvementsPage />} />
-                <Route path="stock/fiscal" element={<ModulePage />} />
+                <Route path="stock/produits" element={guard('nav.stock.produits', <FicheProduitPage />)} />
+                <Route path="stock/mouvements" element={guard('nav.stock.mouvements', <StockMouvementsPage />)} />
+                <Route path="stock/fiscal" element={guard('nav.stock.fiscal', <ModulePage />)} />
 
                 {/* Chantiers */}
-                <Route path="chantiers/carte" element={<ChantiersPage />} />
-                <Route path="chantiers/bons-commande" element={<ModulePage />} />
-                <Route path="chantiers/suivi-depenses" element={<ModulePage />} />
+                <Route path="chantiers/carte" element={guard('nav.chantiers.carte', <ChantiersPage />)} />
+                <Route path="chantiers/bons-commande" element={guard('nav.chantiers.bons-commande', <ModulePage />)} />
+                <Route path="chantiers/suivi-depenses" element={guard('nav.chantiers.suivi-depenses', <ModulePage />)} />
 
                 {/* Personnel */}
-                <Route path="personnel/fiches" element={<GenericListPage title="Fiche Personnel" subtitle="Gestion des employés" endpoint="/employees" columns={employeeCols} />} />
-                <Route path="personnel/etat-paiement" element={<ModulePage />} />
+                <Route path="personnel/fiches" element={guard('nav.personnel.fiches', <GenericListPage title="Fiche Personnel" subtitle="Gestion des employés" endpoint="/employees" columns={employeeCols} />)} />
+                <Route path="personnel/etat-paiement" element={guard('nav.personnel.etat-paiement', <ModulePage />)} />
 
                 {/* Suivi Monétaire */}
-                <Route path="monetaire/transactions" element={<TransactionsPage />} />
-                <Route path="monetaire/charges" element={<ChargesPage />} />
-                <Route path="monetaire/salaires" element={<ModulePage />} />
-                <Route path="monetaire/tresorerie" element={<ModulePage />} />
+                <Route path="monetaire/transactions" element={guard('nav.monetaire.transactions', <TransactionsPage />)} />
+                <Route path="monetaire/charges" element={guard('nav.monetaire.charges', <ChargesPage />)} />
+                <Route path="monetaire/salaires" element={guard('nav.monetaire.salaires', <ModulePage />)} />
+                <Route path="monetaire/tresorerie" element={guard('nav.monetaire.tresorerie', <ModulePage />)} />
 
                 {/* Configuration */}
-                <Route path="configuration/utilisateurs" element={<UsersPage />} />
-                <Route path="configuration/partenaires" element={<PartnersPage />} />
-                <Route path="configuration/autorisations" element={<UserAuthorizationsPage />} />
-                <Route path="configuration/chauffeurs" element={<ChauffeursPage />} />
+                <Route path="configuration/utilisateurs" element={guard('nav.configuration.utilisateurs', <UsersPage />)} />
+                <Route path="configuration/partenaires" element={guard('nav.configuration.partenaires', <PartnersPage />)} />
+                <Route path="configuration/autorisations" element={guard('nav.configuration.autorisations', <UserAuthorizationsPage />)} />
+                <Route path="configuration/chauffeurs" element={guard('nav.configuration.chauffeurs', <ChauffeursPage />)} />
 
                 {/* Redirections anciennes routes */}
                 <Route path="chantiers" element={<Navigate to="/chantiers/carte" replace />} />

@@ -178,8 +178,8 @@ function DashboardLink({ item, onClose }) {
 
 function NavGroup({ group, onClose, index, can }) {
     const location = useLocation();
-    const hasSection = can(group.perm);
-    const visibleChildren = group.children?.filter((c) => hasSection || can(c.perm)) ?? [];
+    // Voir page par page : le parent ne débloque plus tous les enfants.
+    const visibleChildren = group.children?.filter((c) => can(c.perm)) ?? [];
     const isChildActive = !group.disabled && visibleChildren.some(
         (c) => location.pathname === c.to || location.pathname.startsWith(c.to + '/')
     );
@@ -297,8 +297,7 @@ export default function Sidebar({ mobile, onClose }) {
     const visibleNav = navigation
         .map((item) => {
             if (item.children) {
-                const hasSection = can(item.perm);
-                const children = item.children.filter((c) => hasSection || can(c.perm));
+                const children = item.children.filter((c) => can(c.perm));
                 if (!children.length) return null;
                 return { ...item, children };
             }

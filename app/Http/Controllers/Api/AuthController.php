@@ -160,11 +160,8 @@ class AuthController extends Controller
             'statut' => $statut ?? $user->statut,
             'statut_label' => $statutLabel ?? (self::STATUTS[$user->statut] ?? $user->statut),
             'role' => $user->role?->only(['id', 'name', 'slug']),
-            'permissions' => $user->permissions->pluck('slug')
-                ->merge($user->role?->permissions->pluck('slug') ?? collect())
-                ->unique()
-                ->values()
-                ->all(),
+            // Source de vérité = autorisations utilisateur (permission_user), pas le rôle.
+            'permissions' => $user->permissions->pluck('slug')->unique()->values()->all(),
             'is_admin' => $user->isAdmin(),
             'is_client_portal' => false,
             'avatar' => $user->isAdmin() ? '/images/admin-profile.jpg' : null,

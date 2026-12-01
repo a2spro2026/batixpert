@@ -12,8 +12,7 @@ function flattenPages(can) {
         }
         (item.children || []).forEach((child) => {
             if (child.disabled || !child.to) return;
-            const hasSection = can(item.perm);
-            if (!hasSection && !can(child.perm)) return;
+            if (!can(child.perm)) return;
             pages.push({
                 to: child.to,
                 label: child.label,

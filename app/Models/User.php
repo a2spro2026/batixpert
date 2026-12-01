@@ -57,19 +57,7 @@ class User extends Authenticatable
 
     public function hasPermission(string $slug): bool
     {
-        if ($this->isAdmin()) {
-            return true;
-        }
-
-        if ($this->permissions()->where('slug', $slug)->exists()) {
-            return true;
-        }
-
-        if (! $this->role) {
-            return false;
-        }
-
-        return $this->role->hasPermission($slug);
+        return $this->permissions()->where('slug', $slug)->exists();
     }
 
     public function isAdmin(): bool

@@ -66,23 +66,33 @@ export function AuthProvider({ children }) {
         setUser(null);
     };
 
+    const refreshUser = async () => {
+        const { data } = await api.get('/user');
+        const merged = mergeUserWithStatut(data);
+        setUser(merged);
+        authStorage.set('batixpert_user', JSON.stringify(merged));
+        return merged;
+    };
+
     const can = (permission) => {
+        if (!permission) return false;
         if (user?.is_client_portal) return false;
-        return user?.is_admin || user?.permissions?.includes(permission);
+        // Matrice Autorisations = seule source de vérité (y compris admin).
+        return !!user?.permissions?.includes(permission);
     };
 
     /** Accès page : voir | saisir | imprimer | supprimer (voir = perm de base). */
     const canAccess = (basePerm, action = 'voir') => {
         if (!basePerm) return false;
-        if (user?.is_admin) return true;
         const slug = action === 'voir' ? basePerm : `${basePerm}.${action}`;
-        return can(slug);
+        if (action === 'voir') return can(slug);
+        return can(basePerm) && can(slug);
     };
 
     const isClientPortal = !!user?.is_client_portal;
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, logout, can, canAccess, isClientPortal }}>
+        <AuthContext.Provider value={{ user, loading, login, logout, refreshUser, can, canAccess, isClientPortal }}>
             {children}
         </AuthContext.Provider>
     );
