@@ -162,8 +162,12 @@ export default function BonExecutionListPage() {
                                         </td>
                                         <td className="px-3 py-2.5">
                                             <div className="flex items-center justify-center gap-0.5">
-                                                <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => handlePrint(row)} />
-                                                <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => handlePrint(row)} />
+                                                {visibility.canImprimer && (
+                                                    <>
+                                                        <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => handlePrint(row)} />
+                                                        <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => handlePrint(row)} />
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

@@ -389,15 +389,17 @@ export default function UsersPage() {
                                         <td className="px-4 py-2.5 text-center">
                                             <div className="inline-flex items-center justify-center gap-0.5">
                                                 <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => setViewRow(row)} />
-                                                <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => openEdit(row)} />
-                                                <ActionBtn title="Affecter autorisations" icon={Shield} color="emerald" onClick={() => goToAuthorizations(row)} />
-                                                <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => onDelete(row)} />
-                                                <ActionBtn
-                                                    title={row.is_active ? 'Suspendre' : 'Réactiver'}
-                                                    icon={row.is_active ? PauseCircle : PlayCircle}
-                                                    color={row.is_active ? 'orange' : 'emerald'}
-                                                    onClick={() => onSuspend(row)}
-                                                />
+                                                {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => openEdit(row)} />}
+                                                {visibility.canSaisir && <ActionBtn title="Affecter autorisations" icon={Shield} color="emerald" onClick={() => goToAuthorizations(row)} />}
+                                                {visibility.canSupprimer && <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => onDelete(row)} />}
+                                                {visibility.canSaisir && (
+                                                    <ActionBtn
+                                                        title={row.is_active ? 'Suspendre' : 'Réactiver'}
+                                                        icon={row.is_active ? PauseCircle : PlayCircle}
+                                                        color={row.is_active ? 'orange' : 'emerald'}
+                                                        onClick={() => onSuspend(row)}
+                                                    />
+                                                )}
                                             </div>
                                             {!row.is_active && (
                                                 <div className="mt-1">

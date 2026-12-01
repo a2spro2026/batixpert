@@ -408,6 +408,7 @@ export default function TransactionsPage() {
             </div>
             )}
 
+            {visibility.canSaisir && (
             <form onSubmit={handleSubmit} className="glass-card p-4 lg:p-5 shadow-card border border-slate-200/60 dark:border-slate-700/60">
                 {error && (
                     <div className="mb-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm border border-red-100 dark:border-red-800">{error}</div>
@@ -452,6 +453,7 @@ export default function TransactionsPage() {
                     </div>
                 </div>
             </form>
+            )}
 
             {visibility.showFilters && (
             <div className="glass-card p-4 shadow-card border border-slate-200/60 dark:border-slate-700/60">
@@ -479,9 +481,11 @@ export default function TransactionsPage() {
                     <button type="button" onClick={load} className="btn-secondary text-xs h-[34px] px-4 self-end">
                         <Search className="w-3.5 h-3.5" /> Rechercher
                     </button>
-                    <button type="button" onClick={() => openPrintList(rows, summary, filters)} disabled={!rows.length} className="btn-secondary text-xs h-[34px] px-4 self-end disabled:opacity-50">
-                        <Printer className="w-3.5 h-3.5" /> Imprimer
-                    </button>
+                    {visibility.canImprimer && (
+                        <button type="button" onClick={() => openPrintList(rows, summary, filters)} disabled={!rows.length} className="btn-secondary text-xs h-[34px] px-4 self-end disabled:opacity-50">
+                            <Printer className="w-3.5 h-3.5" /> Imprimer
+                        </button>
+                    )}
                 </div>
             </div>
             )}
@@ -527,9 +531,9 @@ export default function TransactionsPage() {
                                         <td className="px-4 py-2.5">
                                             <div className="flex items-center justify-center gap-0.5">
                                                 <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => setViewRow(row)} />
-                                                <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => fillForm(row)} />
-                                                <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
-                                                <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />
+                                                {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => fillForm(row)} />}
+                                                {visibility.canImprimer && <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />}
+                                                {visibility.canSupprimer && <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />}
                                             </div>
                                         </td>
                                     </tr>

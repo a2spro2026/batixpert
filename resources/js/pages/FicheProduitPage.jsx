@@ -326,14 +326,18 @@ export default function FicheProduitPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
-                    <button type="submit" disabled={saving} className="btn-primary text-sm">
-                        <Save className="w-4 h-4" />
-                        {saving ? 'Enregistrement...' : editingId ? 'Mettre à jour' : 'Enregistrer'}
-                    </button>
-                    <button type="button" onClick={handleNew} className="btn-muted">
-                        <RotateCcw className="w-4 h-4" />
-                        Nouveau
-                    </button>
+                    {visibility.canSaisir && (
+                        <button type="submit" disabled={saving} className="btn-primary text-sm">
+                            <Save className="w-4 h-4" />
+                            {saving ? 'Enregistrement...' : editingId ? 'Mettre à jour' : 'Enregistrer'}
+                        </button>
+                    )}
+                    {visibility.canSaisir && (
+                        <button type="button" onClick={handleNew} className="btn-muted">
+                            <RotateCcw className="w-4 h-4" />
+                            Nouveau
+                        </button>
+                    )}
                     <button type="button" onClick={load} disabled={loading} className="btn-secondary text-sm" title="Actualiser">
                         <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                         Actualiser
@@ -394,10 +398,14 @@ export default function FicheProduitPage() {
                                         <td className="px-4 py-2.5">
                                             <div className="flex items-center justify-center gap-0.5">
                                                 <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => setViewRow(row)} />
-                                                <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => fillForm(row)} />
-                                                <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />
-                                                <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
-                                                <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => openPrintable(row)} />
+                                                {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => fillForm(row)} />}
+                                                {visibility.canSupprimer && <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />}
+                                                {visibility.canImprimer && (
+                                                    <>
+                                                        <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
+                                                        <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => openPrintable(row)} />
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

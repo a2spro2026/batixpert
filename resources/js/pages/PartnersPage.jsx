@@ -253,11 +253,17 @@ export default function PartnersPage() {
                                     </td>
                                     <td className="px-4 py-2.5 text-center">
                                         <div className="inline-flex gap-1">
-                                            <button type="button" title="Modifier" onClick={() => openEdit(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50"><Pencil className="w-3.5 h-3.5" /></button>
-                                            <button type="button" title="Retirer l'accès" onClick={() => onDelete(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
-                                            <button type="button" title={row.is_active ? 'Suspendre' : 'Réactiver'} onClick={() => onSuspend(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50">
-                                                {row.is_active ? <PauseCircle className="w-3.5 h-3.5" /> : <PlayCircle className="w-3.5 h-3.5" />}
-                                            </button>
+                                            {visibility.canSaisir && (
+                                                <button type="button" title="Modifier" onClick={() => openEdit(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50"><Pencil className="w-3.5 h-3.5" /></button>
+                                            )}
+                                            {visibility.canSupprimer && (
+                                                <button type="button" title="Retirer l'accès" onClick={() => onDelete(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                                            )}
+                                            {visibility.canSaisir && (
+                                                <button type="button" title={row.is_active ? 'Suspendre' : 'Réactiver'} onClick={() => onSuspend(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50">
+                                                    {row.is_active ? <PauseCircle className="w-3.5 h-3.5" /> : <PlayCircle className="w-3.5 h-3.5" />}
+                                                </button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>

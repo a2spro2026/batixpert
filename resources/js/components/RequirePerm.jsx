@@ -1,11 +1,19 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { firstAllowedPath } from '../lib/access';
+import { PageAccessContext, buildPageAccess } from '../hooks/usePageAccess';
 
 export default function RequirePerm({ perm, children }) {
-    const { can, loading } = useAuth();
+    const { can, canAccess, loading } = useAuth();
     if (loading) return null;
-    if (!perm || can(perm)) return children;
+    if (!perm || can(perm)) {
+        const access = buildPageAccess(canAccess, perm);
+        return (
+            <PageAccessContext.Provider value={access}>
+                {children}
+            </PageAccessContext.Provider>
+        );
+    }
     const fallback = firstAllowedPath(can);
     if (fallback) return <Navigate to={fallback} replace />;
     return (

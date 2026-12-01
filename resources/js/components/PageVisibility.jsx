@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Eye, EyeOff, LayoutGrid, MousePointerClick, Search } from 'lucide-react';
+import { usePageAccess } from '../hooks/usePageAccess';
 
 const toggleBtnClass = (active) =>
     `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[10px] font-bold uppercase tracking-wide ${
@@ -11,21 +12,25 @@ const toggleBtnClass = (active) =>
 /**
  * Visibility state for page chrome (actions / KPI / filters).
  * Defaults to hidden until the user reveals them.
+ * Intègre les droits Saisir / Imprimer / Supprimer de la page courante.
  */
 export function usePageVisibility({
     actions = true,
     kpi = true,
     filters = true,
 } = {}) {
+    const access = usePageAccess();
     const [showActions, setShowActions] = useState(false);
     const [showKpi, setShowKpi] = useState(false);
     const [showFilters, setShowFilters] = useState(false);
 
+    const hasActionButtons = actions && access.canSaisir;
+
     return {
-        hasActions: actions,
+        hasActions: hasActionButtons,
         hasKpi: kpi,
         hasFilters: filters,
-        showActions: actions ? showActions : true,
+        showActions: hasActionButtons ? showActions : false,
         showKpi: kpi ? showKpi : true,
         showFilters: filters ? showFilters : true,
         setShowActions,
@@ -34,6 +39,11 @@ export function usePageVisibility({
         toggleActions: () => setShowActions((v) => !v),
         toggleKpi: () => setShowKpi((v) => !v),
         toggleFilters: () => setShowFilters((v) => !v),
+        canView: access.canView,
+        canSaisir: access.canSaisir,
+        canImprimer: access.canImprimer,
+        canSupprimer: access.canSupprimer,
+        access,
     };
 }
 

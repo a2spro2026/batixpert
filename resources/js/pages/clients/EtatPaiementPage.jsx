@@ -5,6 +5,7 @@ import { formatMontant } from './bonExecutionUtils';
 import { formatSoldePlain, soldeTone, SoldeCell } from './clientAmountUtils';
 import { openPaymentPrintable } from './etatPaiementUtils';
 import { usePageVisibility, PageVisibilityHeader } from '../../components/PageVisibility';
+import AccessGate from '../../components/AccessGate';
 
 const REGLEMENT_OPTIONS = ['', 'Esp', 'Chq', 'Eff', 'Vir', 'Vers'];
 const CHANTIER_TYPE_OPTIONS = ['', 'Public', 'Privé'];
@@ -95,10 +96,12 @@ function ViewPaymentModal({ payment, onClose, onPrint }) {
                         </div>
                     ))}
                 </div>
-                <div className="flex gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                    <button type="button" onClick={() => onPrint(payment)} className="btn-secondary text-xs flex-1"><Printer className="w-3.5 h-3.5" /> Imprimer</button>
-                    <button type="button" onClick={() => onPrint(payment)} className="btn-primary text-xs flex-1"><FileText className="w-3.5 h-3.5" /> PDF</button>
-                </div>
+                <AccessGate action="imprimer">
+                    <div className="flex gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                        <button type="button" onClick={() => onPrint(payment)} className="btn-secondary text-xs flex-1"><Printer className="w-3.5 h-3.5" /> Imprimer</button>
+                        <button type="button" onClick={() => onPrint(payment)} className="btn-primary text-xs flex-1"><FileText className="w-3.5 h-3.5" /> PDF</button>
+                    </div>
+                </AccessGate>
             </div>
         </div>
     );
@@ -304,10 +307,14 @@ export default function EtatPaiementPage() {
         return (
             <div className="flex items-center justify-center gap-0.5">
                 <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => handleViewPayment(paymentId)} />
-                <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => loadPaymentForEdit(paymentId)} />
-                <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => handlePrintPayment(paymentId)} />
-                <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={async () => handleDeletePayment(await fetchPayment(paymentId))} />
-                <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => handlePrintPayment(paymentId)} />
+                {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => loadPaymentForEdit(paymentId)} />}
+                {visibility.canImprimer && (
+                    <>
+                        <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => handlePrintPayment(paymentId)} />
+                        <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => handlePrintPayment(paymentId)} />
+                    </>
+                )}
+                {visibility.canSupprimer && <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={async () => handleDeletePayment(await fetchPayment(paymentId))} />}
             </div>
         );
     };

@@ -711,9 +711,9 @@ export default function ReglementClientPage() {
                                     )}
                                     actions={[
                                         { label: 'Voir', icon: Eye, color: 'blue', onClick: () => setViewRow(row) },
-                                        { label: 'Imprimer', icon: Printer, color: 'slate', onClick: () => openPrintable(row) },
-                                        { label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => openEdit(row) },
-                                        { label: 'Supprimer', icon: Trash2, color: 'red', onClick: () => handleDelete(row) },
+                                        ...(visibility.canImprimer ? [{ label: 'Imprimer', icon: Printer, color: 'slate', onClick: () => openPrintable(row) }] : []),
+                                        ...(visibility.canSaisir ? [{ label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => openEdit(row) }] : []),
+                                        ...(visibility.canSupprimer ? [{ label: 'Supprimer', icon: Trash2, color: 'red', onClick: () => handleDelete(row) }] : []),
                                     ]}
                                 />
                             ))}
@@ -762,9 +762,9 @@ export default function ReglementClientPage() {
                                             <td className="px-3 py-2.5">
                                                 <div className="flex items-center justify-center gap-0.5">
                                                     <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => setViewRow(row)} />
-                                                    <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
-                                                    <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => openEdit(row)} />
-                                                    <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />
+                                                    {visibility.canImprimer && <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />}
+                                                    {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => openEdit(row)} />}
+                                                    {visibility.canSupprimer && <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />}
                                                 </div>
                                             </td>
                                         </tr>

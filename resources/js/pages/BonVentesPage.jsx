@@ -1011,9 +1011,9 @@ export default function BonVentesPage() {
                                 ]}
                                 actions={[
                                     { label: 'Voir', icon: Eye, color: 'blue', onClick: () => setViewRow(row) },
-                                    { label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => fillForm(row) },
-                                    { label: 'Imprimer', icon: Printer, color: 'slate', onClick: () => openPrintable(row) },
-                                    { label: 'Supprimer', icon: Trash2, color: 'red', onClick: () => handleDelete(row) },
+                                    ...(visibility.canSaisir ? [{ label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => fillForm(row) }] : []),
+                                    ...(visibility.canImprimer ? [{ label: 'Imprimer', icon: Printer, color: 'slate', onClick: () => openPrintable(row) }] : []),
+                                    ...(visibility.canSupprimer ? [{ label: 'Supprimer', icon: Trash2, color: 'red', onClick: () => handleDelete(row) }] : []),
                                 ]}
                             />
                         ))}
@@ -1064,10 +1064,14 @@ export default function BonVentesPage() {
                                         <td className="px-4 py-2.5" onDoubleClick={(e) => e.stopPropagation()}>
                                             <div className="flex items-center justify-center gap-0.5">
                                                 <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => setViewRow(row)} />
-                                                <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => fillForm(row)} />
-                                                <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />
-                                                <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
-                                                <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => openPrintable(row)} />
+                                                {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => fillForm(row)} />}
+                                                {visibility.canSupprimer && <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />}
+                                                {visibility.canImprimer && (
+                                                    <>
+                                                        <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
+                                                        <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => openPrintable(row)} />
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

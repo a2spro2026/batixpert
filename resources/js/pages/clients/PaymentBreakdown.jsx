@@ -1,4 +1,5 @@
 import { Eye, Pencil, Printer, Trash2, FileText } from 'lucide-react';
+import AccessGate from '../../components/AccessGate';
 import { formatMontant } from './bonExecutionUtils';
 
 const REGLEMENT_LABELS = {
@@ -94,10 +95,16 @@ export function PaymentBreakdown({ payments, compact = false, actions }) {
                                     <td className="px-2 py-2">
                                         <div className="flex items-center justify-center gap-0.5">
                                             <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => actions.onView(p)} />
-                                            <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => actions.onEdit(p)} />
-                                            <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => actions.onPrint(p)} />
-                                            <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => actions.onDelete(p)} />
-                                            <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => actions.onPdf(p)} />
+                                            <AccessGate action="saisir">
+                                                <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => actions.onEdit(p)} />
+                                            </AccessGate>
+                                            <AccessGate action="imprimer">
+                                                <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => actions.onPrint(p)} />
+                                                <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => actions.onPdf(p)} />
+                                            </AccessGate>
+                                            <AccessGate action="supprimer">
+                                                <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => actions.onDelete(p)} />
+                                            </AccessGate>
                                         </div>
                                     </td>
                                 )}

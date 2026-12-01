@@ -266,22 +266,26 @@ export default function ClientRelevePage() {
                 {visibility.showActions && (
                     <div className="flex-col gap-2 w-full flex">
                         <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
-                            <button
-                                type="button"
-                                disabled={pdfBusy || loading}
-                                onClick={() => {
-                                    setPdfBusy(true);
-                                    exportPdf(rows, summary, filtersLabel)
-                                        .catch(() => window.alert('Impossible de générer le PDF.'))
-                                        .finally(() => setPdfBusy(false));
-                                }}
-                                className="btn-primary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center"
-                            >
-                                <FileText className="w-3.5 h-3.5" /> {pdfBusy ? 'PDF…' : 'Envoyer PDF'}
-                            </button>
-                            <button type="button" onClick={() => openPrintable(rows, summary, filtersLabel)} className="btn-secondary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center">
-                                <Printer className="w-3.5 h-3.5" /> Imprimer
-                            </button>
+                            {visibility.canImprimer && (
+                                <>
+                                    <button
+                                        type="button"
+                                        disabled={pdfBusy || loading}
+                                        onClick={() => {
+                                            setPdfBusy(true);
+                                            exportPdf(rows, summary, filtersLabel)
+                                                .catch(() => window.alert('Impossible de générer le PDF.'))
+                                                .finally(() => setPdfBusy(false));
+                                        }}
+                                        className="btn-primary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center"
+                                    >
+                                        <FileText className="w-3.5 h-3.5" /> {pdfBusy ? 'PDF…' : 'Envoyer PDF'}
+                                    </button>
+                                    <button type="button" onClick={() => openPrintable(rows, summary, filtersLabel)} className="btn-secondary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center">
+                                        <Printer className="w-3.5 h-3.5" /> Imprimer
+                                    </button>
+                                </>
+                            )}
                             <button type="button" onClick={() => navigate('/')} className="btn-muted text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center">
                                 <X className="w-3.5 h-3.5" /> Fermer
                             </button>

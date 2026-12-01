@@ -341,12 +341,16 @@ export default function SupplierReliquatPage() {
 
                 {visibility.showActions && (
                     <div className="flex flex-wrap items-center gap-2">
-                        <button type="button" onClick={handlePdf} disabled={loading || pdfBusy} className="btn-danger text-xs">
-                            <FileText className="w-3.5 h-3.5" /> {pdfBusy ? 'PDF…' : 'PDF'}
-                        </button>
-                        <button type="button" onClick={handlePrint} disabled={loading} className="btn-primary text-xs">
-                            <Printer className="w-3.5 h-3.5" /> Imprimer
-                        </button>
+                        {visibility.canImprimer && (
+                            <>
+                                <button type="button" onClick={handlePdf} disabled={loading || pdfBusy} className="btn-danger text-xs">
+                                    <FileText className="w-3.5 h-3.5" /> {pdfBusy ? 'PDF…' : 'PDF'}
+                                </button>
+                                <button type="button" onClick={handlePrint} disabled={loading} className="btn-primary text-xs">
+                                    <Printer className="w-3.5 h-3.5" /> Imprimer
+                                </button>
+                            </>
+                        )}
                         <button type="button" onClick={() => navigate('/')} className="btn-muted text-xs">
                             <X className="w-3.5 h-3.5" /> Fermer
                         </button>

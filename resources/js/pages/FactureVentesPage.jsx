@@ -785,29 +785,37 @@ export default function FactureVentesPage() {
                                         <td className={`px-3 py-2.5 text-center tabular-nums font-semibold ${paid ? 'text-emerald-800 dark:text-emerald-300' : 'text-emerald-700 dark:text-emerald-400'}`}>{formatMontant(row.total_ttc)}</td>
                                         <td className="px-3 py-2.5 text-center">
                                             <div className="inline-flex items-center justify-center gap-0.5 relative">
-                                                <button type="button" onClick={() => openEdit(row)} className="p-1.5 rounded-lg text-slate-500 hover:text-brand-navy hover:bg-slate-100 dark:hover:bg-slate-800" title="Modifier">
-                                                    <Pencil className="w-3.5 h-3.5" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={paid}
-                                                    onClick={() => openPay(row)}
-                                                    className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 disabled:opacity-30 disabled:cursor-not-allowed"
-                                                    title="Payer"
-                                                >
-                                                    <Banknote className="w-3.5 h-3.5" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setPrintRow(row)}
-                                                    className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                                    title="Imprimer"
-                                                >
-                                                    <Printer className="w-3.5 h-3.5" />
-                                                </button>
-                                                <button type="button" onClick={() => handleDelete(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20" title="Supprimer">
-                                                    <Trash2 className="w-3.5 h-3.5" />
-                                                </button>
+                                                {visibility.canSaisir && (
+                                                    <button type="button" onClick={() => openEdit(row)} className="p-1.5 rounded-lg text-slate-500 hover:text-brand-navy hover:bg-slate-100 dark:hover:bg-slate-800" title="Modifier">
+                                                        <Pencil className="w-3.5 h-3.5" />
+                                                    </button>
+                                                )}
+                                                {visibility.canSaisir && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={paid}
+                                                        onClick={() => openPay(row)}
+                                                        className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 disabled:opacity-30 disabled:cursor-not-allowed"
+                                                        title="Payer"
+                                                    >
+                                                        <Banknote className="w-3.5 h-3.5" />
+                                                    </button>
+                                                )}
+                                                {visibility.canImprimer && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setPrintRow(row)}
+                                                        className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                                        title="Imprimer"
+                                                    >
+                                                        <Printer className="w-3.5 h-3.5" />
+                                                    </button>
+                                                )}
+                                                {visibility.canSupprimer && (
+                                                    <button type="button" onClick={() => handleDelete(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20" title="Supprimer">
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

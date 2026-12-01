@@ -4,6 +4,7 @@ import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
 import DraggableFormPanel, { FicheField, ficheBarClass, ficheBarReadOnlyClass } from '../components/forms/DraggableFormPanel';
 import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import AccessGate from '../components/AccessGate';
 
 const REGLEMENT_OPTIONS = [
     { value: '', label: '—' },
@@ -154,14 +155,16 @@ function ViewModal({ row, onClose }) {
                         </div>
                     ))}
                 </div>
-                <div className="flex gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                    <button type="button" onClick={() => openPrintable(row)} className="btn-secondary text-xs flex-1">
-                        <Printer className="w-3.5 h-3.5" /> Imprimer
-                    </button>
-                    <button type="button" onClick={() => openPrintable(row)} className="btn-primary text-xs flex-1">
-                        <FileText className="w-3.5 h-3.5" /> PDF
-                    </button>
-                </div>
+                <AccessGate action="imprimer">
+                    <div className="flex gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                        <button type="button" onClick={() => openPrintable(row)} className="btn-secondary text-xs flex-1">
+                            <Printer className="w-3.5 h-3.5" /> Imprimer
+                        </button>
+                        <button type="button" onClick={() => openPrintable(row)} className="btn-primary text-xs flex-1">
+                            <FileText className="w-3.5 h-3.5" /> PDF
+                        </button>
+                    </div>
+                </AccessGate>
             </div>
         </div>
     );
@@ -394,10 +397,14 @@ export default function FicheClientPage() {
                                         <td className="px-4 py-2.5">
                                             <div className="flex items-center justify-center gap-0.5">
                                                 <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => setViewRow(row)} />
-                                                <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => fillForm(row)} />
-                                                <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />
-                                                <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
-                                                <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => openPrintable(row)} />
+                                                {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => fillForm(row)} />}
+                                                {visibility.canSupprimer && <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />}
+                                                {visibility.canImprimer && (
+                                                    <>
+                                                        <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
+                                                        <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => openPrintable(row)} />
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

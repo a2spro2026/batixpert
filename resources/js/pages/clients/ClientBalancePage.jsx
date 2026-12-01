@@ -238,9 +238,11 @@ export default function ClientBalancePage() {
                 <div className="px-5 py-3.5 bg-gradient-to-r from-slate-700 via-slate-800 to-brand-navy border-b border-white/10 flex items-center justify-between">
                     <h3 className="text-sm font-bold text-white uppercase tracking-wide">Balance clients</h3>
                     <div className="flex items-center gap-1">
-                        <button type="button" onClick={printCurrent} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Imprimer">
-                            <Printer className="w-4 h-4" />
-                        </button>
+                        {visibility.canImprimer && (
+                            <button type="button" onClick={printCurrent} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Imprimer">
+                                <Printer className="w-4 h-4" />
+                            </button>
+                        )}
                         <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
                             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                         </button>

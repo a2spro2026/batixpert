@@ -269,17 +269,21 @@ export default function StockMouvementsPage() {
                                         </td>
                                         <td className="px-2 py-2.5">
                                             <div className="flex items-center justify-center gap-0.5">
-                                                <ActionBtn
-                                                    title="Imprimer"
-                                                    icon={Printer}
-                                                    onClick={() => openPrintable(row, year, monthsMeta)}
-                                                />
-                                                <ActionBtn
-                                                    title="PDF"
-                                                    icon={FileText}
-                                                    color="orange"
-                                                    onClick={() => openPrintable(row, year, monthsMeta)}
-                                                />
+                                                {visibility.canImprimer && (
+                                                    <>
+                                                        <ActionBtn
+                                                            title="Imprimer"
+                                                            icon={Printer}
+                                                            onClick={() => openPrintable(row, year, monthsMeta)}
+                                                        />
+                                                        <ActionBtn
+                                                            title="PDF"
+                                                            icon={FileText}
+                                                            color="orange"
+                                                            onClick={() => openPrintable(row, year, monthsMeta)}
+                                                        />
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

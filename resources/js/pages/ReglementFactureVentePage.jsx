@@ -280,8 +280,12 @@ export default function ReglementFactureVentePage() {
                                     <td className="px-3 py-3 text-center font-bold tabular-nums text-orange-600">{formatAmount(row.invoice_remaining)}</td>
                                     <td className="px-3 py-3">
                                         <div className="flex justify-center gap-1">
-                                            <button type="button" title="Modifier" onClick={() => openEdit(row)} className="rounded-lg p-1.5 text-slate-400 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30"><Pencil className="h-4 w-4" /></button>
-                                            <button type="button" title="Supprimer" onClick={() => remove(row)} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30"><Trash2 className="h-4 w-4" /></button>
+                                            {visibility.canSaisir && (
+                                                <button type="button" title="Modifier" onClick={() => openEdit(row)} className="rounded-lg p-1.5 text-slate-400 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-900/30"><Pencil className="h-4 w-4" /></button>
+                                            )}
+                                            {visibility.canSupprimer && (
+                                                <button type="button" title="Supprimer" onClick={() => remove(row)} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30"><Trash2 className="h-4 w-4" /></button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>

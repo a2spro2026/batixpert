@@ -175,10 +175,14 @@ export default function DevisListPage() {
                                         <td className="px-4 py-2.5 text-center"><StatutBadge value={row.statut} /></td>
                                         <td className="px-4 py-2.5">
                                             <div className="flex items-center justify-center gap-0.5">
-                                                <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => navigate(`/clients/devis/${row.id}`)} />
-                                                <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
-                                                <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => openPrintable(row)} />
-                                                <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />
+                                                {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => navigate(`/clients/devis/${row.id}`)} />}
+                                                {visibility.canImprimer && (
+                                                    <>
+                                                        <ActionBtn title="Imprimer" icon={Printer} color="slate" onClick={() => openPrintable(row)} />
+                                                        <ActionBtn title="PDF" icon={FileText} color="orange" onClick={() => openPrintable(row)} />
+                                                    </>
+                                                )}
+                                                {visibility.canSupprimer && <ActionBtn title="Supprimer" icon={Trash2} color="red" onClick={() => handleDelete(row)} />}
                                             </div>
                                         </td>
                                     </tr>
