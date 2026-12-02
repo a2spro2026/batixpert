@@ -69,6 +69,8 @@ class SupplierReleveApiController extends Controller
     {
         $mois = $request->mois;
         $monthFilter = is_string($mois) && preg_match('/^\d{4}-\d{2}$/', $mois);
+        $exercice = $request->exercice;
+        $yearFilter = is_string($exercice) && preg_match('/^\d{4}$/', $exercice) ? (int) $exercice : null;
         $dateFrom = $monthFilter ? null : $request->date_from;
         $dateTo = $monthFilter ? null : $request->date_to;
         $supplierId = $request->supplier_id;
@@ -85,6 +87,7 @@ class SupplierReleveApiController extends Controller
             ->with(['supplier', 'items'])
             ->where('status', '!=', 'annule')
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
+            ->when($yearFilter, fn ($q) => $q->whereYear('order_date', $yearFilter))
             ->when($monthFilter, function ($q) use ($mois) {
                 [$year, $month] = explode('-', $mois);
                 $q->whereYear('order_date', $year)->whereMonth('order_date', $month);
@@ -99,6 +102,7 @@ class SupplierReleveApiController extends Controller
         $payments = SupplierPayment::query()
             ->with(['supplier', 'allocations.purchaseOrder'])
             ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
+            ->when($yearFilter, fn ($q) => $q->whereYear('payment_date', $yearFilter))
             ->when($monthFilter, function ($q) use ($mois) {
                 [$year, $month] = explode('-', $mois);
                 $q->whereYear('payment_date', $year)->whereMonth('payment_date', $month);

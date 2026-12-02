@@ -9,8 +9,10 @@ import api from '../lib/api';
 import { downloadPdf, openPrintPreview } from '../lib/printDocument';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
+import ExercicePills, { currentExercice, monthOptionsForExercice } from '../components/ExercicePills';
 
 const emptyFilters = {
+    exercice: currentExercice(),
     mois: '',
     date_from: '',
     date_to: '',
@@ -19,26 +21,17 @@ const emptyFilters = {
     client_livres: [],
 };
 
-function monthOptions() {
-    const options = [{ value: '', label: 'Tous les mois' }];
-    const now = new Date();
-    let year = Math.max(now.getFullYear(), 2026);
-    let month = year === now.getFullYear() ? now.getMonth() : 11;
-    while (year > 2026 || (year === 2026 && month >= 0)) {
-        const d = new Date(year, month, 1);
-        const value = `${year}-${String(month + 1).padStart(2, '0')}`;
-        const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-        options.push({ value, label: label.charAt(0).toUpperCase() + label.slice(1) });
-        month -= 1;
-        if (month < 0) {
-            month = 11;
-            year -= 1;
-        }
-    }
-    return options;
+function scopedToExercice(filters, exercice) {
+    const year = String(exercice);
+    const inYear = (value) => !value || String(value).startsWith(`${year}-`);
+    return {
+        ...filters,
+        exercice: year,
+        mois: inYear(filters.mois) ? filters.mois : '',
+        date_from: inYear(filters.date_from) ? filters.date_from : '',
+        date_to: inYear(filters.date_to) ? filters.date_to : '',
+    };
 }
-
-const MONTH_OPTIONS = monthOptions();
 
 const RELEVE_BOOTSTRAP_KEY = 'batixpert_supplier_releve_bootstrap';
 
@@ -53,6 +46,7 @@ function readReleveBootstrap() {
         const data = JSON.parse(raw);
         if (!data || typeof data !== 'object') return null;
         return {
+            exercice: data.exercice || currentExercice(),
             mois: data.mois || '',
             date_from: data.date_from || '',
             date_to: data.date_to || '',
@@ -82,6 +76,7 @@ function filtersFromSearchParams(params) {
         ? clientsParam.filter(Boolean)
         : (single ? [single] : []);
     return {
+        exercice: params.get('exercice') || currentExercice(),
         mois: params.get('mois') || '',
         date_from: params.get('date_from') || '',
         date_to: params.get('date_to') || '',
@@ -324,6 +319,7 @@ async function fetchFullClientReleve(applied) {
 
     const hasClient = Boolean(applied.client_id || applied.client_livres?.length);
     // Sans client ciblé, on conserve la période affichée à l'écran
+    if (applied.exercice) params.exercice = applied.exercice;
     if (!hasClient) {
         if (applied.mois) params.mois = applied.mois;
         if (!applied.mois && applied.date_from) params.date_from = applied.date_from;
@@ -401,6 +397,7 @@ export default function SupplierRelevePage() {
     const load = useCallback(() => {
         setLoading(true);
         const params = {};
+        if (applied.exercice) params.exercice = applied.exercice;
         if (applied.mois) params.mois = applied.mois;
         if (!applied.mois && applied.date_from) params.date_from = applied.date_from;
         if (!applied.mois && applied.date_to) params.date_to = applied.date_to;
@@ -533,6 +530,7 @@ export default function SupplierRelevePage() {
             ? clientsParam.filter(Boolean)
             : (single ? [single] : []);
         const next = {
+            exercice: params.get('exercice') || currentExercice(),
             mois: params.get('mois') || '',
             date_from: params.get('date_from') || '',
             date_to: params.get('date_to') || '',
@@ -571,7 +569,8 @@ export default function SupplierRelevePage() {
     const dataRows = groupedRows.filter((e) => e.kind === 'row');
 
     const supplierName = suppliers.find((s) => String(s.id) === String(applied.supplier_id))?.name || 'Tous les fournisseurs';
-    const monthLabel = MONTH_OPTIONS.find((m) => m.value === applied.mois)?.label || null;
+    const monthOptions = monthOptionsForExercice(applied.exercice);
+    const monthLabel = monthOptions.find((m) => m.value === applied.mois)?.label || null;
     const filtersLabel = [
         monthLabel && monthLabel !== 'Tous les mois' ? monthLabel : null,
         !applied.mois && applied.date_from ? `Du ${applied.date_from}` : null,
@@ -722,7 +721,19 @@ export default function SupplierRelevePage() {
 
                 {visibility.showFilters && (
                 <div className="glass-card p-2 sm:p-2.5 shadow-card border border-slate-200/60 dark:border-slate-700/60 overflow-visible">
-                    <div className="grid grid-cols-2 lg:grid-cols-[minmax(8.5rem,0.85fr)_7.2rem_7.2rem_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] gap-2 items-end">
+                    <div className="flex flex-wrap items-end gap-2">
+                    <div className="shrink-0 pb-1">
+                    <ExercicePills
+                        tone="dark"
+                        value={applied.exercice}
+                        onChange={(exercice) => {
+                            const next = scopedToExercice(filters, exercice);
+                            setFilters(next);
+                            setApplied(next);
+                        }}
+                    />
+                    </div>
+                    <div className="grid min-w-0 flex-1 grid-cols-2 lg:grid-cols-[minmax(6.2rem,0.7fr)_5.6rem_5.6rem_minmax(7.5rem,1fr)_minmax(7.5rem,1fr)_auto] gap-1.5 items-end">
                         <Field label="Mois">
                             <select
                                 value={filters.mois}
@@ -736,7 +747,7 @@ export default function SupplierRelevePage() {
                                 }}
                                 className={filterClass}
                             >
-                                {MONTH_OPTIONS.map((m) => (
+                                {monthOptionsForExercice(filters.exercice || applied.exercice).map((m) => (
                                     <option key={m.value || 'all'} value={m.value}>{m.label}</option>
                                 ))}
                             </select>
@@ -744,6 +755,8 @@ export default function SupplierRelevePage() {
                         <Field label="De">
                             <input
                                 type="date"
+                                min={`${filters.exercice || applied.exercice}-01-01`}
+                                max={`${filters.exercice || applied.exercice}-12-31`}
                                 value={filters.date_from}
                                 onChange={(e) => setFilters((f) => ({
                                     ...f,
@@ -756,6 +769,8 @@ export default function SupplierRelevePage() {
                         <Field label="A">
                             <input
                                 type="date"
+                                min={`${filters.exercice || applied.exercice}-01-01`}
+                                max={`${filters.exercice || applied.exercice}-12-31`}
                                 value={filters.date_to}
                                 onChange={(e) => setFilters((f) => ({
                                     ...f,
@@ -865,6 +880,7 @@ export default function SupplierRelevePage() {
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
+                    </div>
                     </div>
                 </div>
                 )}

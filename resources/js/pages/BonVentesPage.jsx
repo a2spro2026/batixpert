@@ -7,6 +7,7 @@ import { useChauffeurs } from '../hooks/useChauffeurs';
 import { useAuth } from '../contexts/AuthContext';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
+import ExercicePills, { currentExercice } from '../components/ExercicePills';
 
 const UNIT_OPTIONS = ['', 'Kg', 'U', 'Sac', 'ML', 'M²', 'M³', 'Tn', 'M'];
 const REGLEMENT_OPTIONS = ['', 'Esp', 'Chq', 'Eff', 'Vir', 'Vers'];
@@ -38,6 +39,7 @@ const tableFilterClass =
     'w-full rounded-lg border border-white/20 bg-white/15 text-white px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-white/30';
 
 const emptyTableFilters = {
+    exercice: currentExercice(),
     month: '',
     client_id: '',
 };
@@ -46,6 +48,12 @@ function matchesOrderMonth(row, month) {
     if (!month) return true;
     const raw = row.order_date_raw || '';
     return raw.startsWith(month);
+}
+
+function matchesExercice(row, exercice) {
+    if (!exercice) return true;
+    const raw = row.order_date_raw || '';
+    return raw.startsWith(`${exercice}-`);
 }
 
 function Field({ label, children, className = '' }) {
@@ -352,6 +360,7 @@ export default function BonVentesPage() {
     const [tableFilters, setTableFilters] = useState(emptyTableFilters);
 
     const filteredRows = useMemo(() => rows.filter((row) => {
+        if (!matchesExercice(row, tableFilters.exercice)) return false;
         if (!matchesOrderMonth(row, tableFilters.month)) return false;
         if (tableFilters.client_id && String(row.client_id) !== String(tableFilters.client_id)) return false;
         return true;
@@ -370,13 +379,13 @@ export default function BonVentesPage() {
     );
 
     const totalQteBons = useMemo(
-        () => rows.reduce((sum, row) => sum + orderTotalQuantity(row), 0),
-        [rows],
+        () => filteredRows.reduce((sum, row) => sum + orderTotalQuantity(row), 0),
+        [filteredRows],
     );
 
     const totalMontantBons = useMemo(
-        () => rows.reduce((sum, row) => sum + (Number(row.subtotal ?? row.montant) || 0), 0),
-        [rows],
+        () => filteredRows.reduce((sum, row) => sum + (Number(row.subtotal ?? row.montant) || 0), 0),
+        [filteredRows],
     );
 
     const load = useCallback(() => {
@@ -978,19 +987,29 @@ export default function BonVentesPage() {
                         <span className="lg:hidden ml-1.5 text-white/80 font-semibold">({filteredRows.length})</span>
                     </h3>
                     {visibility.showFilters && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-xl">
-                            <input
-                                type="month"
-                                value={tableFilters.month}
-                                onChange={(e) => setTableFilters((f) => ({ ...f, month: e.target.value }))}
-                                className={tableFilterClass}
-                                title="Mois"
-                            />
-                            <select
-                                value={tableFilters.client_id}
-                                onChange={(e) => setTableFilters((f) => ({ ...f, client_id: e.target.value }))}
-                                className={tableFilterClass}
-                            >
+                        <div className="flex flex-wrap items-center gap-2">
+                        <ExercicePills
+                            value={tableFilters.exercice}
+                            onChange={(exercice) => setTableFilters((f) => ({
+                                ...f,
+                                exercice,
+                                month: f.month?.startsWith(`${exercice}-`) ? f.month : '',
+                            }))}
+                        />
+                        <input
+                            type="month"
+                            min={`${tableFilters.exercice}-01`}
+                            max={`${tableFilters.exercice}-12`}
+                            value={tableFilters.month}
+                            onChange={(e) => setTableFilters((f) => ({ ...f, month: e.target.value }))}
+                            className={`${tableFilterClass} w-[8.5rem] shrink-0`}
+                            title="Mois"
+                        />
+                        <select
+                            value={tableFilters.client_id}
+                            onChange={(e) => setTableFilters((f) => ({ ...f, client_id: e.target.value }))}
+                            className={`${tableFilterClass} w-[12rem] max-w-full`}
+                        >
                                 <option value="" className="text-slate-900">Tous les clients</option>
                                 {clients.map((c) => (
                                     <option key={c.id} value={c.id} className="text-slate-900">{c.name}</option>
