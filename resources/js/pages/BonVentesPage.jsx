@@ -36,7 +36,7 @@ const emptyLine = () => ({
 });
 
 const tableFilterClass =
-    'w-full rounded-lg border border-white/20 bg-white/15 text-white px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-white/30';
+    'shrink-0 rounded-lg border border-white/20 bg-white/15 text-white px-2 py-1 text-[11px] outline-none focus:ring-2 focus:ring-white/30';
 
 const emptyTableFilters = {
     exercice: currentExercice(),
@@ -987,7 +987,7 @@ export default function BonVentesPage() {
                         <span className="lg:hidden ml-1.5 text-white/80 font-semibold">({filteredRows.length})</span>
                     </h3>
                     {visibility.showFilters && (
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1.5 overflow-x-auto">
                         <ExercicePills
                             value={tableFilters.exercice}
                             onChange={(exercice) => setTableFilters((f) => ({
@@ -1002,13 +1002,13 @@ export default function BonVentesPage() {
                             max={`${tableFilters.exercice}-12`}
                             value={tableFilters.month}
                             onChange={(e) => setTableFilters((f) => ({ ...f, month: e.target.value }))}
-                            className={`${tableFilterClass} w-[8.5rem] shrink-0`}
+                            className={`${tableFilterClass} w-28`}
                             title="Mois"
                         />
                         <select
                             value={tableFilters.client_id}
                             onChange={(e) => setTableFilters((f) => ({ ...f, client_id: e.target.value }))}
-                            className={`${tableFilterClass} w-[12rem] max-w-full`}
+                            className={`${tableFilterClass} w-40`}
                         >
                                 <option value="" className="text-slate-900">Tous les clients</option>
                                 {clients.map((c) => (
