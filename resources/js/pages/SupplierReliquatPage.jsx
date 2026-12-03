@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Printer, X, RefreshCw, FileText } from 'lucide-react';
 import api from '../lib/api';
@@ -29,6 +29,10 @@ const columns = [
     'Total Rég',
     'Total Reliquat',
 ];
+
+function rowKey(row) {
+    return `${row.supplier_id}-${row.client_id || row.client}`;
+}
 
 function formatMontant(value) {
     return (Number(value) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -253,6 +257,7 @@ export default function SupplierReliquatPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [pdfBusy, setPdfBusy] = useState(false);
+    const [selected, setSelected] = useState(() => new Set());
 
     const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
 
@@ -296,15 +301,52 @@ export default function SupplierReliquatPage() {
         load();
     }, [load]);
 
+    // Les filtres changent la liste : on repart sans sélection.
+    useEffect(() => {
+        setSelected(new Set());
+    }, [filters]);
+
+    const selectedRows = useMemo(() => rows.filter((r) => selected.has(rowKey(r))), [rows, selected]);
+    const hasSelection = selectedRows.length > 0;
+    const allChecked = rows.length > 0 && selectedRows.length === rows.length;
+
+    const toggleRow = (row) => {
+        setSelected((prev) => {
+            const next = new Set(prev);
+            const key = rowKey(row);
+            if (next.has(key)) next.delete(key);
+            else next.add(key);
+            return next;
+        });
+    };
+
+    const toggleAll = () => {
+        setSelected(allChecked ? new Set() : new Set(rows.map(rowKey)));
+    };
+
+    // Impression : lignes cochées si présentes, sinon toutes les lignes affichées.
+    const printRows = hasSelection ? selectedRows : rows;
+    const printTotals = hasSelection
+        ? {
+            count: selectedRows.length,
+            total_montant_bon: selectedRows.reduce((sum, r) => sum + (Number(r.total_ba) || 0), 0),
+            total_reg: selectedRows.reduce((sum, r) => sum + (Number(r.total_reg) || 0), 0),
+            total_reliquat: selectedRows.reduce((sum, r) => sum + (Number(r.reliquat) || 0), 0),
+        }
+        : totals;
+    const printClient = hasSelection
+        ? [...new Set(selectedRows.map((r) => r.client).filter((c) => c && c !== '—'))].join(', ')
+        : filters.client;
+
     const supplierName = suppliers.find((s) => String(s.id) === String(filters.supplier_id))?.name;
 
     const printHtml = () => buildPrintHtml({
-        rows,
-        totals,
+        rows: printRows,
+        totals: printTotals,
         filters: {
             mois: filters.mois,
             supplierName,
-            client: filters.client,
+            client: printClient,
             editedBy: user?.name,
         },
     });
@@ -350,6 +392,11 @@ export default function SupplierReliquatPage() {
                                     <Printer className="w-3.5 h-3.5" /> Imprimer
                                 </button>
                             </>
+                        )}
+                        {hasSelection && (
+                            <span className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 tabular-nums">
+                                {selectedRows.length} cochée(s) · impression limitée à ces lignes
+                            </span>
                         )}
                         <button type="button" onClick={() => navigate('/')} className="btn-muted text-xs">
                             <X className="w-3.5 h-3.5" /> Fermer
@@ -407,6 +454,16 @@ export default function SupplierReliquatPage() {
                     <table className="w-full text-sm min-w-[900px]">
                         <thead className="sticky top-0 z-10">
                             <tr className="bg-slate-100 dark:bg-slate-800 border-b-2 border-slate-300 dark:border-slate-600">
+                                <th className="px-3 py-3 w-10 text-center bg-slate-100 dark:bg-slate-800">
+                                    <input
+                                        type="checkbox"
+                                        checked={allChecked}
+                                        disabled={loading || rows.length === 0}
+                                        onChange={toggleAll}
+                                        title="Tout cocher / décocher pour l'impression"
+                                        className="w-4 h-4 accent-orange-500 cursor-pointer"
+                                    />
+                                </th>
                                 {columns.map((h) => (
                                     <th key={h} className="px-3 py-3 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-600 dark:text-slate-300 whitespace-nowrap text-center bg-slate-100 dark:bg-slate-800">
                                         {h}
@@ -418,6 +475,7 @@ export default function SupplierReliquatPage() {
                             {loading ? (
                                 [...Array(6)].map((_, i) => (
                                     <tr key={i}>
+                                        <td className="px-3 py-3" />
                                         {columns.map((__, j) => (
                                             <td key={j} className="px-3 py-3 text-center">
                                                 <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto max-w-[70px]" />
@@ -428,7 +486,7 @@ export default function SupplierReliquatPage() {
                             ) : rows.length ? (
                                 rows.map((row) => (
                                     <tr
-                                        key={`${row.supplier_id}-${row.client_id || row.client}`}
+                                        key={rowKey(row)}
                                         onClick={() => openReleveDetail(row)}
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter' || e.key === ' ') {
@@ -440,6 +498,15 @@ export default function SupplierReliquatPage() {
                                         title="Ouvrir le relevé de compte fournisseur"
                                         className="cursor-pointer hover:bg-orange-50/60 dark:hover:bg-slate-800/60 focus:outline-none focus:bg-orange-50 dark:focus:bg-slate-800"
                                     >
+                                        <td className="px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                                            <input
+                                                type="checkbox"
+                                                checked={selected.has(rowKey(row))}
+                                                onChange={() => toggleRow(row)}
+                                                title="Cocher pour l'impression"
+                                                className="w-4 h-4 accent-orange-500 cursor-pointer"
+                                            />
+                                        </td>
                                         <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 dark:text-slate-300">{row.supplier_id ?? '—'}</td>
                                         <td className="px-3 py-2.5 text-center font-medium text-slate-800 dark:text-white">{row.fournisseur || '—'}</td>
                                         <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 dark:text-slate-300">{row.client_id ?? '—'}</td>
@@ -451,7 +518,7 @@ export default function SupplierReliquatPage() {
                                 ))
                             ) : (
                                 <tr>
-                                    <td colSpan={columns.length} className="px-4 py-12 text-center text-slate-400">
+                                    <td colSpan={columns.length + 1} className="px-4 py-12 text-center text-slate-400">
                                         Aucun reliquat pour ces critères
                                     </td>
                                 </tr>
@@ -460,7 +527,7 @@ export default function SupplierReliquatPage() {
                         {!loading && rows.length > 0 && (
                             <tfoot className="sticky bottom-0">
                                 <tr className="bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-600 font-bold">
-                                    <td colSpan={4} className="px-3 py-3 text-right text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300">Total</td>
+                                    <td colSpan={5} className="px-3 py-3 text-right text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300">Total</td>
                                     <td className="px-3 py-3 text-center tabular-nums text-red-600 dark:text-red-400">{formatMontant(totals.total_montant_bon)}</td>
                                     <td className="px-3 py-3 text-center tabular-nums text-emerald-600 dark:text-emerald-400">{formatMontant(totals.total_reg)}</td>
                                     <td className="px-3 py-3 text-center tabular-nums font-extrabold text-orange-500 dark:text-orange-400 drop-shadow-[0_0_8px_rgba(249,115,22,0.65)]">{formatMontant(totals.total_reliquat)}</td>

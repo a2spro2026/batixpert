@@ -1,6 +1,6 @@
 {
-  "_jspdf.es.min-CLQ1tm8t.js": {
-    "file": "assets/jspdf.es.min-CLQ1tm8t.js",
+  "_jspdf.es.min-8GsbtrpH.js": {
+    "file": "assets/jspdf.es.min-8GsbtrpH.js",
     "name": "jspdf.es.min",
     "isDynamicEntry": true,
     "imports": [
@@ -13,16 +13,16 @@
     ]
   },
   "node_modules/canvg/lib/index.es.js": {
-    "file": "assets/index.es-IlvmMUqO.js",
+    "file": "assets/index.es-eB4q3Mzj.js",
     "name": "index.es",
     "src": "node_modules/canvg/lib/index.es.js",
     "isDynamicEntry": true,
     "imports": [
-      "_jspdf.es.min-CLQ1tm8t.js",
+      "_jspdf.es.min-8GsbtrpH.js",
       "resources/js/main.jsx"
     ],
     "css": [
-      "assets/app-bf_ZDepo.css"
+      "assets/app-BOb6C-e1.css"
     ]
   },
   "node_modules/dompurify/dist/purify.es.mjs": {
@@ -42,7 +42,7 @@
     "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm"
   },
   "resources/css/app.css": {
-    "file": "assets/app-bf_ZDepo.css",
+    "file": "assets/app-BOb6C-e1.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -60,17 +60,17 @@
     ]
   },
   "resources/js/main.jsx": {
-    "file": "assets/main-Crh4ogf7.js",
+    "file": "assets/main-BwT2Y0uB.js",
     "name": "main",
     "src": "resources/js/main.jsx",
     "isEntry": true,
     "dynamicImports": [
       "resources/js/lib/ghitaMic.js",
       "node_modules/html2canvas/dist/html2canvas.esm.js",
-      "_jspdf.es.min-CLQ1tm8t.js"
+      "_jspdf.es.min-8GsbtrpH.js"
     ],
     "css": [
-      "assets/app-bf_ZDepo.css"
+      "assets/app-BOb6C-e1.css"
     ]
   }
 }
