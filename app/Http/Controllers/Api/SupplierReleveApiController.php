@@ -227,9 +227,61 @@ class SupplierReleveApiController extends Controller
             return $row;
         })->all();
 
-        $totalImp = round((float) $payments->where('statut', 'Imp')->sum('montant'), 2);
-        $totalDeva = round((float) $payments->where('statut', 'Dévalidé')->sum('montant'), 2);
-        $totalRepo = round((float) $payments->where('statut', 'Report')->sum('montant'), 2);
+        // Cartes KPI : exercice seul (sans mois ni dates) → cumul depuis le début jusqu'à fin d'exercice.
+        // Mois ou dates choisis → uniquement cette période (comme le tableau).
+        $cumulative = $yearFilter && ! $monthFilter && ! $dateFrom && ! $dateTo;
+
+        if ($cumulative) {
+            $upTo = $yearFilter.'-12-31';
+
+            $kpiOrders = PurchaseOrder::query()
+                ->with('items')
+                ->where('status', '!=', 'annule')
+                ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
+                ->whereDate('order_date', '<=', $upTo)
+                ->when(count($clientKeys) > 0, fn ($q) => $this->constrainClientLivre($q, $clientLivres, $clientKeys))
+                ->get();
+
+            $kpiPayments = SupplierPayment::query()
+                ->when($supplierId, fn ($q, $id) => $q->where('supplier_id', $id))
+                ->whereDate('payment_date', '<=', $upTo)
+                ->when(count($clientKeys) > 0, function ($q) use ($clientLivres, $clientKeys) {
+                    $q->whereHas('allocations.purchaseOrder', function ($oq) use ($clientLivres, $clientKeys) {
+                        $this->constrainClientLivre($oq, $clientLivres, $clientKeys);
+                    });
+                })
+                ->get();
+        } else {
+            $kpiOrders = $orders;
+            $kpiPayments = $payments;
+        }
+
+        $kpi = $this->kpiTotals($kpiOrders, $kpiPayments);
+
+        return response()->json([
+            'data' => $rows,
+            'meta' => [
+                'total_imp' => number_format($kpi['imp'], 2, '.', ''),
+                'total_deva' => number_format($kpi['deva'], 2, '.', ''),
+                'total_repo' => number_format($kpi['repo'], 2, '.', ''),
+                'total_debit' => number_format($kpi['debit'], 2, '.', ''),
+                'total_credit' => number_format($kpi['credit'], 2, '.', ''),
+                'total_encaisse' => number_format($kpi['encaisse'], 2, '.', ''),
+                'total_coffre' => number_format($kpi['coffre'], 2, '.', ''),
+                'solde' => number_format($kpi['solde'], 2, '.', ''),
+                'total_qte' => number_format($kpi['qte'], 3, '.', ''),
+                'cumul' => (bool) $cumulative,
+            ],
+        ]);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, PurchaseOrder>  $orders
+     * @param  \Illuminate\Support\Collection<int, SupplierPayment>  $payments
+     * @return array<string, float>
+     */
+    private function kpiTotals($orders, $payments): array
+    {
         $totalDebit = round((float) $orders->sum('total_ttc'), 2);
         $totalCredit = round((float) $payments->sum(function ($payment) {
             return PaymentSettlement::effectiveCreditAmount(
@@ -237,33 +289,33 @@ class SupplierReleveApiController extends Controller
                 $payment->statut,
             );
         }), 2);
-        $totalEncaisse = round((float) $payments->where('statut', 'Payé')->sum('montant'), 2);
-        $totalCoffre = round((float) $payments
-            ->filter(function ($p) {
-                $due = $p->date_decaissement;
-                if (! $due) {
-                    return false;
-                }
 
-                return $due->gt(now()->startOfDay()) && ! in_array($p->statut, ['Payé', 'Imp', 'Dévalidé'], true);
-            })
-            ->sum('montant'), 2);
-        $totalQte = round((float) collect($rows)->sum(fn ($r) => (float) ($r['qte'] ?? 0)), 3);
+        $totalQte = round((float) $orders->sum(function ($order) {
+            $qty = $order->items->sum(fn ($i) => (float) $i->quantity);
 
-        return response()->json([
-            'data' => $rows,
-            'meta' => [
-                'total_imp' => number_format($totalImp, 2, '.', ''),
-                'total_deva' => number_format($totalDeva, 2, '.', ''),
-                'total_repo' => number_format($totalRepo, 2, '.', ''),
-                'total_debit' => number_format($totalDebit, 2, '.', ''),
-                'total_credit' => number_format($totalCredit, 2, '.', ''),
-                'total_encaisse' => number_format($totalEncaisse, 2, '.', ''),
-                'total_coffre' => number_format($totalCoffre, 2, '.', ''),
-                'solde' => number_format($running, 2, '.', ''),
-                'total_qte' => number_format($totalQte, 3, '.', ''),
-            ],
-        ]);
+            return $qty > 0 ? $qty : (float) ($order->quantity ?? 0);
+        }), 3);
+
+        return [
+            'imp' => round((float) $payments->where('statut', 'Imp')->sum('montant'), 2),
+            'deva' => round((float) $payments->where('statut', 'Dévalidé')->sum('montant'), 2),
+            'repo' => round((float) $payments->where('statut', 'Report')->sum('montant'), 2),
+            'debit' => $totalDebit,
+            'credit' => $totalCredit,
+            'encaisse' => round((float) $payments->where('statut', 'Payé')->sum('montant'), 2),
+            'coffre' => round((float) $payments
+                ->filter(function ($p) {
+                    $due = $p->date_decaissement;
+                    if (! $due) {
+                        return false;
+                    }
+
+                    return $due->gt(now()->startOfDay()) && ! in_array($p->statut, ['Payé', 'Imp', 'Dévalidé'], true);
+                })
+                ->sum('montant'), 2),
+            'solde' => round($totalDebit - $totalCredit, 2),
+            'qte' => $totalQte,
+        ];
     }
 
     /** @return list<string> */

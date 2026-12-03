@@ -173,18 +173,53 @@ class ClientReleveApiController extends Controller
             return $row;
         })->all();
 
-        $totalImp = round((float) $payments->where('statut', 'Imp')->sum('montant'), 2);
-        $totalDeva = round((float) $payments->where('statut', 'Dévalidé')->sum('montant'), 2);
-        $totalRepo = round((float) $payments->where('statut', 'Report')->sum('montant'), 2);
-        $totalDebit = round((float) $orders->sum(fn ($o) => (float) ($o->total_ttc ?: $o->subtotal)), 2);
-        $totalCredit = round((float) $payments->sum(function ($payment) {
+        // Cartes KPI : exercice seul (sans mois ni dates) → cumul depuis le début jusqu'à fin d'exercice.
+        // Mois ou dates choisis → uniquement cette période (comme le tableau).
+        $cumulative = $yearFilter && ! $monthFilter && ! $dateFrom && ! $dateTo;
+
+        if ($cumulative) {
+            $upTo = $yearFilter.'-12-31';
+
+            $kpiOrders = SaleOrder::query()
+                ->with('items')
+                ->where('status', '!=', 'annule')
+                ->when($clientId, fn ($q, $id) => $q->where('client_id', $id))
+                ->whereDate('order_date', '<=', $upTo)
+                ->when($city !== '', fn ($q) => $q->where('city', 'like', '%'.$city.'%'))
+                ->get();
+
+            $kpiPayments = ClientPayment::query()
+                ->when($clientId, fn ($q, $id) => $q->where('client_id', $id))
+                ->whereDate('payment_date', '<=', $upTo)
+                ->when($city !== '', function ($q) use ($city) {
+                    $q->where(function ($query) use ($city) {
+                        $query->where('ville_chantier', 'like', '%'.$city.'%')
+                            ->orWhereHas('allocations.saleOrder', fn ($oq) => $oq->where('city', 'like', '%'.$city.'%'));
+                    });
+                })
+                ->when($tresorerie !== '', fn ($q) => $q->where('tresorerie', $tresorerie))
+                ->when(
+                    $request->attributes->has('portal_tresoreries'),
+                    fn ($q) => $q->forPortalTreasuries($request->attributes->get('portal_tresoreries'))
+                )
+                ->get();
+        } else {
+            $kpiOrders = $orders;
+            $kpiPayments = $payments;
+        }
+
+        $totalDebit = round((float) $kpiOrders->sum(fn ($o) => (float) ($o->total_ttc ?: $o->subtotal)), 2);
+        $totalCredit = round((float) $kpiPayments->sum(function ($payment) {
             return PaymentSettlement::effectiveCreditAmount(
                 (float) $payment->montant,
                 $payment->statut,
             );
         }), 2);
-        $totalEncaisse = round((float) $payments->where('statut', 'Payé')->sum('montant'), 2);
-        $totalCoffre = round((float) $payments
+        $totalImp = round((float) $kpiPayments->where('statut', 'Imp')->sum('montant'), 2);
+        $totalDeva = round((float) $kpiPayments->where('statut', 'Dévalidé')->sum('montant'), 2);
+        $totalRepo = round((float) $kpiPayments->where('statut', 'Report')->sum('montant'), 2);
+        $totalEncaisse = round((float) $kpiPayments->where('statut', 'Payé')->sum('montant'), 2);
+        $totalCoffre = round((float) $kpiPayments
             ->filter(function ($p) {
                 $due = $p->date_decaissement;
                 if (! $due) {
@@ -194,7 +229,12 @@ class ClientReleveApiController extends Controller
                 return $due->gt(now()->startOfDay()) && ! in_array($p->statut, ['Payé', 'Imp', 'Dévalidé'], true);
             })
             ->sum('montant'), 2);
-        $totalQte = round((float) collect($rows)->sum(fn ($r) => (float) ($r['qte'] ?? 0)), 3);
+        $totalQte = round((float) $kpiOrders->sum(function ($order) {
+            $qty = $order->items->sum(fn ($i) => (float) $i->quantity);
+
+            return $qty > 0 ? $qty : (float) ($order->quantity ?? 0);
+        }), 3);
+        $soldeKpi = round($totalDebit - $totalCredit, 2);
 
         return response()->json([
             'data' => $rows,
@@ -206,8 +246,9 @@ class ClientReleveApiController extends Controller
                 'total_credit' => number_format($totalCredit, 2, '.', ''),
                 'total_encaisse' => number_format($totalEncaisse, 2, '.', ''),
                 'total_coffre' => number_format($totalCoffre, 2, '.', ''),
-                'solde' => number_format($running, 2, '.', ''),
+                'solde' => number_format($soldeKpi, 2, '.', ''),
                 'total_qte' => number_format($totalQte, 3, '.', ''),
+                'cumul' => (bool) $cumulative,
             ],
         ]);
     }

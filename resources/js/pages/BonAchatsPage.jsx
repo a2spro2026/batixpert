@@ -516,7 +516,7 @@ export default function BonAchatsPage() {
 
     const currentRef = editingId
         ? rows.find((r) => r.id === editingId)?.reference ?? meta.next_ref
-        : meta.next_ref;
+        : (meta.next_refs?.[String(form.order_date || '').slice(0, 4)] ?? meta.next_ref);
 
     return (
         <div className="flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden gap-3 sm:gap-4">

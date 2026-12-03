@@ -27,6 +27,7 @@ class PurchaseOrderApiController extends Controller
                 'data' => $orders,
                 'meta' => [
                     'next_ref' => $this->nextReference(),
+                    'next_refs' => $this->nextReferencesByYear(),
                     'date' => now()->format('d/m/Y'),
                     'total_montant' => number_format($totalMontant, 2, '.', ''),
                     'total_reglements' => number_format($totalReglements, 2, '.', ''),
@@ -229,7 +230,7 @@ class PurchaseOrderApiController extends Controller
                 'user_id' => $request->user()->id,
             ]);
 
-            $order->update(['reference' => $this->nextReference()]);
+            $order->update(['reference' => $this->nextReference((int) \Illuminate\Support\Carbon::parse($validated['order_date'])->format('Y'))]);
             $this->syncItems($order, $items);
 
             return $order->fresh(['supplier', 'items']);
@@ -375,20 +376,33 @@ class PurchaseOrderApiController extends Controller
         }
     }
 
-    private function nextReference(): string
+    /** Prochain n° B-A pour l'exercice (année de la date du bon). */
+    private function nextReference(?int $year = null): string
     {
-        $prefix = 'B-A'.now()->format('y').'/';
+        $year ??= (int) now()->format('Y');
+        $prefix = 'B-A'.substr((string) $year, -2).'/';
         $last = PurchaseOrder::where('reference', 'like', $prefix.'%')
             ->pluck('reference')
             ->map(fn ($reference) => (int) substr($reference, strrpos($reference, '/') + 1))
             ->max() ?? 0;
 
-        return $this->referenceFor($last + 1);
+        return $this->referenceFor($last + 1, $year);
     }
 
-    private function referenceFor(int $id): string
+    /** @return array<string, string> prochains n° par exercice (2025 → année courante) */
+    private function nextReferencesByYear(): array
     {
-        return 'B-A'.now()->format('y').'/'.str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+        $refs = [];
+        for ($y = 2025; $y <= (int) now()->format('Y') + 1; $y++) {
+            $refs[(string) $y] = $this->nextReference($y);
+        }
+
+        return $refs;
+    }
+
+    private function referenceFor(int $id, int $year): string
+    {
+        return 'B-A'.substr((string) $year, -2).'/'.str_pad((string) $id, 4, '0', STR_PAD_LEFT);
     }
 
     private function formatOrder(PurchaseOrder $order): array
