@@ -10,7 +10,7 @@ class SupplierPayment extends Model
 {
     protected $fillable = [
         'reference', 'payment_date', 'supplier_id', 'reglement', 'numero', 'banque',
-        'nom_tire', 'montant', 'date_decaissement', 'remarque', 'total_ttc', 'solde_ttc',
+        'nom_tire', 'montant', 'tresorerie', 'date_decaissement', 'remarque', 'total_ttc', 'solde_ttc',
         'statut', 'user_id',
     ];
 

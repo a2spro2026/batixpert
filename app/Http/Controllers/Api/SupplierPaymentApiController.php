@@ -29,6 +29,9 @@ class SupplierPaymentApiController extends Controller
         if ($request->filled('montant')) {
             $query->where('montant', (float) str_replace(',', '.', $request->montant));
         }
+        if ($request->filled('tresorerie')) {
+            $query->where('tresorerie', mb_strtoupper(trim((string) $request->tresorerie)));
+        }
         if ($request->filled('mois')) {
             // mois = YYYY-MM
             $mois = $request->mois;
@@ -69,6 +72,16 @@ class SupplierPaymentApiController extends Controller
             'date' => now()->format('d/m/Y'),
             'date_raw' => now()->format('Y-m-d'),
             'statuts' => self::STATUTS,
+            'tresoreries' => SupplierPayment::query()
+                ->whereNotNull('tresorerie')
+                ->where('tresorerie', '!=', '')
+                ->distinct()
+                ->orderBy('tresorerie')
+                ->pluck('tresorerie')
+                ->map(fn ($t) => mb_strtoupper((string) $t))
+                ->unique()
+                ->values()
+                ->all(),
         ]);
     }
 
@@ -109,6 +122,7 @@ class SupplierPaymentApiController extends Controller
             'banque' => 'nullable|string|max:100',
             'nom_tire' => 'nullable|string|max:150',
             'montant' => 'required|numeric|min:0.01',
+            'tresorerie' => 'nullable|string|max:255',
             'date_decaissement' => 'nullable|date',
             'remarque' => 'nullable|string|max:1000',
             'statut' => 'nullable|in:'.implode(',', self::STATUTS),
@@ -190,6 +204,9 @@ class SupplierPaymentApiController extends Controller
                 'banque' => $validated['banque'] ?? null,
                 'nom_tire' => $validated['nom_tire'] ?? null,
                 'montant' => $paymentAmount,
+                'tresorerie' => isset($validated['tresorerie']) && $validated['tresorerie'] !== ''
+                    ? mb_strtoupper(trim((string) $validated['tresorerie']))
+                    : null,
                 'date_decaissement' => $validated['date_decaissement'] ?? null,
                 'remarque' => $validated['remarque'] ?? null,
                 'total_ttc' => $totalTtc,
@@ -250,10 +267,17 @@ class SupplierPaymentApiController extends Controller
             'banque' => 'nullable|string|max:100',
             'nom_tire' => 'nullable|string|max:150',
             'montant' => 'sometimes|required|numeric|min:0.01',
+            'tresorerie' => 'nullable|string|max:255',
             'date_decaissement' => 'nullable|date',
             'remarque' => 'nullable|string|max:1000',
             'statut' => 'nullable|in:'.implode(',', self::STATUTS),
         ]);
+
+        if (array_key_exists('tresorerie', $validated)) {
+            $validated['tresorerie'] = ($validated['tresorerie'] === null || $validated['tresorerie'] === '')
+                ? null
+                : mb_strtoupper(trim((string) $validated['tresorerie']));
+        }
 
         $supplierPayment->update($validated);
 
@@ -393,6 +417,7 @@ class SupplierPaymentApiController extends Controller
             'banque' => $payment->banque,
             'nom_tire' => $payment->nom_tire,
             'montant' => number_format((float) $payment->montant, 2, '.', ''),
+            'tresorerie' => $payment->tresorerie ? mb_strtoupper((string) $payment->tresorerie) : null,
             'date_decaissement' => $payment->date_decaissement?->format('d/m/Y'),
             'date_decaissement_raw' => $payment->date_decaissement?->format('Y-m-d'),
             'remarque' => $payment->remarque,

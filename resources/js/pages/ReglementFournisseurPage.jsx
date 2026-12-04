@@ -33,6 +33,7 @@ const emptyForm = {
     banque: '',
     nom_tire: '',
     montant: '',
+    tresorerie: '',
     date_decaissement: '',
     remarque: '',
 };
@@ -43,6 +44,7 @@ const emptyFilters = {
     banque: '',
     montant: '',
     mois: '',
+    tresorerie: '',
 };
 
 function Field({ label, children, className = '' }) {
@@ -111,7 +113,8 @@ th{background:#f8fafc;font-weight:700}.badge{background:#dbeafe;color:#1d4ed8;pa
 <tr><th>Date</th><td>${row.payment_date || '—'}</td><th>Fournisseur</th><td>${row.fournisseur || '—'}</td></tr>
 <tr><th>Type</th><td>${row.reglement || '—'}</td><th>N°</th><td>${row.numero || '—'}</td></tr>
 <tr><th>Banque</th><td>${row.banque || '—'}</td><th>Date Décaiss</th><td>${row.date_decaissement || '—'}</td></tr>
-<tr><th>Montant</th><td><strong>${formatMontant(row.montant)}</strong></td><th>Statut</th><td>${row.statut || '—'}</td></tr>
+<tr><th>Montant</th><td><strong>${formatMontant(row.montant)}</strong></td><th>Trésorerie</th><td>${row.tresorerie != null && row.tresorerie !== '' ? String(row.tresorerie) : '—'}</td></tr>
+<tr><th>Statut</th><td>${row.statut || '—'}</td><th></th><td></td></tr>
 <tr><th>Nom tiré</th><td>${row.nom_tire || '—'}</td><th>Remarque</th><td>${row.remarque || '—'}</td></tr>
 </table>
 <table><thead><tr><th>Bon</th><th>Montant</th><th>Action</th></tr></thead><tbody>${allocRows}</tbody></table>
@@ -133,6 +136,7 @@ function ViewModal({ row, onClose }) {
         ['Banque', row.banque],
         ['Date Décaiss', row.date_decaissement],
         ['Montant', formatMontant(row.montant)],
+        ['Trésorerie', row.tresorerie != null && row.tresorerie !== '' ? String(row.tresorerie) : '—'],
         ['Statut', row.statut],
         ['Nom tiré', row.nom_tire],
         ['Remarque', row.remarque],
@@ -307,7 +311,7 @@ export default function ReglementFournisseurPage() {
     const [orders, setOrders] = useState([]);
     const [selected, setSelected] = useState({});
     const [actions, setActions] = useState({});
-    const [meta, setMeta] = useState({ next_ref: 'RF-0001', date_raw: '' });
+    const [meta, setMeta] = useState({ next_ref: 'RF-0001', date_raw: '', tresoreries: [] });
     const [totals, setTotals] = useState({ total_ttc: 0, solde_ttc: 0 });
     const [loading, setLoading] = useState(false);
     const [loadingList, setLoadingList] = useState(false);
@@ -325,7 +329,7 @@ export default function ReglementFournisseurPage() {
 
     const loadMeta = useCallback(() => {
         api.get('/supplier-payments/meta')
-            .then((r) => setMeta(r.data ?? { next_ref: 'RF-0001', date_raw: '' }))
+            .then((r) => setMeta(r.data ?? { next_ref: 'RF-0001', date_raw: '', tresoreries: [] }))
             .catch(() => {});
     }, []);
 
@@ -493,6 +497,7 @@ export default function ReglementFournisseurPage() {
             banque: row.banque || '',
             nom_tire: row.nom_tire || '',
             montant: row.montant || '',
+            tresorerie: row.tresorerie ? String(row.tresorerie).toUpperCase() : '',
             date_decaissement: row.date_decaissement_raw || '',
             remarque: row.remarque || '',
         });
@@ -511,6 +516,7 @@ export default function ReglementFournisseurPage() {
         setOrders([]);
         setImportedClientIds([]);
         loadPayments();
+        loadMeta();
     };
 
     const toggleSelect = (id) => setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -617,6 +623,7 @@ export default function ReglementFournisseurPage() {
             banque: first.banque || '',
             nom_tire: first.nom_tire || '',
             montant: totalMontant.toFixed(2),
+            tresorerie: first.tresorerie ? String(first.tresorerie).toUpperCase() : f.tresorerie,
             date_decaissement: first.date_decaissement_raw || f.date_decaissement,
             remarque: [f.remarque, `Import client: ${refs}${clients ? ` (${clients})` : ''}`].filter(Boolean).join(' — '),
         }));
@@ -657,6 +664,7 @@ export default function ReglementFournisseurPage() {
                     banque: form.banque || null,
                     nom_tire: form.nom_tire || null,
                     montant,
+                    tresorerie: String(form.tresorerie ?? '').trim() === '' ? null : String(form.tresorerie).trim().toUpperCase(),
                     date_decaissement: form.date_decaissement || null,
                     remarque: form.remarque || null,
                 });
@@ -674,6 +682,7 @@ export default function ReglementFournisseurPage() {
                     banque: form.banque || null,
                     nom_tire: form.nom_tire || null,
                     montant,
+                    tresorerie: String(form.tresorerie ?? '').trim() === '' ? null : String(form.tresorerie).trim().toUpperCase(),
                     date_decaissement: form.date_decaissement || null,
                     remarque: form.remarque || null,
                     imported_client_payment_ids: importedClientIds,
@@ -765,11 +774,19 @@ export default function ReglementFournisseurPage() {
 
                 {visibility.showFilters && (
                 <form onSubmit={handleSearch} className="shrink-0 glass-card p-3 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto] gap-2 items-end">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(6,minmax(0,1fr))_auto] gap-2 items-end">
                         <Field label="Statut">
                             <select value={filters.statut} onChange={(e) => setFilter('statut', e.target.value)} className={filterClass}>
                                 <option value="">Tous</option>
                                 {STATUT_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                            </select>
+                        </Field>
+                        <Field label="Trésorerie">
+                            <select value={filters.tresorerie} onChange={(e) => setFilter('tresorerie', e.target.value)} className={filterClass}>
+                                <option value="">Toutes</option>
+                                {(meta.tresoreries ?? []).map((t) => (
+                                    <option key={t} value={t}>{t}</option>
+                                ))}
                             </select>
                         </Field>
                         <Field label="N° Régl">
@@ -832,6 +849,7 @@ export default function ReglementFournisseurPage() {
                                         { label: 'Montant', value: formatMontant(row.montant), className: 'font-bold text-brand-navy dark:text-blue-300' },
                                         { label: 'Type', value: row.reglement || '—' },
                                         { label: 'N° · Bnq', value: [row.numero, row.banque].filter(Boolean).join(' · ') || '—' },
+                                        { label: 'Trésorerie', value: row.tresorerie != null && row.tresorerie !== '' ? String(row.tresorerie) : '—' },
                                         { label: 'Date décaiss', value: row.date_decaissement || '—' },
                                         { label: 'Nom de tiré', value: row.nom_tire || '—', full: true },
                                     ]}
@@ -861,7 +879,7 @@ export default function ReglementFournisseurPage() {
                         <table className="w-full text-sm min-w-[1100px]">
                             <thead className="sticky top-0 z-10">
                                 <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm">
-                                    {['Réf', 'Date', 'Fournisseur', 'Type', 'Nom de Tiré', 'N°', 'Bnq', 'Date Décaiss', 'Montant', 'Statut', 'Action'].map((h) => (
+                                    {['Réf', 'Date', 'Fournisseur', 'Type', 'Nom de Tiré', 'N°', 'Bnq', 'Date Décaiss', 'Montant', 'Trésorerie', 'Statut', 'Action'].map((h) => (
                                         <th key={h} className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap text-center bg-slate-100 dark:bg-slate-800">{h}</th>
                                     ))}
                                 </tr>
@@ -869,7 +887,7 @@ export default function ReglementFournisseurPage() {
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                 {loadingList ? (
                                     [...Array(4)].map((_, i) => (
-                                        <tr key={i}>{[...Array(11)].map((__, j) => (
+                                        <tr key={i}>{[...Array(12)].map((__, j) => (
                                             <td key={j} className="px-3 py-3 text-center"><div className="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto max-w-[80px]" /></td>
                                         ))}</tr>
                                     ))
@@ -885,6 +903,7 @@ export default function ReglementFournisseurPage() {
                                             <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">{row.banque || '—'}</td>
                                             <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">{row.date_decaissement || '—'}</td>
                                             <td className="px-3 py-2.5 text-center font-semibold tabular-nums text-brand-navy dark:text-blue-300">{formatMontant(row.montant)}</td>
+                                            <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">{row.tresorerie != null && row.tresorerie !== '' ? String(row.tresorerie) : '—'}</td>
                                             <td className="px-3 py-2.5 text-center">
                                                 <select
                                                     value={row.statut || 'Inst'}
@@ -905,7 +924,7 @@ export default function ReglementFournisseurPage() {
                                         </tr>
                                     ))
                                 ) : (
-                                    <tr><td colSpan={11} className="px-4 py-12 text-center text-slate-400">Aucun règlement enregistré</td></tr>
+                                    <tr><td colSpan={12} className="px-4 py-12 text-center text-slate-400">Aucun règlement enregistré</td></tr>
                                 )}
                             </tbody>
                         </table>
@@ -988,7 +1007,7 @@ export default function ReglementFournisseurPage() {
                 </div>
 
                 <div className="glass-card p-2.5 shadow-card border border-slate-200/60 dark:border-slate-700/60 min-w-0 lg:overflow-x-auto">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[100px_88px_minmax(140px,1.3fr)_72px_90px_minmax(110px,1fr)_minmax(110px,1fr)_95px_100px_minmax(120px,1fr)] gap-x-2 gap-y-2.5 lg:gap-1.5 items-end lg:min-w-[1280px]">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[100px_88px_minmax(140px,1.3fr)_72px_90px_minmax(110px,1fr)_minmax(110px,1fr)_95px_95px_100px_minmax(120px,1fr)] gap-x-2 gap-y-2.5 lg:gap-1.5 items-end lg:min-w-[1380px]">
                         <Field label="Date">
                             <input type="date" required value={form.payment_date} onChange={(e) => set('payment_date', e.target.value)} className={inputClass} />
                         </Field>
@@ -1049,6 +1068,15 @@ export default function ReglementFournisseurPage() {
                         </Field>
                         <Field label="Montant Régl">
                             <input type="number" step="0.01" min="0" value={form.montant} onChange={(e) => set('montant', e.target.value)} placeholder="0.00" className={inputClass} disabled={!!editingId} />
+                        </Field>
+                        <Field label="Trésorerie">
+                            <input
+                                type="text"
+                                value={form.tresorerie}
+                                onChange={(e) => set('tresorerie', e.target.value.toUpperCase())}
+                                placeholder="Saisir en lettres"
+                                className={inputClass}
+                            />
                         </Field>
                         <Field label="Date Décaiss">
                             <input type="date" value={form.date_decaissement} onChange={(e) => set('date_decaissement', e.target.value)} className={inputClass} />
