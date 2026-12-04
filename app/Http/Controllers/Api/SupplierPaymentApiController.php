@@ -30,7 +30,8 @@ class SupplierPaymentApiController extends Controller
             $query->where('montant', (float) str_replace(',', '.', $request->montant));
         }
         if ($request->filled('tresorerie')) {
-            $query->where('tresorerie', mb_strtoupper(trim((string) $request->tresorerie)));
+            $name = trim((string) $request->tresorerie);
+            $query->whereRaw('LOWER(tresorerie) = ?', [mb_strtolower($name)]);
         }
         if ($request->filled('mois')) {
             // mois = YYYY-MM
@@ -204,8 +205,8 @@ class SupplierPaymentApiController extends Controller
                 'banque' => $validated['banque'] ?? null,
                 'nom_tire' => $validated['nom_tire'] ?? null,
                 'montant' => $paymentAmount,
-                'tresorerie' => isset($validated['tresorerie']) && $validated['tresorerie'] !== ''
-                    ? mb_strtoupper(trim((string) $validated['tresorerie']))
+                'tresorerie' => isset($validated['tresorerie']) && trim((string) $validated['tresorerie']) !== ''
+                    ? trim((string) $validated['tresorerie'])
                     : null,
                 'date_decaissement' => $validated['date_decaissement'] ?? null,
                 'remarque' => $validated['remarque'] ?? null,
@@ -274,9 +275,9 @@ class SupplierPaymentApiController extends Controller
         ]);
 
         if (array_key_exists('tresorerie', $validated)) {
-            $validated['tresorerie'] = ($validated['tresorerie'] === null || $validated['tresorerie'] === '')
+            $validated['tresorerie'] = ($validated['tresorerie'] === null || trim((string) $validated['tresorerie']) === '')
                 ? null
-                : mb_strtoupper(trim((string) $validated['tresorerie']));
+                : trim((string) $validated['tresorerie']);
         }
 
         $supplierPayment->update($validated);
@@ -417,7 +418,7 @@ class SupplierPaymentApiController extends Controller
             'banque' => $payment->banque,
             'nom_tire' => $payment->nom_tire,
             'montant' => number_format((float) $payment->montant, 2, '.', ''),
-            'tresorerie' => $payment->tresorerie ? mb_strtoupper((string) $payment->tresorerie) : null,
+            'tresorerie' => $payment->tresorerie ? trim((string) $payment->tresorerie) : null,
             'date_decaissement' => $payment->date_decaissement?->format('d/m/Y'),
             'date_decaissement_raw' => $payment->date_decaissement?->format('Y-m-d'),
             'remarque' => $payment->remarque,

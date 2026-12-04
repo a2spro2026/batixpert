@@ -449,7 +449,7 @@ class PurchaseOrderApiController extends Controller
                     'nom_tire' => $allocation->payment->nom_tire,
                     'amount' => number_format((float) $allocation->amount, 2, '.', ''),
                     'tresorerie' => $allocation->payment->tresorerie
-                        ? mb_strtoupper((string) $allocation->payment->tresorerie)
+                        ? trim((string) $allocation->payment->tresorerie)
                         : null,
                     'statut' => $allocation->payment->statut,
                 ])->values()->all(),

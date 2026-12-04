@@ -497,7 +497,7 @@ export default function ReglementFournisseurPage() {
             banque: row.banque || '',
             nom_tire: row.nom_tire || '',
             montant: row.montant || '',
-            tresorerie: row.tresorerie ? String(row.tresorerie).toUpperCase() : '',
+            tresorerie: row.tresorerie ? String(row.tresorerie) : '',
             date_decaissement: row.date_decaissement_raw || '',
             remarque: row.remarque || '',
         });
@@ -623,7 +623,7 @@ export default function ReglementFournisseurPage() {
             banque: first.banque || '',
             nom_tire: first.nom_tire || '',
             montant: totalMontant.toFixed(2),
-            tresorerie: first.tresorerie ? String(first.tresorerie).toUpperCase() : f.tresorerie,
+            tresorerie: first.tresorerie ? String(first.tresorerie) : f.tresorerie,
             date_decaissement: first.date_decaissement_raw || f.date_decaissement,
             remarque: [f.remarque, `Import client: ${refs}${clients ? ` (${clients})` : ''}`].filter(Boolean).join(' — '),
         }));
@@ -664,7 +664,7 @@ export default function ReglementFournisseurPage() {
                     banque: form.banque || null,
                     nom_tire: form.nom_tire || null,
                     montant,
-                    tresorerie: String(form.tresorerie ?? '').trim() === '' ? null : String(form.tresorerie).trim().toUpperCase(),
+                    tresorerie: String(form.tresorerie ?? '').trim() || null,
                     date_decaissement: form.date_decaissement || null,
                     remarque: form.remarque || null,
                 });
@@ -682,7 +682,7 @@ export default function ReglementFournisseurPage() {
                     banque: form.banque || null,
                     nom_tire: form.nom_tire || null,
                     montant,
-                    tresorerie: String(form.tresorerie ?? '').trim() === '' ? null : String(form.tresorerie).trim().toUpperCase(),
+                    tresorerie: String(form.tresorerie ?? '').trim() || null,
                     date_decaissement: form.date_decaissement || null,
                     remarque: form.remarque || null,
                     imported_client_payment_ids: importedClientIds,
@@ -783,9 +783,9 @@ export default function ReglementFournisseurPage() {
                         </Field>
                         <Field label="Trésorerie">
                             <select value={filters.tresorerie} onChange={(e) => setFilter('tresorerie', e.target.value)} className={filterClass}>
-                                <option value="">Toutes</option>
-                                {(meta.tresoreries ?? []).map((t) => (
-                                    <option key={t} value={t}>{t}</option>
+                                <option value="">Tous les fournisseurs</option>
+                                {suppliers.map((s) => (
+                                    <option key={s.id} value={s.name}>{s.name}</option>
                                 ))}
                             </select>
                         </Field>
@@ -1070,13 +1070,15 @@ export default function ReglementFournisseurPage() {
                             <input type="number" step="0.01" min="0" value={form.montant} onChange={(e) => set('montant', e.target.value)} placeholder="0.00" className={inputClass} disabled={!!editingId} />
                         </Field>
                         <Field label="Trésorerie">
-                            <input
-                                type="text"
-                                value={form.tresorerie}
-                                onChange={(e) => set('tresorerie', e.target.value.toUpperCase())}
-                                placeholder="Saisir en lettres"
-                                className={inputClass}
-                            />
+                            <select value={form.tresorerie} onChange={(e) => set('tresorerie', e.target.value)} className={inputClass}>
+                                <option value="">—</option>
+                                {suppliers.map((s) => (
+                                    <option key={s.id} value={s.name}>{s.name}</option>
+                                ))}
+                                {form.tresorerie && !suppliers.some((s) => s.name === form.tresorerie) && (
+                                    <option value={form.tresorerie}>{form.tresorerie}</option>
+                                )}
+                            </select>
                         </Field>
                         <Field label="Date Décaiss">
                             <input type="date" value={form.date_decaissement} onChange={(e) => set('date_decaissement', e.target.value)} className={inputClass} />
