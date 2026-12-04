@@ -7,9 +7,10 @@ export default function DashboardSection() {
 
     return (
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-auto overscroll-contain touch-pan-y px-3 sm:px-4 lg:px-6 py-3 sm:py-4 space-y-5">
-                <AnnualDashboard />
-                <DashboardTables tables={data?.tables} loading={loading} />
+            <div className="flex-1 min-h-0 overflow-auto overscroll-contain touch-pan-y px-3 sm:px-4 lg:px-6 py-3 sm:py-4">
+                <AnnualDashboard>
+                    <DashboardTables tables={data?.tables} loading={loading} />
+                </AnnualDashboard>
             </div>
         </div>
     );

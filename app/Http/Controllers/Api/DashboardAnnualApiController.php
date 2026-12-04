@@ -97,6 +97,7 @@ class DashboardAnnualApiController extends Controller
         $venteGrowth = $delta($ventes, $prevVentes);
 
         $performant = $marge > 0 && ($venteGrowth === null || $venteGrowth >= 0);
+        $activities = $this->activities($year, $mois);
 
         return response()->json([
             'data' => [
@@ -110,9 +111,12 @@ class DashboardAnnualApiController extends Controller
                 'repartition' => $analysis['repartition'],
                 'reglements_total' => $analysis['kpi']['reglements_ttc'],
                 'solde_fournisseurs' => $this->soldeFournisseurs($year),
-                'top' => $this->top($year, $mois),
-                'indicateurs' => [
-                    'taux_reglement' => (float) ($rep['paye']['pct'] ?? 0),
+                'top' => $activities['top'],
+                'bottom' => $activities['bottom'],
+                'indicateurs' => $this->modeRates($year, $mois) + [
+                    // Règlements comptabilisés (Payé + En instance + surplus) / achats de la période.
+                    'taux_reglement' => (float) ($analysis['indicateurs']['taux_couverture'] ?? 0),
+                    'taux_solde' => (float) ($rep['paye']['pct'] ?? 0),
                     'taux_impaye' => (float) ($rep['imp']['pct'] ?? 0),
                     'taux_report' => (float) ($rep['report']['pct'] ?? 0),
                     'taux_deva' => (float) ($rep['deva']['pct'] ?? 0),
@@ -307,49 +311,112 @@ class DashboardAnnualApiController extends Controller
     }
 
     /**
-     * Top 3 de la période : article le plus vendu (quantité), fournisseur et client les plus actifs.
+     * Part de chaque mode de règlement fournisseur (Chq, Esp, Eff, Vir) dans le total des règlements
+     * de la période (tous statuts confondus, même base que la répartition des statuts).
      *
-     * @return array<string, array<string, mixed>|null>
+     * @return array<string, float>
      */
-    private function top(int $year, ?string $mois): array
+    private function modeRates(int $year, ?string $mois): array
     {
         [$from, $to] = $this->range($year, $mois);
 
-        $supplier = PurchaseOrder::query()
+        $totals = DB::table('supplier_payments')
+            ->whereBetween('payment_date', [$from, $to])
+            ->selectRaw('reglement, SUM(montant) as total')
+            ->groupBy('reglement')
+            ->pluck('total', 'reglement');
+
+        // Les modes sont saisis en codes (Chq, Esp, Eff, Vir) mais d'anciennes données
+        // peuvent contenir le libellé complet (Chèque, Espèces, Effet, Virement).
+        $byMode = ['cheque' => 0.0, 'especes' => 0.0, 'effet' => 0.0, 'virement' => 0.0];
+        $base = 0.0;
+        foreach ($totals as $mode => $total) {
+            $base += (float) $total;
+            $key = match (true) {
+                str_starts_with(mb_strtolower((string) $mode), 'ch') => 'cheque',
+                str_starts_with(mb_strtolower((string) $mode), 'esp') => 'especes',
+                str_starts_with(mb_strtolower((string) $mode), 'eff') => 'effet',
+                str_starts_with(mb_strtolower((string) $mode), 'vir') => 'virement',
+                default => null,
+            };
+            if ($key) {
+                $byMode[$key] += (float) $total;
+            }
+        }
+        $rate = fn (string $key): float => $base > 0.009 ? round($byMode[$key] / $base * 100, 1) : 0.0;
+
+        return [
+            'taux_cheque' => $rate('cheque'),
+            'taux_especes' => $rate('especes'),
+            'taux_effet' => $rate('effet'),
+            'taux_virement' => $rate('virement'),
+        ];
+    }
+
+    /**
+     * Activités de la période : article le plus vendu (quantité), fournisseur et client les plus actifs
+     * (montant), et les moins actifs parmi ceux qui ont eu de l'activité sur la période.
+     * Le « moins actif » n'est renseigné que s'il y a au moins deux acteurs à comparer.
+     *
+     * @return array{top: array<string, array<string, mixed>|null>, bottom: array<string, array<string, mixed>|null>}
+     */
+    private function activities(int $year, ?string $mois): array
+    {
+        [$from, $to] = $this->range($year, $mois);
+
+        $suppliers = PurchaseOrder::query()
             ->where($this->notCancelled())
             ->whereBetween('order_date', [$from, $to])
             ->whereNotNull('supplier_id')
             ->selectRaw('supplier_id, COUNT(*) as commandes, SUM(total_ttc) as total')
             ->groupBy('supplier_id')
-            ->orderByDesc('total')
-            ->first();
+            ->get()
+            ->sortByDesc(fn ($r) => (float) $r->total)
+            ->values();
 
-        $client = SaleOrder::query()
+        $clients = SaleOrder::query()
             ->where($this->notCancelled())
             ->whereBetween('order_date', [$from, $to])
             ->whereNotNull('client_id')
             ->selectRaw('client_id, COUNT(*) as commandes, SUM('.self::SALE_AMOUNT_SQL.') as total')
             ->groupBy('client_id')
-            ->orderByDesc('total')
-            ->first();
+            ->get()
+            ->sortByDesc(fn ($r) => (float) $r->total)
+            ->values();
+
+        $supplierRow = fn ($r) => $r ? [
+            'name' => Supplier::query()->whereKey($r->supplier_id)->value('name') ?? '—',
+            'commandes' => (int) $r->commandes,
+            'montant' => round((float) $r->total, 2),
+        ] : null;
+        $clientRow = fn ($r) => $r ? [
+            'name' => Client::query()->whereKey($r->client_id)->value('name') ?? '—',
+            'commandes' => (int) $r->commandes,
+            'montant' => round((float) $r->total, 2),
+        ] : null;
+
+        $articles = $this->articlesSold($from, $to);
 
         return [
-            'article' => $this->topArticle($from, $to),
-            'fournisseur' => $supplier ? [
-                'name' => Supplier::query()->whereKey($supplier->supplier_id)->value('name') ?? '—',
-                'commandes' => (int) $supplier->commandes,
-                'montant' => round((float) $supplier->total, 2),
-            ] : null,
-            'client' => $client ? [
-                'name' => Client::query()->whereKey($client->client_id)->value('name') ?? '—',
-                'commandes' => (int) $client->commandes,
-                'montant' => round((float) $client->total, 2),
-            ] : null,
+            'top' => [
+                'article' => $articles[0] ?? null,
+                'fournisseur' => $supplierRow($suppliers->first()),
+                'client' => $clientRow($clients->first()),
+            ],
+            'bottom' => [
+                'article' => count($articles) > 1 ? $articles[count($articles) - 1] : null,
+                'fournisseur' => $suppliers->count() > 1 ? $supplierRow($suppliers->last()) : null,
+                'client' => $clients->count() > 1 ? $clientRow($clients->last()) : null,
+            ],
         ];
     }
 
-    /** @return array<string, mixed>|null */
-    private function topArticle(string $from, string $to): ?array
+    /**
+     * Articles vendus sur la période, du plus vendu au moins vendu (quantité).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function articlesSold(string $from, string $to): array
     {
         $orders = SaleOrder::query()
             ->with(['items:id,sales_order_id,product_id,description,unit,quantity,tva_rate,total', 'items.product:id,name'])
@@ -384,18 +451,14 @@ class DashboardAnnualApiController extends Controller
             }
         }
 
-        if (! $agg) {
-            return null;
-        }
-
+        $agg = array_values($agg);
         usort($agg, fn ($a, $b) => $b['qty'] <=> $a['qty']);
-        $best = $agg[0];
 
-        return [
-            'name' => $best['name'],
-            'qty' => round($best['qty'], 3),
-            'unit' => $best['unit'],
-            'montant' => round($best['montant'], 2),
-        ];
+        return array_map(fn (array $a) => [
+            'name' => $a['name'],
+            'qty' => round($a['qty'], 3),
+            'unit' => $a['unit'],
+            'montant' => round($a['montant'], 2),
+        ], $agg);
     }
 }

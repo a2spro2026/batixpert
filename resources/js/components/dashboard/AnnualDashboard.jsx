@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Info, Package, PieChart, PiggyBank,
-    RefreshCw, Scale, ShoppingCart, TrendingDown, TrendingUp, Trophy, Truck, TriangleAlert, Users,
+    ArrowRightLeft, BadgeCheck, Banknote, BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Info,
+    Landmark, Package, PieChart, PiggyBank, Receipt, RefreshCw, Scale, ShoppingCart, TrendingDown, TrendingUp, Truck,
+    TriangleAlert, Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../lib/api';
@@ -109,14 +110,12 @@ const TILE_TONES = {
     amber: 'bg-amber-50 border-amber-200 text-amber-600 dark:bg-amber-950/30 dark:border-amber-900/60 dark:text-amber-400',
 };
 
-function IndicatorTile({ label, value, tone, icon: Icon }) {
+function IndicatorTile({ label, value, tone, icon: Icon, help }) {
     return (
-        <div className={`min-w-0 rounded-xl border px-2.5 py-2 text-center ${TILE_TONES[tone]}`}>
-            <p className="flex items-center justify-center gap-1 text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300">
-                <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-                <span className="truncate">{label}</span>
-            </p>
-            <p className="mt-1 text-base sm:text-lg font-extrabold tabular-nums leading-tight truncate">{value}</p>
+        <div className={`min-w-0 rounded-xl border px-2 py-2 text-center flex flex-col items-center justify-between gap-1 ${TILE_TONES[tone]}`} title={help}>
+            <Icon className="w-4 h-4 shrink-0" strokeWidth={2.2} />
+            <p className="text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300">{label}</p>
+            <p className="text-base font-extrabold tabular-nums leading-tight whitespace-nowrap">{value}</p>
         </div>
     );
 }
@@ -152,7 +151,33 @@ function Legend({ items }) {
     );
 }
 
-export default function AnnualDashboard() {
+/** Tuile « article / fournisseur / client » le plus ou le moins actif. */
+function ActivityTile({ icon, caption, tone, row, kind, empty }) {
+    const text = {
+        blue: 'text-blue-600 dark:text-blue-400',
+        green: 'text-emerald-600 dark:text-emerald-400',
+        orange: 'text-orange-600 dark:text-orange-400',
+        red: 'text-red-600 dark:text-red-400',
+        amber: 'text-amber-600 dark:text-amber-400',
+    }[tone] || 'text-slate-600';
+    return (
+        <TopTile icon={icon} caption={caption} tone={tone}>
+            {row ? (
+                <>
+                    <p className="text-xs font-extrabold text-slate-800 dark:text-white leading-tight line-clamp-2">{row.name}</p>
+                    <p className={`text-[11px] font-bold ${text}`}>
+                        {kind === 'article'
+                            ? `${Number(row.qty).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${row.unit || 'u'}`
+                            : `${row.commandes} Commande${row.commandes > 1 ? 's' : ''}`}
+                    </p>
+                    <p className="text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">{money0(row.montant)} DH</p>
+                </>
+            ) : <p className="text-[11px] text-slate-400">{empty}</p>}
+        </TopTile>
+    );
+}
+
+export default function AnnualDashboard({ children }) {
     const { can } = useAuth();
     const [filters, setFilters] = useState({ exercice: currentExercice(), mois: '' });
     const [data, setData] = useState(emptyData);
@@ -192,6 +217,7 @@ export default function AnnualDashboard() {
     const prevLabel = String(meta.exercice_precedent || Number(filters.exercice) - 1);
 
     const { cards, monthly, indicateurs: ind, reliquat, resume, top } = data;
+    const bottom = data.bottom || {};
     const labels = monthly.map((m) => m.label);
     // Les mois sans aucun bon après le dernier mois renseigné ne sont pas tracés
     // (évite une courbe qui retombe à 0 pour les mois à venir).
@@ -222,6 +248,8 @@ export default function AnnualDashboard() {
 
     return (
         <div className={`space-y-4 transition-opacity ${loading ? 'opacity-70' : ''}`}>
+            {/* Bande « Analyse Annuelle » + cartes KPI verrouillées en haut (écrans larges, 4 cartes sur une ligne). */}
+            <div className="space-y-3 xl:sticky xl:-top-4 xl:z-20 xl:-mx-6 xl:px-6 xl:-mt-4 xl:pt-4 xl:pb-2 xl:bg-slate-50 xl:dark:bg-slate-950 xl:shadow-[0_6px_8px_-6px_rgba(15,23,42,0.18)]">
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-sm px-4 py-3">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -280,6 +308,7 @@ export default function AnnualDashboard() {
                     goodWhenUp={false}
                     help="Reliquat = montant payé en trop à un fournisseur (règlements Payé / En instance moins les montants affectés aux bons). C'est un crédit chez le fournisseur, pas une perte. Reste à récupérer = reliquat − reçu."
                 />
+            </div>
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -351,55 +380,37 @@ export default function AnnualDashboard() {
                 </Panel>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-[1.05fr_1.35fr_0.9fr] gap-4">
+            <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.5fr_0.85fr] gap-4">
                 <Panel title="Top 3 des Activités" icon={Crown}>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <TopTile icon={Package} caption="Article le Plus Actif" tone="blue">
-                            {top.article ? (
-                                <>
-                                    <p className="text-xs font-extrabold text-slate-800 dark:text-white leading-tight line-clamp-2">{top.article.name}</p>
-                                    <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                                        {Number(top.article.qty).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} {top.article.unit || 'u'}
-                                    </p>
-                                    <p className="text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">{money0(top.article.montant)} DH</p>
-                                </>
-                            ) : <p className="text-[11px] text-slate-400">Aucune vente</p>}
-                        </TopTile>
-                        <TopTile icon={Truck} caption="Fournisseur le Plus Actif" tone="green">
-                            {top.fournisseur ? (
-                                <>
-                                    <p className="text-xs font-extrabold text-slate-800 dark:text-white leading-tight line-clamp-2">{top.fournisseur.name}</p>
-                                    <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">{top.fournisseur.commandes} Commande{top.fournisseur.commandes > 1 ? 's' : ''}</p>
-                                    <p className="text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">{money0(top.fournisseur.montant)} DH</p>
-                                </>
-                            ) : <p className="text-[11px] text-slate-400">Aucun achat</p>}
-                        </TopTile>
-                        <TopTile icon={Users} caption="Client le Plus Actif" tone="orange">
-                            {top.client ? (
-                                <>
-                                    <p className="text-xs font-extrabold text-slate-800 dark:text-white leading-tight line-clamp-2">{top.client.name}</p>
-                                    <p className="text-[11px] font-bold text-orange-600 dark:text-orange-400">{top.client.commandes} Commande{top.client.commandes > 1 ? 's' : ''}</p>
-                                    <p className="text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">{money0(top.client.montant)} DH</p>
-                                </>
-                            ) : <p className="text-[11px] text-slate-400">Aucune vente</p>}
-                        </TopTile>
+                        <ActivityTile icon={Package} caption="Article le Plus Actif" tone="blue" kind="article" row={top.article} empty="Aucune vente" />
+                        <ActivityTile icon={Truck} caption="Fournisseur le Plus Actif" tone="green" kind="partner" row={top.fournisseur} empty="Aucun achat" />
+                        <ActivityTile icon={Users} caption="Client le Plus Actif" tone="orange" kind="partner" row={top.client} empty="Aucune vente" />
+                        <ActivityTile icon={TrendingDown} caption="Article Moins Actif" tone="amber" kind="article" row={bottom.article} empty="Un seul article" />
+                        <ActivityTile icon={TrendingDown} caption="Fournisseur Moins Actif" tone="amber" kind="partner" row={bottom.fournisseur} empty="Un seul fournisseur" />
+                        <ActivityTile icon={TrendingDown} caption="Client Moins Actif" tone="amber" kind="partner" row={bottom.client} empty="Un seul client" />
                     </div>
+                    <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">
+                        Sur la période : article par quantité vendue, fournisseur et client par montant TTC. « Moins actif » = le plus faible parmi ceux qui ont eu de l&apos;activité.
+                    </p>
                 </Panel>
 
                 <Panel title="Principaux Indicateurs de Performance (TTC)" icon={Gauge}>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <IndicatorTile label="Taux de Règlement" value={fmtPct(ind.taux_reglement)} tone="green" icon={CircleCheck} />
-                        <IndicatorTile label="Taux d'Impayés" value={fmtPct(ind.taux_impaye)} tone="red" icon={TriangleAlert} />
-                        <IndicatorTile label="Taux de Reports" value={fmtPct(ind.taux_report)} tone="blue" icon={CalendarClock} />
-                        <IndicatorTile label="Taux de Dévalidation" value={fmtPct(ind.taux_deva)} tone="slate" icon={CircleX} />
-                        <IndicatorTile label="Taux des Charges" value={fmtPct(ind.taux_charges)} tone="violet" icon={Coins} />
-                        <IndicatorTile label="Taux de Marge" value={fmtPct(ind.taux_marge)} tone={ind.taux_marge < 0 ? 'red' : 'green'} icon={TrendingUp} />
-                        <IndicatorTile label="Résultat Net" value={`${money0(ind.resultat_net)}`} tone={ind.resultat_net < 0 ? 'red' : 'blue'} icon={Trophy} />
-                        <IndicatorTile label="Taux de Reliquat" value={fmtPct(ind.taux_reliquat)} tone="orange" icon={Gauge} />
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <IndicatorTile label="Taux de Règlement" value={fmtPct(ind.taux_reglement)} tone="green" icon={CircleCheck} help="Règlements comptabilisés (Payé + En instance + reliquat) / achats TTC de la période." />
+                        <IndicatorTile label="Taux des Chèques" value={fmtPct(ind.taux_cheque)} tone="blue" icon={Landmark} help="Part des règlements fournisseurs payés par chèque." />
+                        <IndicatorTile label="Taux d'Espèces" value={fmtPct(ind.taux_especes)} tone="green" icon={Banknote} help="Part des règlements fournisseurs payés en espèces." />
+                        <IndicatorTile label="Taux des Effets" value={fmtPct(ind.taux_effet)} tone="violet" icon={Receipt} help="Part des règlements fournisseurs payés par effet." />
+                        <IndicatorTile label="Taux des Virements" value={fmtPct(ind.taux_virement)} tone="slate" icon={ArrowRightLeft} help="Part des règlements fournisseurs payés par virement." />
+                        <IndicatorTile label="Taux Soldés" value={fmtPct(ind.taux_solde)} tone="green" icon={BadgeCheck} help="Part des règlements au statut Payé (soldés)." />
+                        <IndicatorTile label="Taux d'Impayés" value={fmtPct(ind.taux_impaye)} tone="red" icon={TriangleAlert} help="Part des règlements au statut Impayé." />
+                        <IndicatorTile label="Taux Dévalidés" value={fmtPct(ind.taux_deva)} tone="amber" icon={CircleX} help="Part des règlements au statut Dévalidé." />
+                        <IndicatorTile label="Taux de Marge" value={fmtPct(ind.taux_marge)} tone={ind.taux_marge < 0 ? 'red' : 'green'} icon={TrendingUp} help="Marge brute / ventes TTC de la période." />
+                        <IndicatorTile label="Taux de Reliquat" value={fmtPct(ind.taux_reliquat)} tone="orange" icon={Gauge} help="Part du total des règlements payée en trop (reliquat)." />
                     </div>
                     <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">
-                        Taux de règlement, impayés, reports, dévalidation et reliquat : part du total des règlements fournisseurs. Charges et marge : part des ventes.
-                        Résultat net = ventes − achats − charges.
+                        Taux de règlement : règlements comptabilisés rapportés aux achats. Modes de paiement, soldés, impayés, dévalidés et reliquat : part du total des règlements fournisseurs.
+                        Marge : part des ventes. Survole une tuile pour sa définition.
                     </p>
                 </Panel>
 
@@ -464,6 +475,9 @@ export default function AnnualDashboard() {
                     </div>
                 </div>
             </div>
+
+            {/* Tableaux du dashboard : dans le même conteneur pour que la bande verrouillée reste visible jusqu'en bas. */}
+            {children}
         </div>
     );
 }
