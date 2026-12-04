@@ -6,7 +6,6 @@ import { NavbarBrand } from '../Logo';
 import UserAvatar from '../UserAvatar';
 import { getPageTitle } from '../../lib/pageMeta';
 import NotificationsBell from './NotificationsBell';
-import WorkspaceSwitcher from './WorkspaceSwitcher';
 
 export default function Header({ sidebarOpen, onToggleSidebar, ghitaOpen, onToggleGhita }) {
     const { dark, toggle } = useTheme();
@@ -40,8 +39,6 @@ export default function Header({ sidebarOpen, onToggleSidebar, ghitaOpen, onTogg
                     <span className="hidden xl:block text-sm text-slate-500 dark:text-slate-400 mr-1">
                         {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                     </span>
-
-                    <WorkspaceSwitcher />
 
                     <button
                         type="button"
