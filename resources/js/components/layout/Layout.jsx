@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { PageFallback } from '../../routes/lazyPages';
 import Sidebar from './Sidebar';
@@ -6,11 +6,12 @@ import Header from './Header';
 import GhitaPanel from './GhitaPanel';
 import WorkspaceGrid from './WorkspaceGrid';
 import WindowPagePicker from './WindowPagePicker';
-import DashboardSection from '../dashboard/DashboardSection';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { PageAccessContext, buildPageAccess } from '../../hooks/usePageAccess';
 import api from '../../lib/api';
+
+const DashboardSection = lazy(() => import('../dashboard/DashboardSection'));
 
 const GHITA_OPEN_KEY = 'ghita-open';
 
@@ -111,7 +112,7 @@ export default function Layout() {
                             {showDashboard && (
                                 <PageAccessContext.Provider value={dashboardAccess}>
                                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
-                                        <DashboardSection />
+                                        <Suspense fallback={<PageFallback />}><DashboardSection /></Suspense>
                                     </div>
                                 </PageAccessContext.Provider>
                             )}

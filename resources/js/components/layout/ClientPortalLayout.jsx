@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Suspense } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { PageFallback } from '../../routes/lazyPages';
+import { PageFallback, prefetchRoute } from '../../routes/lazyPages';
 import { ClipboardList, Banknote, Scale, ScrollText, LogOut, Moon, Sun, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -125,6 +125,9 @@ export default function ClientPortalLayout() {
                             key={to}
                             to={to}
                             end={end}
+                            onMouseEnter={() => prefetchRoute(to)}
+                            onFocus={() => prefetchRoute(to)}
+                            onTouchStart={() => prefetchRoute(to)}
                             className={({ isActive }) =>
                                 `inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wide whitespace-nowrap border transition-colors ${
                                     isActive

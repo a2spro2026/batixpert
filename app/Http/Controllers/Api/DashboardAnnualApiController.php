@@ -158,7 +158,11 @@ class DashboardAnnualApiController extends Controller
     /** @return array<string, mixed> */
     private function analysis(int $year, ?string $mois): array
     {
-        $request = Request::create('/', 'GET', array_filter(['exercice' => $year, 'mois' => $mois]));
+        $request = Request::create('/', 'GET', array_filter([
+            'exercice' => $year,
+            'mois' => $mois,
+            'skip_alertes' => 1,
+        ]));
 
         return app(SupplierAnalysisApiController::class)->index($request)->getData(true)['data'];
     }

@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Banknote, Eye, X } from 'lucide-react';
 import api from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { MobileCardList } from '../../components/MobileRecordCard';
 
 function formatMontant(value) {
     return (Number(value) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatQte(value) {
+    return (Number(value) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 }
 
 function statutKey(statut) {
@@ -267,8 +272,11 @@ function OrderMobileCard({ row, onOpen, onPayments }) {
 
 export default function PortalOrdersPage() {
     const { setRefreshHandler, setRefreshing } = useOutletContext() || {};
+    const { user } = useAuth();
+    const navigate = useNavigate();
+    const canSeePayments = !!user?.permissions?.includes('portal.payments');
     const [rows, setRows] = useState([]);
-    const [meta, setMeta] = useState({ count: 0, total_debit: 0, total_credit: 0, total_coffre: 0 });
+    const [meta, setMeta] = useState({ count: 0, total_debit: 0, total_credit: 0, total_coffre: 0, total_qte: 0 });
     const [loading, setLoading] = useState(true);
     const [view, setView] = useState(null);
     const [paymentsFor, setPaymentsFor] = useState(null);
@@ -279,7 +287,7 @@ export default function PortalOrdersPage() {
         api.get('/portal/orders')
             .then((r) => {
                 setRows(r.data.data ?? []);
-                setMeta(r.data.meta ?? { count: 0, total_debit: 0, total_credit: 0, total_coffre: 0 });
+                setMeta(r.data.meta ?? { count: 0, total_debit: 0, total_credit: 0, total_coffre: 0, total_qte: 0 });
             })
             .catch(() => setRows([]))
             .finally(() => {
@@ -303,21 +311,44 @@ export default function PortalOrdersPage() {
             <div className="shrink-0 space-y-2.5 pb-2.5">
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">Mes bons de vente</h2>
 
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                    <div className="rounded-xl bg-gradient-to-br from-blue-600 via-brand-navy to-slate-900 text-white p-2 sm:p-3 shadow-md min-w-0">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+                    <div className="rounded-xl bg-gradient-to-br from-blue-600 via-brand-navy to-slate-900 text-white p-2.5 sm:p-3 shadow-md min-w-0">
                         <p className="text-[9px] sm:text-[10px] font-bold uppercase text-blue-100 truncate">Débit</p>
-                        <p className="text-[11px] sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_debit)}</p>
-                        <p className="text-[8px] sm:text-[10px] text-blue-100/80 truncate"><span className="sm:hidden">Total bons</span><span className="hidden sm:inline">Total des bons de vente</span></p>
+                        <p className="text-sm sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_debit)}</p>
+                        <p className="text-[9px] sm:text-[10px] text-blue-100/80 truncate"><span className="sm:hidden">Total bons</span><span className="hidden sm:inline">Total des bons de vente</span></p>
                     </div>
-                    <div className="rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 text-white p-2 sm:p-3 shadow-md min-w-0">
-                        <p className="text-[9px] sm:text-[10px] font-bold uppercase text-emerald-100 truncate">Crédit</p>
-                        <p className="text-[11px] sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_credit)}</p>
-                        <p className="text-[8px] sm:text-[10px] text-emerald-100/80 truncate"><span className="sm:hidden">Encaissé</span><span className="hidden sm:inline">Total encaissé</span></p>
-                    </div>
-                    <div className="rounded-xl bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 text-white p-2 sm:p-3 shadow-md min-w-0">
-                        <p className="text-[9px] sm:text-[10px] font-bold uppercase text-orange-100 truncate">Solde</p>
-                        <p className="text-[11px] sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_coffre)}</p>
-                        <p className="text-[8px] sm:text-[10px] text-orange-100/80 truncate"><span className="sm:hidden">En coffre</span><span className="hidden sm:inline">Règlements en coffre</span></p>
+                    <button
+                        type="button"
+                        disabled={!canSeePayments}
+                        onClick={() => canSeePayments && navigate('/portal/reglements')}
+                        title={canSeePayments ? 'Voir tous mes règlements' : undefined}
+                        className={`rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 text-white p-2.5 sm:p-3 shadow-md min-w-0 text-left transition ${canSeePayments ? 'cursor-pointer hover:brightness-110 active:scale-[0.98]' : 'cursor-default'}`}
+                    >
+                        <p className="text-[9px] sm:text-[10px] font-bold uppercase text-emerald-100 truncate flex items-center justify-between gap-1">
+                            <span>Crédit</span>
+                            {canSeePayments ? <span className="opacity-80">→</span> : null}
+                        </p>
+                        <p className="text-sm sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_credit)}</p>
+                        <p className="text-[9px] sm:text-[10px] text-emerald-100/80 truncate"><span className="sm:hidden">Encaissé</span><span className="hidden sm:inline">Total encaissé</span></p>
+                    </button>
+                    <button
+                        type="button"
+                        disabled={!canSeePayments}
+                        onClick={() => canSeePayments && navigate('/portal/reglements?solde=non_soldes')}
+                        title={canSeePayments ? 'Voir les règlements non soldés' : undefined}
+                        className={`rounded-xl bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 text-white p-2.5 sm:p-3 shadow-md min-w-0 text-left transition ${canSeePayments ? 'cursor-pointer hover:brightness-110 active:scale-[0.98]' : 'cursor-default'}`}
+                    >
+                        <p className="text-[9px] sm:text-[10px] font-bold uppercase text-orange-100 truncate flex items-center justify-between gap-1">
+                            <span>Solde</span>
+                            {canSeePayments ? <span className="opacity-80">→</span> : null}
+                        </p>
+                        <p className="text-sm sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_coffre)}</p>
+                        <p className="text-[9px] sm:text-[10px] text-orange-100/80 truncate"><span className="sm:hidden">En coffre</span><span className="hidden sm:inline">Règlements en coffre</span></p>
+                    </button>
+                    <div className="rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-900 text-white p-2.5 sm:p-3 shadow-md min-w-0">
+                        <p className="text-[9px] sm:text-[10px] font-bold uppercase text-violet-100 truncate">Total Qté</p>
+                        <p className="text-sm sm:text-lg font-bold tabular-nums truncate">{formatQte(meta.total_qte)}</p>
+                        <p className="text-[9px] sm:text-[10px] text-violet-100/80 truncate"><span className="sm:hidden">Qté livrée</span><span className="hidden sm:inline">Quantité totale</span></p>
                     </div>
                 </div>
             </div>

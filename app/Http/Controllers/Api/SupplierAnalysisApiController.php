@@ -183,7 +183,7 @@ class SupplierAnalysisApiController extends Controller
 
         $surplusTotal = round($totals['surplus'], 2);
         $coverage = ($totals['paye'] + $totals['inst'] + $totals['surplus']);
-        $surplusAll = $this->surplusRows($supplierId);
+        $alertes = $request->boolean('skip_alertes') ? [] : $this->alertes($this->surplusRows($supplierId));
 
         return response()->json([
             'data' => [
@@ -217,7 +217,7 @@ class SupplierAnalysisApiController extends Controller
                     'taux_surplus' => $pct($totals['surplus'], $reglementsTotal),
                     'taux_couverture' => $pct($coverage, $totals['commandes_ttc']),
                 ],
-                'alertes' => $this->alertes($surplusAll),
+                'alertes' => $alertes,
             ],
             'meta' => [
                 'exercice' => $year,

@@ -34,6 +34,11 @@ class ClientPortalApiController extends Controller
             ->get(['id', 'statut', 'montant', 'date_decaissement']);
 
         $totalDebit = round((float) $models->sum(fn (SaleOrder $o) => (float) ($o->total_ttc ?: $o->subtotal)), 2);
+        $totalQte = round((float) $models->sum(function (SaleOrder $order) {
+            $qty = $order->items->sum(fn ($i) => (float) $i->quantity);
+
+            return $qty > 0 ? $qty : (float) ($order->quantity ?? 0);
+        }), 3);
         $totalCredit = round((float) $payments->where('statut', 'Payé')->sum('montant'), 2);
         $totalCoffre = round((float) $payments
             ->filter(function (ClientPayment $p) {
@@ -52,6 +57,7 @@ class ClientPortalApiController extends Controller
                 'total_debit' => $totalDebit,
                 'total_credit' => $totalCredit,
                 'total_coffre' => $totalCoffre,
+                'total_qte' => $totalQte,
             ],
         ]);
     }

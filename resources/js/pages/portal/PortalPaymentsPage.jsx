@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import api from '../../lib/api';
 import { MobileCardList } from '../../components/MobileRecordCard';
 
@@ -99,9 +99,15 @@ function PaymentMobileCard({ row }) {
 
 export default function PortalPaymentsPage() {
     const { setRefreshHandler, setRefreshing } = useOutletContext() || {};
+    const [searchParams, setSearchParams] = useSearchParams();
+    const urlFilter = searchParams.get('solde');
+    const filter = urlFilter === 'soldes' || urlFilter === 'non_soldes' ? urlFilter : '';
+    const setFilter = (next) => {
+        if (next) setSearchParams({ solde: next }, { replace: true });
+        else setSearchParams({}, { replace: true });
+    };
     const [rows, setRows] = useState([]);
     const [meta, setMeta] = useState({ count: 0, soldes: 0, non_soldes: 0, total_montant: 0 });
-    const [filter, setFilter] = useState('');
     const [loading, setLoading] = useState(true);
 
     const load = useCallback(() => {
@@ -139,7 +145,7 @@ export default function PortalPaymentsPage() {
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                     <button type="button" onClick={() => setFilter('')} className={`rounded-xl p-2 sm:p-3 text-left min-w-0 ${!filter ? 'bg-brand-navy text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700'}`}>
                         <p className={`text-[9px] sm:text-[10px] uppercase truncate ${!filter ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'}`}>Tous</p>
-                        <p className="text-base sm:text-xl font-bold tabular-nums text-slate-900 dark:text-white truncate">{meta.soldes + meta.non_soldes}</p>
+                        <p className={`text-base sm:text-xl font-bold tabular-nums truncate ${!filter ? 'text-white' : 'text-slate-900 dark:text-white'}`}>{meta.soldes + meta.non_soldes}</p>
                     </button>
                     <button type="button" onClick={() => setFilter('soldes')} className={`rounded-xl p-2 sm:p-3 text-left min-w-0 ${filter === 'soldes' ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700'}`}>
                         <p className={`text-[9px] sm:text-[10px] uppercase truncate ${filter === 'soldes' ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-500'}`}>Soldés</p>
