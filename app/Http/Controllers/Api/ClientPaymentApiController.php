@@ -185,9 +185,6 @@ class ClientPaymentApiController extends Controller
             $soldeAvant = round($orders->sum(fn ($o) => $o->computeSolde()), 2);
 
             $statut = $validated['statut'] ?? 'Inst';
-            if (! empty($validated['date_decaissement']) && $statut === 'Inst') {
-                $statut = 'Payé';
-            }
 
             $client = Client::find($validated['client_id']);
             $first = $orders->first();
@@ -230,8 +227,8 @@ class ClientPaymentApiController extends Controller
                 $orderTotal = round((float) $row['order']->total_ttc, 2);
                 $action = $row['action'] ?? 'Inst';
 
-                // Soldé uniquement si le montant payé couvre le bon
-                if (in_array($action, ['Inst', 'Payé', null], true) || $action === '') {
+                // Payé seulement si le bon est soldé. Inst choisi explicitement reste Inst.
+                if ($action === 'Payé' || $action === null || $action === '') {
                     $action = ($orderTotal > 0 && $newPaid + 0.009 >= $orderTotal) ? 'Payé' : 'Inst';
                 }
 
@@ -321,10 +318,6 @@ class ClientPaymentApiController extends Controller
             ], 422);
         }
 
-        if (in_array($action, ['Inst', 'Payé'], true)) {
-            $action = ($total > 0 && $paidFromAlloc + 0.009 >= $total) ? 'Payé' : 'Inst';
-        }
-
         $sales_order->update([
             'montant_paye' => $paidFromAlloc,
             'payment_action' => $action,
@@ -373,8 +366,8 @@ class ClientPaymentApiController extends Controller
         $montantPaye = $order->effectiveMontantPaye();
         $solde = $order->computeSolde();
         $paymentAction = $order->payment_action ?: 'Inst';
-        if (in_array($paymentAction, ['Inst', 'Payé'], true)) {
-            $paymentAction = ($montantBon > 0 && $montantPaye + 0.009 >= $montantBon) ? 'Payé' : 'Inst';
+        if ($paymentAction === 'Payé' && ! ($montantBon > 0 && $montantPaye + 0.009 >= $montantBon)) {
+            $paymentAction = 'Inst';
         }
 
         // Resynchronise si dérive (ex. forçage Payé sans règlement)
