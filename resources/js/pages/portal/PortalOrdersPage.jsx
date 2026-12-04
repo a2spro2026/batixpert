@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Banknote, Eye, X } from 'lucide-react';
 import api from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
+import ExercicePills, { currentExercice } from '../../components/ExercicePills';
 import { MobileCardList } from '../../components/MobileRecordCard';
 
 function formatMontant(value) {
@@ -275,6 +276,7 @@ export default function PortalOrdersPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
     const canSeePayments = !!user?.permissions?.includes('portal.payments');
+    const [exercice, setExercice] = useState(currentExercice);
     const [rows, setRows] = useState([]);
     const [meta, setMeta] = useState({ count: 0, total_debit: 0, total_credit: 0, total_coffre: 0, total_qte: 0 });
     const [loading, setLoading] = useState(true);
@@ -284,7 +286,7 @@ export default function PortalOrdersPage() {
     const load = useCallback(() => {
         setLoading(true);
         setRefreshing?.(true);
-        api.get('/portal/orders')
+        api.get('/portal/orders', { params: { exercice } })
             .then((r) => {
                 setRows(r.data.data ?? []);
                 setMeta(r.data.meta ?? { count: 0, total_debit: 0, total_credit: 0, total_coffre: 0, total_qte: 0 });
@@ -294,7 +296,7 @@ export default function PortalOrdersPage() {
                 setLoading(false);
                 setRefreshing?.(false);
             });
-    }, [setRefreshing]);
+    }, [exercice, setRefreshing]);
 
     useEffect(() => {
         setRefreshHandler?.(load);
@@ -309,7 +311,10 @@ export default function PortalOrdersPage() {
             <PaymentsPanel order={paymentsFor} onClose={() => setPaymentsFor(null)} />
 
             <div className="shrink-0 space-y-2.5 pb-2.5">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Mes bons de vente</h2>
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white truncate">Mes bons de vente</h2>
+                    <ExercicePills value={exercice} onChange={setExercice} tone="dark" />
+                </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
                     <div className="rounded-xl bg-gradient-to-br from-blue-600 via-brand-navy to-slate-900 text-white p-2.5 sm:p-3 shadow-md min-w-0">

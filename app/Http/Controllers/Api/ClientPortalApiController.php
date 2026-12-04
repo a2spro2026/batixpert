@@ -14,10 +14,15 @@ class ClientPortalApiController extends Controller
     {
         /** @var Client $client */
         $client = $this->partner($request, 'portal.orders');
+        $year = $request->filled('exercice') ? (int) $request->input('exercice') : null;
+        if ($year !== null && ($year < 2000 || $year > 2100)) {
+            $year = null;
+        }
 
         $models = SaleOrder::with(['client', 'items', 'paymentAllocations.payment'])
             ->where('client_id', $client->id)
             ->where('status', '!=', 'annule')
+            ->when($year, fn ($q) => $q->whereYear('order_date', $year))
             ->latest('order_date')
             ->latest('id')
             ->get();
@@ -30,6 +35,7 @@ class ClientPortalApiController extends Controller
         // Seules les trésoreries autorisées pour ce partenaire sont prises en compte.
         $payments = ClientPayment::query()
             ->where('client_id', $client->id)
+            ->when($year, fn ($q) => $q->whereYear('payment_date', $year))
             ->forPortalTreasuries($client->portalTreasuryFilter())
             ->get(['id', 'statut', 'montant', 'date_decaissement']);
 
@@ -58,6 +64,7 @@ class ClientPortalApiController extends Controller
                 'total_credit' => $totalCredit,
                 'total_coffre' => $totalCoffre,
                 'total_qte' => $totalQte,
+                'exercice' => $year,
             ],
         ]);
     }

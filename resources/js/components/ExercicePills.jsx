@@ -42,7 +42,9 @@ export default function ExercicePills({ value, onChange, tone = 'light' }) {
         }
         const place = () => {
             const rect = rootRef.current.getBoundingClientRect();
-            setMenuPos({ top: rect.bottom + 6, left: rect.left, width: Math.max(rect.width, 160) });
+            const width = Math.max(rect.width, 160);
+            const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+            setMenuPos({ top: rect.bottom + 6, left, width });
         };
         place();
         window.addEventListener('resize', place);
