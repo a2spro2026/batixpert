@@ -10,6 +10,7 @@ import DashboardSection from '../dashboard/DashboardSection';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { PageAccessContext, buildPageAccess } from '../../hooks/usePageAccess';
+import api from '../../lib/api';
 
 const GHITA_OPEN_KEY = 'ghita-open';
 
@@ -27,6 +28,18 @@ export default function Layout() {
     useEffect(() => {
         localStorage.setItem(GHITA_OPEN_KEY, ghitaOpen ? '1' : '0');
     }, [ghitaOpen]);
+
+    // Préchauffe les listes de référence (fournisseurs, clients, produits, chauffeurs)
+    // une seule fois en arrière-plan pour que l'ouverture de chaque page soit instantanée.
+    useEffect(() => {
+        const id = setTimeout(() => {
+            api.get('/suppliers', { params: { all: 1 } }).catch(() => {});
+            api.get('/clients', { params: { all: 1 } }).catch(() => {});
+            api.get('/products', { params: { all: 1 } }).catch(() => {});
+            api.get('/chauffeurs').catch(() => {});
+        }, 300);
+        return () => clearTimeout(id);
+    }, []);
 
     useEffect(() => {
         if (!sidebarOpen) return undefined;

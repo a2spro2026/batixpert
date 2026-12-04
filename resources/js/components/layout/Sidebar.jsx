@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { SidebarBrand } from '../Logo';
 import { getPageTitle } from '../../lib/pageMeta';
+import { prefetchRoute } from '../../routes/lazyPages';
 
 const DEFAULT_OPEN_SECTIONS = new Set(['fournisseurs', 'clients']);
 
@@ -75,6 +76,8 @@ function NavChildItem({ child, onClose, index }) {
             >
                 <NavLink
                     to={child.to}
+                    onMouseEnter={() => prefetchRoute(child.to)}
+                    onFocus={() => prefetchRoute(child.to)}
                     onClick={() => onClose?.()}
                     className={({ isActive }) =>
                         `sidebar-child-item group relative flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-[13px] font-medium transition-all duration-300 ${
@@ -151,6 +154,8 @@ function DashboardLink({ item, onClose }) {
         <NavLink
             to={item.to}
             end
+            onMouseEnter={() => prefetchRoute(item.to)}
+            onFocus={() => prefetchRoute(item.to)}
             onClick={() => onClose?.()}
             className={({ isActive }) =>
                 `sidebar-nav-item relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
@@ -213,6 +218,8 @@ function NavGroup({ group, onClose, index, can }) {
                 <NavLink
                     to={group.to}
                     end
+                    onMouseEnter={() => prefetchRoute(group.to)}
+                    onFocus={() => prefetchRoute(group.to)}
                     onClick={onClose}
                     className={({ isActive }) =>
                         `sidebar-nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${

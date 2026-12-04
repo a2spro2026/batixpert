@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import api from '../lib/api';
+import api, { invalidateApiCache } from '../lib/api';
 import { authStorage } from '../lib/authStorage';
 
 export const AuthContext = createContext();
@@ -31,7 +31,9 @@ export function AuthProvider({ children }) {
         const saved = authStorage.get('batixpert_user');
         return saved ? JSON.parse(saved) : null;
     });
-    const [loading, setLoading] = useState(!!authStorage.get('batixpert_token'));
+    const [loading, setLoading] = useState(
+        () => !!authStorage.get('batixpert_token') && !authStorage.get('batixpert_user')
+    );
 
     useEffect(() => {
         if (authStorage.get('batixpert_token')) {
@@ -62,6 +64,7 @@ export function AuthProvider({ children }) {
 
     const logout = async () => {
         try { await api.post('/logout'); } catch {}
+        invalidateApiCache();
         authStorage.clear();
         setUser(null);
     };
