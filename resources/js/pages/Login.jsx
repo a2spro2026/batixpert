@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Lock, User, Eye, EyeOff, ArrowRight, Shield, Sparkles, BadgeCheck, ChevronDown } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, ArrowRight, Shield, BadgeCheck, ChevronDown, HardHat, Receipt, Boxes, Wallet } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-
+import { LoginBrandLogo } from '../components/LoginBrand';
 const STATUT_OPTIONS = [
     { value: 'Gerant', label: 'Gérant' },
     { value: 'Assistant', label: 'Assistant(e)' },
@@ -12,9 +12,21 @@ const STATUT_OPTIONS = [
     { value: 'Partenaire', label: 'Partenaire' },
 ];
 
+const FEATURES = [
+    { icon: HardHat, label: 'Chantiers' },
+    { icon: Receipt, label: 'Facturation' },
+    { icon: Boxes, label: 'Stock' },
+    { icon: Wallet, label: 'Trésorerie' },
+];
+
 const TEXT_SECURITY_SUPPORTED = typeof CSS !== 'undefined' && CSS.supports?.('-webkit-text-security', 'disc');
 
 const NO_AUTOFILL = { 'data-lpignore': 'true', 'data-1p-ignore': '', 'data-form-type': 'other' };
+
+const FIELD_BASE = 'relative rounded-xl border transition-all duration-200 overflow-hidden bg-white/[0.06]';
+const FIELD_IDLE = 'border-white/15 hover:border-white/30';
+const FIELD_FOCUS = 'border-brand-orange bg-white/[0.1] shadow-[0_0_0_4px_rgba(249,115,22,0.16)]';
+const INPUT_CLS = 'block w-full pl-11 pr-11 py-3 text-sm text-white bg-transparent outline-none placeholder:text-slate-400';
 
 function RevealButton({ visible, onToggle, label }) {
     return (
@@ -24,7 +36,7 @@ function RevealButton({ visible, onToggle, label }) {
             whileTap={{ scale: 0.9 }}
             aria-label={visible ? `Masquer ${label}` : `Afficher ${label}`}
             title={visible ? `Masquer ${label}` : `Afficher ${label}`}
-            className="absolute right-3 top-1/2 -translate-y-1/2 z-[2] p-1 rounded-lg text-slate-400 hover:text-brand-orange hover:bg-orange-50 transition-colors"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] p-1.5 rounded-lg text-slate-400 hover:text-brand-orange hover:bg-white/10 transition-colors"
         >
             <AnimatePresence mode="wait" initial={false}>
                 <motion.span
@@ -48,95 +60,107 @@ function PasswordField({ value, onChange, showPassword, onToggle, locked, onUnlo
 
     return (
         <div className="relative">
-            <label htmlFor="bx-pass" className="field-label-form">
-                {label}
-            </label>
-            <motion.div
-                animate={{ scale: focused ? 1.01 : 1 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                className="relative"
-            >
-                <AnimatePresence>
-                    {focused && (
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="absolute -inset-1 rounded-xl bg-gradient-to-r from-brand-orange/30 via-amber-400/20 to-brand-navy/30 blur-md pointer-events-none"
-                        />
-                    )}
-                </AnimatePresence>
+            <label htmlFor="bx-pass" className="login-label">{label}</label>
+            <div className={`${FIELD_BASE} ${focused ? FIELD_FOCUS : hasValue ? 'border-white/30' : FIELD_IDLE}`}>
+                {focused && (
+                    <div className="absolute inset-x-0 h-px bg-gradient-to-r from-transparent via-brand-orange to-transparent password-scan-line pointer-events-none z-10" />
+                )}
 
-                <div
-                    className={`relative overflow-hidden rounded-xl border-2 transition-all duration-300 ${
-                        focused
-                            ? 'border-brand-orange password-field-active bg-gradient-to-r from-orange-50/80 to-white'
-                            : hasValue
-                                ? 'border-brand-navy/40 bg-white'
-                                : 'border-slate-300 bg-white'
+                <Lock
+                    className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors duration-200 ${
+                        focused ? 'text-brand-orange' : 'text-slate-400'
                     }`}
-                >
-                    {focused && (
-                        <div className="absolute inset-x-0 h-px bg-gradient-to-r from-transparent via-brand-orange to-transparent password-scan-line pointer-events-none z-10" />
-                    )}
+                />
 
-                    <Lock
-                        className={`absolute left-3.5 top-1/2 w-4 h-4 pointer-events-none transition-colors duration-300 ${
-                            focused ? 'password-lock-active' : 'text-slate-400 -translate-y-1/2'
-                        }`}
-                    />
+                <input
+                    id="bx-pass"
+                    type={showPassword ? 'text' : 'password'}
+                    value={value}
+                    onChange={onChange}
+                    readOnly={locked}
+                    onPointerDown={onUnlock}
+                    onFocus={() => { onUnlock(); setFocused(true); }}
+                    onBlur={() => setFocused(false)}
+                    placeholder={placeholder}
+                    required
+                    autoComplete="new-password"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    {...NO_AUTOFILL}
+                    className={`relative z-[1] ${INPUT_CLS}`}
+                />
 
-                    <input
-                        id="bx-pass"
-                        type={showPassword ? 'text' : 'password'}
-                        value={value}
-                        onChange={onChange}
-                        readOnly={locked}
-                        onPointerDown={onUnlock}
-                        onFocus={() => { onUnlock(); setFocused(true); }}
-                        onBlur={() => setFocused(false)}
-                        placeholder={placeholder}
-                        required
-                        autoComplete="new-password"
-                        autoCorrect="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        {...NO_AUTOFILL}
-                        className="relative z-[1] block w-full pl-11 pr-11 py-3 text-sm text-slate-900 bg-transparent outline-none placeholder:text-slate-400"
-                    />
+                <RevealButton visible={showPassword} onToggle={onToggle} label="le mot de passe" />
+            </div>
 
-                    <RevealButton visible={showPassword} onToggle={onToggle} label="le mot de passe" />
+            <AnimatePresence>
+                {hasValue && (
+                    <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="flex items-center gap-1.5 mt-2 px-1"
+                    >
+                        {[1, 2, 3, 4].map((i) => (
+                            <div
+                                key={i}
+                                className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                                    value.length >= i * 3
+                                        ? 'bg-gradient-to-r from-brand-orange to-amber-400'
+                                        : value.length >= i * 2
+                                            ? 'bg-white/40'
+                                            : 'bg-white/10'
+                                }`}
+                            />
+                        ))}
+                        <span className="text-[10px] text-slate-400 ml-1 shrink-0 w-[72px]">
+                            {focused ? 'Saisie sécurisée' : ''}
+                        </span>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+}
+
+function BrandBlock({ className = '', compact = false }) {
+    return (
+        <div className={className}>
+            <div className={`flex items-center gap-3.5 ${compact ? 'justify-center' : ''}`}>
+                <LoginBrandLogo large={!compact} />
+                <div>
+                    <h1 className={`font-black tracking-wide leading-none text-white ${compact ? 'text-2xl' : 'text-4xl xl:text-5xl'}`}>
+                        BATI<span className="text-brand-orange">XPERT</span>
+                    </h1>
+                    <p className="text-[10px] sm:text-xs text-blue-200/80 uppercase tracking-[0.22em] mt-1.5 font-medium">
+                        Système de gestion BTP
+                    </p>
                 </div>
+            </div>
 
-                <AnimatePresence>
-                    {hasValue && (
-                        <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="flex items-center gap-1.5 mt-2 px-1"
-                        >
-                            {[1, 2, 3, 4].map((i) => (
-                                <motion.div
-                                    key={i}
-                                    initial={{ scaleX: 0 }}
-                                    animate={{ scaleX: value.length >= i * 2 ? 1 : 0.3 }}
-                                    className={`h-1 flex-1 rounded-full origin-left transition-colors duration-300 ${
-                                        value.length >= i * 3
-                                            ? 'bg-gradient-to-r from-brand-orange to-amber-500'
-                                            : value.length >= i * 2
-                                                ? 'bg-brand-navy/50'
-                                                : 'bg-slate-200'
-                                    }`}
-                                />
-                            ))}
-                            <span className="text-[10px] text-slate-400 ml-1 shrink-0">
-                                {focused ? 'Saisie sécurisée' : ''}
-                            </span>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-            </motion.div>
+            {!compact && (
+                <>
+                    <div className="mt-8 h-px w-24 bg-gradient-to-r from-brand-orange to-transparent" />
+                    <p className="text-white text-2xl xl:text-3xl font-semibold leading-snug mt-6 max-w-md">
+                        Pilotez votre commerce <span className="text-brand-orange">en toute simplicité.</span>
+                    </p>
+                    <p className="text-slate-300/80 text-sm xl:text-base leading-relaxed mt-3 max-w-md">
+                        Devis, bons, facturation, stock et trésorerie réunis dans une seule plateforme.
+                    </p>
+                    <ul className="flex flex-wrap gap-2 mt-6">
+                        {FEATURES.map(({ icon: Icon, label }) => (
+                            <li
+                                key={label}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-200 bg-white/[0.07] border border-white/15 backdrop-blur-md"
+                            >
+                                <Icon className="w-3.5 h-3.5 text-brand-orange" />
+                                {label}
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
         </div>
     );
 }
@@ -230,18 +254,21 @@ export default function Login() {
 
     return (
         <div className="relative min-h-[100dvh] flex flex-col overflow-x-hidden bg-slate-950">
-            {/* Arrière-plan BATI-Xpert */}
+            {/* Arrière-plan verrouillé (fixe) : ne défile pas avec le contenu */}
             <div
-                className="absolute inset-0 bg-cover bg-top bg-no-repeat lg:hidden"
-                style={{ backgroundImage: "url('/images/login-bg-mobile.jpg')" }}
+                className="fixed inset-0 z-0 bg-cover bg-bottom bg-no-repeat lg:hidden"
+                style={{ backgroundImage: "url('/images/login-bg-pro-mobile.jpg')" }}
             />
             <div
-                className="absolute inset-0 bg-cover bg-left bg-no-repeat hidden lg:block"
-                style={{ backgroundImage: "url('/images/login-bg-desktop.jpg')" }}
+                className="fixed inset-0 z-0 bg-cover bg-right bg-no-repeat hidden lg:block"
+                style={{ backgroundImage: "url('/images/login-bg-pro-desktop.jpg')" }}
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-slate-950/10 to-slate-950/50 lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-slate-950/45" />
+            {/* Voiles de lisibilité */}
+            <div className="fixed inset-0 z-0 bg-gradient-to-b from-slate-950/70 via-slate-950/20 to-slate-950/60 lg:bg-gradient-to-r lg:from-slate-950/80 lg:via-slate-950/25 lg:to-slate-950/10" />
+            <div className="fixed -top-32 -left-32 w-[28rem] h-[28rem] z-0 rounded-full bg-brand-orange/10 blur-3xl pointer-events-none" />
+            <div className="fixed -bottom-40 -right-20 w-[30rem] h-[30rem] z-0 rounded-full bg-blue-600/10 blur-3xl pointer-events-none" />
 
-            <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
                 {[...Array(6)].map((_, i) => (
                     <motion.div
                         key={i}
@@ -259,37 +286,35 @@ export default function Login() {
                 aria-pressed={panelVisible}
                 aria-label={panelVisible ? 'Masquer le panneau de connexion' : 'Afficher le panneau de connexion'}
                 title={panelVisible ? 'Masquer le panneau de connexion' : 'Afficher le panneau de connexion'}
-                className="fixed top-4 right-4 z-30 w-12 h-12 rounded-full flex items-center justify-center bg-slate-900/55 hover:bg-slate-900/75 backdrop-blur-md border border-white/25 text-white shadow-lg shadow-black/30 transition-colors"
+                className="fixed top-4 right-4 z-30 w-11 h-11 rounded-full flex items-center justify-center bg-slate-900/55 hover:bg-slate-900/75 backdrop-blur-md border border-white/25 text-white shadow-lg shadow-black/30 transition-colors"
             >
                 {panelVisible ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
             </button>
 
-            <div className="relative z-10 flex-1 flex items-center justify-center lg:justify-end p-4 pt-[26vh] sm:p-8 sm:pt-[26vh] lg:p-12 lg:pr-16 xl:pr-24">
+            <main className="relative z-10 flex-1 w-full max-w-[1500px] mx-auto flex flex-col lg:flex-row items-center justify-start lg:justify-between gap-6 sm:gap-8 px-4 sm:px-8 lg:px-14 xl:px-20 pt-10 sm:pt-14 lg:pt-8 pb-6">
+                <BrandBlock compact className="lg:hidden w-full" />
+                <BrandBlock className="hidden lg:block lg:flex-1" />
+
                 <div
                     aria-hidden={!panelVisible}
-                    className={`login-card-wrapper w-full max-w-[420px] transition-[opacity,visibility,transform] duration-300 ${
+                    className={`login-card-wrapper w-full max-w-[440px] sm:max-w-[460px] lg:w-[440px] lg:shrink-0 transition-[opacity,visibility,transform] duration-300 ${
                         panelVisible ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible pointer-events-none translate-y-3'
                     }`}
                 >
-                    <div className="relative p-[2px] rounded-2xl login-card-border">
-                        <div className="relative login-card-shine login-card-glow bg-white/95 backdrop-blur-xl rounded-[14px] p-6 sm:p-8 border border-white/50 overflow-hidden">
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-brand-orange/10 to-transparent rounded-bl-full pointer-events-none" />
-                            <div className="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-tr from-brand-navy/10 to-transparent rounded-tr-full pointer-events-none" />
+                    <div className="login-card-border p-px rounded-3xl">
+                        <div className="relative bg-slate-950/65 backdrop-blur-2xl rounded-[23px] p-5 sm:p-8 overflow-hidden login-card-glow">
+                            <div className="absolute -top-20 -right-20 w-56 h-56 rounded-full bg-brand-orange/15 blur-3xl pointer-events-none" />
+                            <div className="absolute -bottom-24 -left-24 w-56 h-56 rounded-full bg-blue-500/15 blur-3xl pointer-events-none" />
 
                             <div className="relative z-[2]">
-                                <div className="text-center mb-6">
-                                    <motion.div
-                                        animate={{ rotate: [0, 5, -5, 0] }}
-                                        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                                        className="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-orange via-orange-500 to-amber-500 flex items-center justify-center mx-auto mb-3 shadow-xl shadow-orange-500/40"
-                                    >
-                                        <Lock className="w-6 h-6 text-white drop-shadow" />
-                                    </motion.div>
-                                    <h2 className="text-xl font-bold text-slate-800 flex items-center justify-center gap-2">
-                                        Bienvenue !
-                                        <Sparkles className="w-4 h-4 text-brand-orange" />
-                                    </h2>
-                                    <p className="text-slate-500 text-sm mt-0.5">Connectez-vous à votre espace</p>
+                                <div className="flex items-center gap-3.5 mb-5 sm:mb-6">
+                                    <div className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-2xl bg-gradient-to-br from-brand-orange to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/30">
+                                        <Lock className="w-5 h-5 text-white" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-xl font-bold text-white leading-tight">Connexion</h2>
+                                        <p className="text-slate-300/80 text-sm">Accédez à votre espace sécurisé</p>
+                                    </div>
                                 </div>
 
                                 <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off" {...NO_AUTOFILL}>
@@ -299,10 +324,10 @@ export default function Login() {
                                     <AnimatePresence>
                                         {error && (
                                             <motion.div
-                                                initial={{ opacity: 0, y: -8, scale: 0.95 }}
+                                                initial={{ opacity: 0, y: -8, scale: 0.97 }}
                                                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                exit={{ opacity: 0, scale: 0.95 }}
-                                                className="p-2.5 rounded-lg bg-red-50 text-red-600 text-sm text-center border border-red-100"
+                                                exit={{ opacity: 0, scale: 0.97 }}
+                                                className="p-2.5 rounded-xl bg-red-500/15 text-red-200 text-sm text-center border border-red-400/30"
                                             >
                                                 {error}
                                             </motion.div>
@@ -310,20 +335,8 @@ export default function Login() {
                                     </AnimatePresence>
 
                                     <div>
-                                        <label htmlFor="bx-statut" className="field-label-form">
-                                            Statut
-                                        </label>
-                                        <motion.div
-                                            animate={{ scale: statutFocused ? 1.01 : 1 }}
-                                            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                            className={`relative rounded-xl border-2 transition-all duration-300 overflow-hidden ${
-                                                statutFocused
-                                                    ? 'border-brand-orange shadow-[0_0_20px_rgba(249,115,22,0.2)]'
-                                                    : statut
-                                                        ? 'border-brand-navy/40'
-                                                        : 'border-slate-300'
-                                            }`}
-                                        >
+                                        <label htmlFor="bx-statut" className="login-label">Statut</label>
+                                        <div className={`${FIELD_BASE} ${statutFocused ? FIELD_FOCUS : FIELD_IDLE}`}>
                                             <BadgeCheck className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors ${statutFocused || statut ? 'text-brand-orange' : 'text-slate-400'}`} />
                                             <select
                                                 id="bx-statut"
@@ -333,33 +346,23 @@ export default function Login() {
                                                 onBlur={() => setStatutFocused(false)}
                                                 required
                                                 autoComplete="off"
-                                                className={`block w-full appearance-none pl-11 pr-10 py-3 text-sm bg-white outline-none cursor-pointer ${
-                                                    statut ? 'text-slate-900 font-medium' : 'text-slate-400'
+                                                className={`block w-full appearance-none pl-11 pr-10 py-3 text-sm bg-transparent outline-none cursor-pointer ${
+                                                    statut ? 'text-white font-medium' : 'text-slate-400'
                                                 }`}
                                             >
-                                                <option value="" disabled>Sélectionner un statut</option>
+                                                <option value="" disabled className="bg-slate-900 text-slate-400">Sélectionner un statut</option>
                                                 {STATUT_OPTIONS.map((opt) => (
-                                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                                    <option key={opt.value} value={opt.value} className="bg-slate-900 text-white">{opt.label}</option>
                                                 ))}
                                             </select>
                                             <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                                        </motion.div>
+                                        </div>
                                     </div>
 
                                     <div>
-                                        <label htmlFor="bx-user" className="field-label-form">
-                                            Login
-                                        </label>
-                                        <motion.div
-                                            animate={{ scale: loginFocused ? 1.01 : 1 }}
-                                            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                            className={`relative rounded-xl border-2 transition-all duration-300 overflow-hidden ${
-                                                loginFocused
-                                                    ? 'border-brand-navy shadow-[0_0_20px_rgba(30,58,95,0.2)]'
-                                                    : 'border-slate-300'
-                                            }`}
-                                        >
-                                            <User className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors ${loginFocused ? 'text-brand-navy' : 'text-slate-400'}`} />
+                                        <label htmlFor="bx-user" className="login-label">Login</label>
+                                        <div className={`${FIELD_BASE} ${loginFocused ? FIELD_FOCUS : loginValue ? 'border-white/30' : FIELD_IDLE}`}>
+                                            <User className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors ${loginFocused ? 'text-brand-orange' : 'text-slate-400'}`} />
                                             <input
                                                 id="bx-user"
                                                 type={loginInputType}
@@ -377,10 +380,10 @@ export default function Login() {
                                                 spellCheck={false}
                                                 {...NO_AUTOFILL}
                                                 style={TEXT_SECURITY_SUPPORTED && loginMasked ? { WebkitTextSecurity: 'disc' } : undefined}
-                                                className="block w-full pl-11 pr-11 py-3 text-sm text-slate-900 bg-white outline-none placeholder:text-slate-400"
+                                                className={INPUT_CLS}
                                             />
                                             <RevealButton visible={showLogin} onToggle={() => setShowLogin((v) => !v)} label="le login" />
-                                        </motion.div>
+                                        </div>
                                     </div>
 
                                     <PasswordField
@@ -394,8 +397,8 @@ export default function Login() {
                                         placeholder="Votre mot de passe"
                                     />
 
-                                    <div className="flex justify-end text-sm pt-1">
-                                        <button type="button" className="text-brand-orange text-sm font-medium hover:underline underline-offset-2">
+                                    <div className="flex justify-end text-sm">
+                                        <button type="button" className="text-orange-300 hover:text-brand-orange text-sm font-medium hover:underline underline-offset-2 transition-colors">
                                             Mot de passe oublié ?
                                         </button>
                                     </div>
@@ -403,11 +406,11 @@ export default function Login() {
                                     <motion.button
                                         type="submit"
                                         disabled={loading}
-                                        whileHover={{ scale: loading ? 1 : 1.02, boxShadow: '0 20px 40px rgba(249,115,22,0.35)' }}
+                                        whileHover={{ scale: loading ? 1 : 1.015 }}
                                         whileTap={{ scale: loading ? 1 : 0.98 }}
-                                        className="relative w-full py-3.5 rounded-xl bg-gradient-to-r from-brand-navy via-blue-800 to-brand-orange text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg overflow-hidden group"
+                                        className="relative w-full py-3.5 rounded-xl bg-gradient-to-r from-brand-orange to-orange-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg shadow-orange-600/30 hover:shadow-orange-500/50 overflow-hidden group transition-shadow"
                                     >
-                                        <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
+                                        <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
                                         <span className="relative flex items-center gap-2">
                                             {loading ? (
                                                 <>
@@ -425,15 +428,15 @@ export default function Login() {
                                     </motion.button>
                                 </form>
 
-                                <div className="mt-5 flex items-center gap-2 p-3 rounded-xl bg-gradient-to-r from-blue-50 to-slate-50 text-xs text-slate-600 border border-blue-100/80">
-                                    <Shield className="w-4 h-4 text-brand-navy shrink-0" />
+                                <div className="mt-5 flex items-center gap-2 p-3 rounded-xl bg-white/[0.05] text-xs text-slate-300 border border-white/10">
+                                    <Shield className="w-4 h-4 text-brand-orange shrink-0" />
                                     Connexion sécurisée — vos données sont protégées.
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </main>
 
             <footer className="relative z-10 py-4 px-6 text-center">
                 <p className="text-xs text-white/50 tracking-wide">
