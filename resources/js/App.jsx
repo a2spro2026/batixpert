@@ -1,46 +1,14 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Suspense } from 'react';
+import { BonAchatsPage, BonExecutionListPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, PortalBalancePage, PortalOrdersPage, PortalPaymentsPage, PortalRelevePage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './routes/lazyPages';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
 import Layout from './components/layout/Layout';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
 import { firstAllowedPath } from './lib/access';
 import { guard } from './components/RequirePerm';
-import ChantiersPage from './pages/ChantiersPage';
-import BonAchatsPage from './pages/BonAchatsPage';
-import BonVentesPage from './pages/BonVentesPage';
-import ReglementFournisseurPage from './pages/ReglementFournisseurPage';
-import ReglementClientPage from './pages/ReglementClientPage';
-import ReglementFactureVentePage from './pages/ReglementFactureVentePage';
-import FicheProduitPage from './pages/FicheProduitPage';
-import StockMouvementsPage from './pages/StockMouvementsPage';
-import GenericListPage from './pages/GenericListPage';
-import ModulePage from './pages/ModulePage';
-import FicheFournisseurPage from './pages/FicheFournisseurPage';
-import FicheClientPage from './pages/FicheClientPage';
-import BonExecutionListPage from './pages/clients/BonExecutionListPage';
-import ClientBalancePage from './pages/clients/ClientBalancePage';
-import DevisListPage from './pages/devis/DevisListPage';
-import DevisFormPage from './pages/devis/DevisFormPage';
-import TransactionsPage from './pages/TransactionsPage';
-import ChargesPage from './pages/ChargesPage';
-import FactureAchatsPage from './pages/FactureAchatsPage';
-import FactureVentesPage from './pages/FactureVentesPage';
-import SupplierBalancePage from './pages/SupplierBalancePage';
-import SupplierRelevePage from './pages/SupplierRelevePage';
-import SupplierReliquatPage from './pages/SupplierReliquatPage';
-import ClientRelevePage from './pages/ClientRelevePage';
-import ClientRelancePage from './pages/ClientRelancePage';
-import UsersPage from './pages/UsersPage';
-import PartnersPage from './pages/PartnersPage';
-import UserAuthorizationsPage from './pages/UserAuthorizationsPage';
-import ChauffeursPage from './pages/ChauffeursPage';
 import ClientPortalLayout from './components/layout/ClientPortalLayout';
-import PortalOrdersPage from './pages/portal/PortalOrdersPage';
-import PortalPaymentsPage from './pages/portal/PortalPaymentsPage';
-import PortalBalancePage from './pages/portal/PortalBalancePage';
-import PortalRelevePage from './pages/portal/PortalRelevePage';
 
 function AuthSpinner() {
     return (

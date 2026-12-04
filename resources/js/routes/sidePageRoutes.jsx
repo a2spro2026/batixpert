@@ -1,34 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
+import { Suspense } from 'react';
+import { BonAchatsPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './lazyPages';
 import { guard } from '../components/RequirePerm';
-import Dashboard from '../pages/Dashboard';
-import ChantiersPage from '../pages/ChantiersPage';
-import BonAchatsPage from '../pages/BonAchatsPage';
-import BonVentesPage from '../pages/BonVentesPage';
-import ReglementFournisseurPage from '../pages/ReglementFournisseurPage';
-import ReglementClientPage from '../pages/ReglementClientPage';
-import ReglementFactureVentePage from '../pages/ReglementFactureVentePage';
-import FicheProduitPage from '../pages/FicheProduitPage';
-import StockMouvementsPage from '../pages/StockMouvementsPage';
-import GenericListPage from '../pages/GenericListPage';
-import ModulePage from '../pages/ModulePage';
-import FicheFournisseurPage from '../pages/FicheFournisseurPage';
-import FicheClientPage from '../pages/FicheClientPage';
-import ClientBalancePage from '../pages/clients/ClientBalancePage';
-import DevisListPage from '../pages/devis/DevisListPage';
-import DevisFormPage from '../pages/devis/DevisFormPage';
-import TransactionsPage from '../pages/TransactionsPage';
-import ChargesPage from '../pages/ChargesPage';
-import FactureAchatsPage from '../pages/FactureAchatsPage';
-import FactureVentesPage from '../pages/FactureVentesPage';
-import SupplierBalancePage from '../pages/SupplierBalancePage';
-import SupplierRelevePage from '../pages/SupplierRelevePage';
-import SupplierReliquatPage from '../pages/SupplierReliquatPage';
-import ClientRelevePage from '../pages/ClientRelevePage';
-import ClientRelancePage from '../pages/ClientRelancePage';
-import UsersPage from '../pages/UsersPage';
-import PartnersPage from '../pages/PartnersPage';
-import UserAuthorizationsPage from '../pages/UserAuthorizationsPage';
-import ChauffeursPage from '../pages/ChauffeursPage';
 
 const employeeCols = [
     { key: 'matricule', label: 'Matricule' },
@@ -40,6 +13,7 @@ const employeeCols = [
 
 export function SidePageRoutes() {
     return (
+        <Suspense fallback={<PageFallback />}>
         <Routes>
             <Route path="/" element={guard('nav.dashboard', <Dashboard />)} />
             <Route path="/fournisseurs/fiches" element={guard('nav.fournisseurs.fiches', <FicheFournisseurPage />)} />
@@ -85,5 +59,6 @@ export function SidePageRoutes() {
             <Route path="/configuration/chauffeurs" element={guard('nav.configuration.chauffeurs', <ChauffeursPage />)} />
             <Route path="*" element={<div className="p-4 text-sm text-slate-500">Cette page n&apos;est pas disponible en panneau.</div>} />
         </Routes>
+        </Suspense>
     );
 }

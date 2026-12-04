@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { PageFallback } from '../../routes/lazyPages';
 import { ClipboardList, Banknote, Scale, ScrollText, LogOut, Moon, Sun, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -139,7 +141,7 @@ export default function ClientPortalLayout() {
             </header>
 
             <main className="flex-1 min-h-0 max-w-6xl w-full mx-auto px-4 pt-3 pb-3 flex flex-col overflow-hidden">
-                <Outlet context={portalApi} />
+                <Suspense fallback={<PageFallback />}><Outlet context={portalApi} /></Suspense>
             </main>
         </div>
     );

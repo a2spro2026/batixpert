@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { PageFallback } from '../../routes/lazyPages';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import GhitaPanel from './GhitaPanel';
@@ -104,11 +105,11 @@ export default function Layout() {
 
                             {showDashboard ? (
                                 <main className="hidden" aria-hidden="true">
-                                    <Outlet />
+                                    <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
                                 </main>
                             ) : (
                                 <main className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${isDevisForm ? 'p-0' : 'p-2 sm:p-3 lg:p-4'}`}>
-                                    <Outlet />
+                                    <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
                                 </main>
                             )}
                         </div>
