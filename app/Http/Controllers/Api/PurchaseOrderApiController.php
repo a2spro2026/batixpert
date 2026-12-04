@@ -437,6 +437,22 @@ class PurchaseOrderApiController extends Controller
             'chauffeur' => $order->chauffeur,
             'matricule' => $order->matricule,
             'status' => $order->status,
+            'payments' => $order->paymentAllocations
+                ->filter(fn ($allocation) => $allocation->payment)
+                ->map(fn ($allocation) => [
+                    'id' => $allocation->id,
+                    'reference' => $allocation->payment->reference,
+                    'payment_date' => $allocation->payment->payment_date?->format('d/m/Y'),
+                    'reglement' => $allocation->payment->reglement,
+                    'numero' => $allocation->payment->numero,
+                    'banque' => $allocation->payment->banque,
+                    'nom_tire' => $allocation->payment->nom_tire,
+                    'amount' => number_format((float) $allocation->amount, 2, '.', ''),
+                    'tresorerie' => $allocation->payment->tresorerie
+                        ? mb_strtoupper((string) $allocation->payment->tresorerie)
+                        : null,
+                    'statut' => $allocation->payment->statut,
+                ])->values()->all(),
             'items' => $order->items->map(fn ($i) => [
                 'id' => $i->id,
                 'product_id' => $i->product_id,

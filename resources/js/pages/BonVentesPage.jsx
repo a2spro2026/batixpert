@@ -97,6 +97,21 @@ function orderTotalQuantity(order) {
     return Number(order.quantity) || 0;
 }
 
+function paymentsPrintHtml(payments) {
+    if (!payments?.length) return '';
+    const rows = payments.map((p) => `<tr>
+<td>${p.payment_date || '—'}</td>
+<td>${p.reference || '—'}</td>
+<td>${p.reglement || '—'}</td>
+<td>${p.numero || '—'}</td>
+<td>${p.tresorerie || '—'}</td>
+<td><strong>${formatMontant(p.amount)}</strong></td>
+</tr>`).join('');
+    return `<h2 style="font-size:14px;margin-top:20px;color:#1e3a5f">Règlements</h2>
+<table><thead><tr><th>Date</th><th>Réf</th><th>Type</th><th>N°</th><th>Trésorerie</th><th>Montant</th></tr></thead>
+<tbody>${rows}</tbody></table>`;
+}
+
 function buildBonHtml(row) {
     const itemsRows = (row.items?.length ? row.items : [{
         article_ref: row.article_ref,
@@ -132,6 +147,7 @@ th{background:#f8fafc;font-weight:700}.badge{background:#fff7ed;color:#ea580c;pa
 <tbody>${itemsRows}</tbody>
 </table>
 <p style="text-align:right;font-weight:700;margin-top:12px">Total : ${formatMontant(row.subtotal ?? row.montant)}</p>
+${paymentsPrintHtml(row.payments)}
 </body></html>`;
 }
 
@@ -151,6 +167,40 @@ function ActionBtn({ title, onClick, icon: Icon, color = 'slate' }) {
         <button type="button" title={title} onClick={onClick} className={`p-1.5 rounded-lg text-slate-400 transition-colors ${colors[color]}`}>
             <Icon className="w-3.5 h-3.5" strokeWidth={2} />
         </button>
+    );
+}
+
+function PaymentsTable({ payments }) {
+    if (!payments?.length) return null;
+    return (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div className="px-3 py-2 bg-emerald-50 dark:bg-emerald-900/20 border-b border-slate-200 dark:border-slate-700">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">Règlements</p>
+            </div>
+            <div className="min-w-0 overflow-x-auto">
+                <table className="w-full text-sm min-w-[720px]">
+                    <thead>
+                        <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                            {['Date', 'Réf', 'Type', 'N°', 'Trésorerie', 'Montant'].map((h) => (
+                                <th key={h} className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center whitespace-nowrap">{h}</th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {payments.map((p) => (
+                            <tr key={p.id} className="bg-white dark:bg-slate-900">
+                                <td className="px-3 py-2 text-center text-slate-600 dark:text-slate-300">{p.payment_date || '—'}</td>
+                                <td className="px-3 py-2 text-center font-mono text-xs font-semibold text-brand-navy dark:text-blue-300">{p.reference || '—'}</td>
+                                <td className="px-3 py-2 text-center text-slate-700 dark:text-slate-200">{p.reglement || '—'}</td>
+                                <td className="px-3 py-2 text-center text-slate-600 dark:text-slate-300">{p.numero || '—'}</td>
+                                <td className="px-3 py-2 text-center font-semibold text-slate-800 dark:text-white">{p.tresorerie || '—'}</td>
+                                <td className="px-3 py-2 text-center tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{formatMontantDisplay(p.amount)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
     );
 }
 
@@ -232,6 +282,8 @@ function ViewModal({ row, onClose }) {
                             </table>
                         </div>
                     </div>
+
+                    <PaymentsTable payments={row.payments} />
                 </div>
 
                 <div className="flex gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 shrink-0">
