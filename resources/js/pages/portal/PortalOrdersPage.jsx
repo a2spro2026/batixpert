@@ -14,6 +14,22 @@ function formatQte(value) {
     return (Number(value) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 }
 
+function SupplierPill({ value, options, onChange }) {
+    return (
+        <label className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
+            <span className="shrink-0 uppercase tracking-wider text-[10px] opacity-80">Fournisseur</span>
+            <select
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                className="max-w-[11rem] cursor-pointer truncate border-0 bg-transparent p-0 pr-5 text-xs font-bold text-slate-800 focus:ring-0 dark:text-slate-100"
+            >
+                <option value="">Tous</option>
+                {options.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+        </label>
+    );
+}
+
 function statutKey(statut) {
     const s = String(statut || '')
         .normalize('NFD')
@@ -277,6 +293,8 @@ export default function PortalOrdersPage() {
     const navigate = useNavigate();
     const canSeePayments = !!user?.permissions?.includes('portal.payments');
     const [exercice, setExercice] = useState(currentExercice);
+    const [fournisseur, setFournisseur] = useState('');
+    const [fournisseurs, setFournisseurs] = useState([]);
     const [rows, setRows] = useState([]);
     const [meta, setMeta] = useState({ count: 0, total_debit: 0, total_credit: 0, total_coffre: 0, total_qte: 0 });
     const [loading, setLoading] = useState(true);
@@ -286,17 +304,20 @@ export default function PortalOrdersPage() {
     const load = useCallback(() => {
         setLoading(true);
         setRefreshing?.(true);
-        api.get('/portal/orders', { params: { exercice } })
+        const params = { exercice };
+        if (fournisseur) params.fournisseur = fournisseur;
+        api.get('/portal/orders', { params })
             .then((r) => {
                 setRows(r.data.data ?? []);
                 setMeta(r.data.meta ?? { count: 0, total_debit: 0, total_credit: 0, total_coffre: 0, total_qte: 0 });
+                setFournisseurs(r.data.meta?.fournisseurs ?? []);
             })
             .catch(() => setRows([]))
             .finally(() => {
                 setLoading(false);
                 setRefreshing?.(false);
             });
-    }, [exercice, setRefreshing]);
+    }, [exercice, fournisseur, setRefreshing]);
 
     useEffect(() => {
         setRefreshHandler?.(load);
@@ -311,8 +332,17 @@ export default function PortalOrdersPage() {
             <PaymentsPanel order={paymentsFor} onClose={() => setPaymentsFor(null)} />
 
             <div className="shrink-0 space-y-2 pb-2.5">
-                <div className="flex justify-end">
-                    <ExercicePills value={exercice} onChange={setExercice} tone="dark" />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <SupplierPill
+                        value={fournisseur}
+                        options={fournisseurs}
+                        onChange={setFournisseur}
+                    />
+                    <ExercicePills
+                        value={exercice}
+                        onChange={(year) => { setExercice(year); setFournisseur(''); }}
+                        tone="dark"
+                    />
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">

@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\ClientPayment;
 use App\Models\SaleOrder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ClientPortalApiController extends Controller
 {
@@ -18,11 +19,28 @@ class ClientPortalApiController extends Controller
         if ($year !== null && ($year < 2000 || $year > 2100)) {
             $year = null;
         }
+        $fournisseur = trim((string) $request->input('fournisseur', ''));
 
-        $models = SaleOrder::with(['client', 'items', 'paymentAllocations.payment'])
+        $base = SaleOrder::query()
             ->where('client_id', $client->id)
             ->where('status', '!=', 'annule')
-            ->when($year, fn ($q) => $q->whereYear('order_date', $year))
+            ->when($year, fn ($q) => $q->whereYear('order_date', $year));
+
+        $fournisseurs = (clone $base)
+            ->whereNotNull('fournisseur')
+            ->where('fournisseur', '!=', '')
+            ->distinct()
+            ->orderBy('fournisseur')
+            ->pluck('fournisseur')
+            ->values()
+            ->all();
+        if ($fournisseur !== '' && ! in_array($fournisseur, $fournisseurs, true)) {
+            $fournisseur = '';
+        }
+
+        $models = (clone $base)
+            ->with(['client', 'items', 'paymentAllocations.payment'])
+            ->when($fournisseur !== '', fn ($q) => $q->where('fournisseur', $fournisseur))
             ->latest('order_date')
             ->latest('id')
             ->get();
@@ -33,6 +51,7 @@ class ClientPortalApiController extends Controller
         //  - Crédit = total encaissé (règlements au statut Payé)
         //  - Solde  = règlements en coffre (non encaissés, date d'encaissement à venir)
         // Seules les trésoreries autorisées pour ce partenaire sont prises en compte.
+        // Avec un fournisseur choisi, crédit et coffre ne comptent que la part affectée à ses bons.
         $payments = ClientPayment::query()
             ->where('client_id', $client->id)
             ->when($year, fn ($q) => $q->whereYear('payment_date', $year))
@@ -45,14 +64,21 @@ class ClientPortalApiController extends Controller
 
             return $qty > 0 ? $qty : (float) ($order->quantity ?? 0);
         }), 3);
-        $totalCredit = round((float) $payments->where('statut', 'Payé')->sum('montant'), 2);
-        $totalCoffre = round((float) $payments
-            ->filter(function (ClientPayment $p) {
-                $due = $p->date_decaissement;
-
-                return $due && $due->gt(now()->startOfDay()) && ! in_array($p->statut, ['Payé', 'Imp', 'Dévalidé'], true);
-            })
-            ->sum('montant'), 2);
+        if ($fournisseur === '') {
+            $totalCredit = round((float) $payments->where('statut', 'Payé')->sum('montant'), 2);
+            $totalCoffre = round((float) $payments->filter(fn (ClientPayment $p) => $this->isCoffre($p->statut, $p->date_decaissement))->sum('montant'), 2);
+        } elseif ($models->isEmpty()) {
+            $totalCredit = 0.0;
+            $totalCoffre = 0.0;
+        } else {
+            $shares = DB::table('client_payment_allocations as a')
+                ->join('client_payments as p', 'p.id', '=', 'a.client_payment_id')
+                ->whereIn('a.sales_order_id', $models->pluck('id'))
+                ->whereIn('p.id', $payments->pluck('id'))
+                ->get(['p.statut', 'p.date_decaissement', 'a.amount']);
+            $totalCredit = round((float) $shares->where('statut', 'Payé')->sum('amount'), 2);
+            $totalCoffre = round((float) $shares->filter(fn ($row) => $this->isCoffre($row->statut, $row->date_decaissement))->sum('amount'), 2);
+        }
 
         return response()->json([
             'data' => $orders,
@@ -65,6 +91,8 @@ class ClientPortalApiController extends Controller
                 'total_coffre' => $totalCoffre,
                 'total_qte' => $totalQte,
                 'exercice' => $year,
+                'fournisseur' => $fournisseur !== '' ? $fournisseur : null,
+                'fournisseurs' => $fournisseurs,
             ],
         ]);
     }
@@ -223,6 +251,17 @@ class ClientPortalApiController extends Controller
         if ($client instanceof Client && ! $client->seesTreasury($payment->tresorerie)) {
             abort(404);
         }
+    }
+
+    /** Règlement remis, pas encore encaissé, dont l'échéance est à venir. */
+    private function isCoffre(?string $statut, mixed $due): bool
+    {
+        if ($due === null || $due === '') {
+            return false;
+        }
+        $date = $due instanceof \DateTimeInterface ? \Illuminate\Support\Carbon::instance($due) : \Illuminate\Support\Carbon::parse($due);
+
+        return $date->gt(now()->startOfDay()) && ! in_array($statut, ['Payé', 'Imp', 'Dévalidé'], true);
     }
 
     private function isSolded(?string $statut): bool
