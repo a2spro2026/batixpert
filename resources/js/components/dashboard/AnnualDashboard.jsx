@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Package, PieChart, PiggyBank,
+    BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Info, Package, PieChart, PiggyBank,
     RefreshCw, Scale, ShoppingCart, TrendingDown, TrendingUp, Trophy, Truck, TriangleAlert, Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -50,7 +50,7 @@ const CARD_TONES = {
 };
 
 /** goodWhenUp=false : une hausse est défavorable (ex. surplus payé en trop). */
-function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true, cumul }) {
+function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true, cumul, help }) {
     const hasDelta = deltaPct !== null && deltaPct !== undefined;
     const good = hasDelta ? (deltaPct >= 0) === goodWhenUp : true;
     const Arrow = deltaPct >= 0 ? TrendingUp : TrendingDown;
@@ -61,7 +61,19 @@ function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goo
                     <Icon className="w-6 h-6" strokeWidth={2} />
                 </span>
                 <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-bold leading-tight text-slate-800 dark:text-slate-100">{label}</p>
+                    <p className="flex items-center gap-1 text-[13px] font-bold leading-tight text-slate-800 dark:text-slate-100">
+                        {label}
+                        {help ? (
+                            <span
+                                className="inline-flex cursor-help text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                                title={help}
+                                aria-label={help}
+                                role="img"
+                            >
+                                <Info className="w-3.5 h-3.5" strokeWidth={2.2} />
+                            </span>
+                        ) : null}
+                    </p>
                     {sub ? <p className="text-[10px] font-medium leading-tight text-slate-500 dark:text-slate-400">{sub}</p> : null}
                     <p className="mt-1 text-xl sm:text-2xl font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white truncate">
                         {money0(value)} <span className="text-sm font-bold">DH</span>
@@ -255,6 +267,7 @@ export default function AnnualDashboard() {
                     tone={cards.marge.value < 0 ? 'red' : 'violet'}
                     icon={Scale}
                     cumul={cards.marge.cumul}
+                    help="Marge brute = Ventes TTC − Achats TTC sur la période. Elle ne tient pas compte des charges : le résultat net = ventes − achats − charges."
                 />
                 <BigCard
                     label="Reliquat (surplus) TTC"
@@ -265,6 +278,7 @@ export default function AnnualDashboard() {
                     tone="orange"
                     icon={Coins}
                     goodWhenUp={false}
+                    help="Reliquat = montant payé en trop à un fournisseur (règlements Payé / En instance moins les montants affectés aux bons). C'est un crédit chez le fournisseur, pas une perte. Reste à récupérer = reliquat − reçu."
                 />
             </div>
 
