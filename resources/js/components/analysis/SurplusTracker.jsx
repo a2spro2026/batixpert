@@ -140,7 +140,7 @@ export default function SurplusTracker({ supplierId, exercice, mois, canSaisir, 
                         <option value="a_recuperer">À récupérer</option>
                         <option value="recu">Remboursé</option>
                     </select>
-                    <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Actualiser">
+                    <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/85 hover:bg-white/15" title="Actualiser">
                         <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                     </button>
                 </div>

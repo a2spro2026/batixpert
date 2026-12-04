@@ -458,10 +458,60 @@
     }
 }
 
+/* ==========================================================================
+   Système de design — surfaces dégradées (cartes, cadres, tableaux)
+   Appliqué globalement : toute carte « bg-white / dark:bg-slate-800|900 » arrondie
+   et tous les tableaux héritent du même dégradé bleu-ardoise.
+   ========================================================================== */
+:root {
+    --bx-surface: linear-gradient(150deg, #ffffff 0%, #f6f9fe 52%, #e8effb 100%);
+    --bx-surface-dark: linear-gradient(150deg, #131f38 0%, #0f1a2f 55%, #16294a 100%);
+    --bx-thead: linear-gradient(110deg, #e6edfb 0%, #d2dff7 50%, #e9effc 100%);
+    --bx-thead-dark: linear-gradient(110deg, #1b2a47 0%, #263a5f 50%, #16233d 100%);
+    --bx-row-alt: linear-gradient(90deg, rgba(30, 58, 138, 0.045), rgba(59, 130, 246, 0.07) 55%, rgba(249, 115, 22, 0.035));
+    --bx-row-hover: linear-gradient(90deg, rgba(30, 58, 138, 0.1), rgba(59, 130, 246, 0.14) 55%, rgba(249, 115, 22, 0.08));
+    --bx-row-alt-dark: linear-gradient(90deg, rgba(96, 165, 250, 0.05), rgba(59, 130, 246, 0.08) 55%, rgba(249, 115, 22, 0.04));
+    --bx-row-hover-dark: linear-gradient(90deg, rgba(96, 165, 250, 0.12), rgba(59, 130, 246, 0.17) 55%, rgba(249, 115, 22, 0.1));
+}
+
+:is(div, section, article, aside, form).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl),
+.glass-card {
+    background-image: var(--bx-surface);
+}
+
+.dark :is(div, section, article, aside, form):is(.dark\:bg-slate-900, .dark\:bg-slate-800, .dark\:bg-slate-900\/80, .dark\:bg-slate-900\/90):is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl),
+.dark .glass-card {
+    background-image: var(--bx-surface-dark);
+}
+
+table tbody tr:nth-child(even) {
+    background-image: var(--bx-row-alt);
+}
+
+table tbody tr:hover {
+    background-image: var(--bx-row-hover);
+}
+
+.dark table tbody tr:nth-child(even) {
+    background-image: var(--bx-row-alt-dark);
+}
+
+.dark table tbody tr:hover {
+    background-image: var(--bx-row-hover-dark);
+}
+
+table tfoot {
+    background: var(--bx-thead);
+    font-weight: 700;
+}
+
+.dark table tfoot {
+    background: var(--bx-thead-dark);
+}
+
 /* En-têtes de colonnes — identité visuelle commune à tous les tableaux. */
 table thead {
-    background:
-        linear-gradient(110deg, rgba(241, 245, 249, 0.98), rgba(226, 232, 240, 0.92), rgba(248, 250, 252, 0.98));
+    background: var(--bx-thead);
 }
 
 table thead tr {
@@ -494,8 +544,7 @@ table thead td::after {
 }
 
 .dark table thead {
-    background:
-        linear-gradient(110deg, rgba(30, 41, 59, 0.98), rgba(51, 65, 85, 0.94), rgba(15, 23, 42, 0.98));
+    background: var(--bx-thead-dark);
 }
 
 .dark table thead tr {

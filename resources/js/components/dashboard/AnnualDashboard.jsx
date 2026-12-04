@@ -43,11 +43,11 @@ const money0 = (v) => (Number(v) || 0).toLocaleString('fr-FR', { maximumFraction
 const signedPct = (v) => `${v > 0 ? '+' : ''}${(Number(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 
 const CARD_TONES = {
-    blue: 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/30 dark:border-blue-900/60 dark:text-blue-300',
-    green: 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/30 dark:border-emerald-900/60 dark:text-emerald-300',
-    violet: 'bg-violet-50 border-violet-200 text-violet-700 dark:bg-violet-950/30 dark:border-violet-900/60 dark:text-violet-300',
-    orange: 'bg-orange-50 border-orange-200 text-orange-700 dark:bg-orange-950/30 dark:border-orange-900/60 dark:text-orange-300',
-    red: 'bg-red-50 border-red-200 text-red-700 dark:bg-red-950/30 dark:border-red-900/60 dark:text-red-300',
+    blue: 'bg-gradient-to-br from-blue-100 via-blue-50 to-white border-blue-200 text-blue-700 dark:from-blue-900/50 dark:via-blue-950/50 dark:to-slate-900 dark:border-blue-800/60 dark:text-blue-300',
+    green: 'bg-gradient-to-br from-emerald-100 via-emerald-50 to-white border-emerald-200 text-emerald-700 dark:from-emerald-900/50 dark:via-emerald-950/50 dark:to-slate-900 dark:border-emerald-800/60 dark:text-emerald-300',
+    violet: 'bg-gradient-to-br from-violet-100 via-violet-50 to-white border-violet-200 text-violet-700 dark:from-violet-900/50 dark:via-violet-950/50 dark:to-slate-900 dark:border-violet-800/60 dark:text-violet-300',
+    orange: 'bg-gradient-to-br from-orange-100 via-orange-50 to-white border-orange-200 text-orange-700 dark:from-orange-900/50 dark:via-orange-950/50 dark:to-slate-900 dark:border-orange-800/60 dark:text-orange-300',
+    red: 'bg-gradient-to-br from-red-100 via-red-50 to-white border-red-200 text-red-700 dark:from-red-900/50 dark:via-red-950/50 dark:to-slate-900 dark:border-red-800/60 dark:text-red-300',
 };
 
 /** goodWhenUp=false : une hausse est défavorable (ex. surplus payé en trop). */
@@ -101,13 +101,13 @@ function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goo
 }
 
 const TILE_TONES = {
-    green: 'bg-emerald-50 border-emerald-200 text-emerald-600 dark:bg-emerald-950/30 dark:border-emerald-900/60 dark:text-emerald-400',
-    red: 'bg-red-50 border-red-200 text-red-600 dark:bg-red-950/30 dark:border-red-900/60 dark:text-red-400',
-    blue: 'bg-blue-50 border-blue-200 text-blue-600 dark:bg-blue-950/30 dark:border-blue-900/60 dark:text-blue-400',
-    slate: 'bg-slate-50 border-slate-200 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700 dark:text-slate-300',
-    violet: 'bg-violet-50 border-violet-200 text-violet-600 dark:bg-violet-950/30 dark:border-violet-900/60 dark:text-violet-400',
-    orange: 'bg-orange-50 border-orange-200 text-orange-600 dark:bg-orange-950/30 dark:border-orange-900/60 dark:text-orange-400',
-    amber: 'bg-amber-50 border-amber-200 text-amber-600 dark:bg-amber-950/30 dark:border-amber-900/60 dark:text-amber-400',
+    green: 'bg-gradient-to-br from-emerald-50 via-white to-emerald-100 border-emerald-200 text-emerald-600 dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-900/40 dark:border-emerald-800/60 dark:text-emerald-400',
+    red: 'bg-gradient-to-br from-red-50 via-white to-red-100 border-red-200 text-red-600 dark:from-red-950/60 dark:via-slate-900 dark:to-red-900/40 dark:border-red-800/60 dark:text-red-400',
+    blue: 'bg-gradient-to-br from-blue-50 via-white to-blue-100 border-blue-200 text-blue-600 dark:from-blue-950/60 dark:via-slate-900 dark:to-blue-900/40 dark:border-blue-800/60 dark:text-blue-400',
+    slate: 'bg-gradient-to-br from-slate-100 via-white to-slate-200 border-slate-300 text-slate-600 dark:from-slate-800/80 dark:via-slate-900 dark:to-slate-700/60 dark:border-slate-600 dark:text-slate-300',
+    violet: 'bg-gradient-to-br from-violet-50 via-white to-violet-100 border-violet-200 text-violet-600 dark:from-violet-950/60 dark:via-slate-900 dark:to-violet-900/40 dark:border-violet-800/60 dark:text-violet-400',
+    orange: 'bg-gradient-to-br from-orange-50 via-white to-orange-100 border-orange-200 text-orange-600 dark:from-orange-950/60 dark:via-slate-900 dark:to-orange-900/40 dark:border-orange-800/60 dark:text-orange-400',
+    amber: 'bg-gradient-to-br from-amber-50 via-white to-amber-100 border-amber-200 text-amber-600 dark:from-amber-950/60 dark:via-slate-900 dark:to-amber-900/40 dark:border-amber-800/60 dark:text-amber-400',
 };
 
 /** Tuiles d'indicateurs : fond dégradé doux, pastille d'icône dégradée, valeur dans la teinte foncée. */
@@ -461,15 +461,15 @@ export default function AnnualDashboard({ children }) {
 
                 <Panel title="Analyse du Reliquat (surplus) TTC" icon={PiggyBank}>
                     <div className="space-y-2">
-                        <div className="rounded-xl border border-violet-200 bg-violet-50 dark:bg-violet-950/30 dark:border-violet-900/60 px-3 py-2">
+                        <div className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-100 via-violet-50 to-white dark:from-violet-900/50 dark:via-violet-950/50 dark:to-slate-900 dark:border-violet-800/60 px-3 py-2 shadow-sm">
                             <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><Coins className="w-3.5 h-3.5 text-violet-600" />Total Reliquat (surplus)</p>
                             <p className="text-lg font-extrabold tabular-nums text-violet-700 dark:text-violet-300">{money0(reliquat.total)} DH</p>
                         </div>
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-900/60 px-3 py-2">
+                        <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-100 via-emerald-50 to-white dark:from-emerald-900/50 dark:via-emerald-950/50 dark:to-slate-900 dark:border-emerald-800/60 px-3 py-2 shadow-sm">
                             <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><CircleCheck className="w-3.5 h-3.5 text-emerald-600" />Reliquat Récupéré</p>
                             <p className="text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{money0(reliquat.recu)} DH</p>
                         </div>
-                        <div className="rounded-xl border border-orange-200 bg-orange-50 dark:bg-orange-950/30 dark:border-orange-900/60 px-3 py-2">
+                        <div className="rounded-xl border border-orange-200 bg-gradient-to-br from-orange-100 via-orange-50 to-white dark:from-orange-900/50 dark:via-orange-950/50 dark:to-slate-900 dark:border-orange-800/60 px-3 py-2 shadow-sm">
                             <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><CalendarClock className="w-3.5 h-3.5 text-orange-600" />Reste à Récupérer</p>
                             <p className="text-lg font-extrabold tabular-nums text-orange-700 dark:text-orange-300">{money0(reliquat.reste)} DH</p>
                             {reliquat.reste > 0.009 ? (
@@ -505,11 +505,11 @@ export default function AnnualDashboard({ children }) {
                 </div>
                 <div className={`min-w-0 rounded-2xl border px-4 py-3 shadow-sm flex items-center gap-3 ${
                     resume.performant
-                        ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900/60'
-                        : 'bg-amber-50 border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/60'
+                        ? 'bg-gradient-to-br from-emerald-100 via-emerald-50 to-white border-emerald-200 dark:from-emerald-900/50 dark:via-emerald-950/50 dark:to-slate-900 dark:border-emerald-800/60'
+                        : 'bg-gradient-to-br from-amber-100 via-amber-50 to-white border-amber-200 dark:from-amber-900/50 dark:via-amber-950/50 dark:to-slate-900 dark:border-amber-800/60'
                 }`}
                 >
-                    <span className={`shrink-0 rounded-full p-2 text-white ${resume.performant ? 'bg-emerald-500' : 'bg-amber-500'}`}>
+                    <span className={`shrink-0 rounded-full bg-gradient-to-br p-2 text-white shadow-md ${resume.performant ? 'from-emerald-400 to-emerald-700' : 'from-amber-400 to-amber-600'}`}>
                         {resume.performant ? <CircleCheck className="w-6 h-6" /> : <TriangleAlert className="w-6 h-6" />}
                     </span>
                     <div className="min-w-0">

@@ -43,9 +43,9 @@ export function fmtPct(value) {
 export function Panel({ title, icon: Icon, right, children, className = '', bodyClass = 'p-4' }) {
     return (
         <section className={`min-w-0 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-sm overflow-hidden ${className}`}>
-            <header className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
-                <h3 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200 min-w-0">
-                    {Icon && <Icon className="w-4 h-4 text-brand-navy dark:text-blue-300 shrink-0" strokeWidth={2.2} />}
+            <header className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-white/10 bg-gradient-to-r from-brand-navy via-blue-800 to-slate-800 shadow-sm">
+                <h3 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wide text-white min-w-0">
+                    {Icon && <Icon className="w-4 h-4 text-orange-300 shrink-0" strokeWidth={2.2} />}
                     <span className="truncate">{title}</span>
                 </h3>
                 {right}

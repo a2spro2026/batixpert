@@ -111,43 +111,9 @@ function StatusMark({ active, tone }) {
     );
 }
 
-function parseOpDate(value) {
-    const raw = String(value || '').trim();
-    if (!raw) return null;
-    const fr = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (fr) {
-        return `${fr[3]}-${fr[2].padStart(2, '0')}-${fr[1].padStart(2, '0')}`;
-    }
-    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
-    return null;
-}
-
-function monthKeyFromDate(iso) {
-    return iso ? iso.slice(0, 7) : '';
-}
-
-function monthLabelFromKey(key) {
-    if (!key || key.length < 7) return 'Sans date';
-    const [y, m] = key.split('-');
-    const d = new Date(Number(y), Number(m) - 1, 1);
-    if (Number.isNaN(d.getTime())) return 'Sans date';
-    const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-    return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-/** Chronologique par date d'opération (mois) — ordre API, sans regroupement client. */
+/** Chronologique par date d'opération — ordre API, sans bandes de mois ni regroupement client. */
 function rowsByOperationDate(rows) {
-    const flat = [];
-    let lastMonth = null;
-    (rows || []).forEach((row) => {
-        const month = monthKeyFromDate(parseOpDate(row.date));
-        if (month !== lastMonth) {
-            flat.push({ kind: 'month', key: month || 'none', label: monthLabelFromKey(month) });
-            lastMonth = month;
-        }
-        flat.push({ kind: 'row', row });
-    });
-    return flat;
+    return (rows || []).map((row) => ({ kind: 'row', row }));
 }
 
 function buildPrintHtml(rows, summary, filtersLabel) {
