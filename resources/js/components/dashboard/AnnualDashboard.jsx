@@ -75,10 +75,10 @@ function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goo
                     </p>
                     {cumul !== null && cumul !== undefined ? (
                         <p
-                            className="mt-1 border-t border-slate-300/60 dark:border-slate-600/60 pt-1 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums"
+                            className="mt-1.5 border-t border-red-300/60 dark:border-red-800/60 pt-1.5 text-[12.5px] font-bold text-red-600 dark:text-red-400 tabular-nums"
                             title="Cumul depuis le début (tous exercices confondus) jusqu'à la fin de la période : même total que les cartes du relevé."
                         >
-                            Cumul depuis le début : <span className="font-extrabold text-slate-900 dark:text-white">{money0(cumul)} DH</span>
+                            Cumul depuis le début : <span className="font-extrabold">{money0(cumul)} DH</span>
                         </p>
                     ) : null}
                 </div>
