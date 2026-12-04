@@ -15,13 +15,33 @@ class ClientPortalApiController extends Controller
         /** @var Client $client */
         $client = $this->partner($request, 'portal.orders');
 
-        $orders = SaleOrder::with(['client', 'items', 'paymentAllocations.payment'])
+        $models = SaleOrder::with(['client', 'items', 'paymentAllocations.payment'])
             ->where('client_id', $client->id)
             ->where('status', '!=', 'annule')
             ->latest('order_date')
             ->latest('id')
-            ->get()
-            ->map(fn (SaleOrder $o) => $this->formatOrder($o));
+            ->get();
+        $orders = $models->map(fn (SaleOrder $o) => $this->formatOrder($o));
+
+        // Cartes KPI (mêmes définitions que le relevé de compte) :
+        //  - Débit  = total des bons de vente
+        //  - Crédit = total encaissé (règlements au statut Payé)
+        //  - Solde  = règlements en coffre (non encaissés, date d'encaissement à venir)
+        // Seules les trésoreries autorisées pour ce partenaire sont prises en compte.
+        $payments = ClientPayment::query()
+            ->where('client_id', $client->id)
+            ->forPortalTreasuries($client->portalTreasuryFilter())
+            ->get(['id', 'statut', 'montant', 'date_decaissement']);
+
+        $totalDebit = round((float) $models->sum(fn (SaleOrder $o) => (float) ($o->total_ttc ?: $o->subtotal)), 2);
+        $totalCredit = round((float) $payments->where('statut', 'Payé')->sum('montant'), 2);
+        $totalCoffre = round((float) $payments
+            ->filter(function (ClientPayment $p) {
+                $due = $p->date_decaissement;
+
+                return $due && $due->gt(now()->startOfDay()) && ! in_array($p->statut, ['Payé', 'Imp', 'Dévalidé'], true);
+            })
+            ->sum('montant'), 2);
 
         return response()->json([
             'data' => $orders,
@@ -29,6 +49,9 @@ class ClientPortalApiController extends Controller
                 'count' => $orders->count(),
                 'total_montant' => round($orders->sum(fn ($o) => (float) $o['montant']), 2),
                 'total_solde' => round($orders->sum(fn ($o) => (float) $o['solde']), 2),
+                'total_debit' => $totalDebit,
+                'total_credit' => $totalCredit,
+                'total_coffre' => $totalCoffre,
             ],
         ]);
     }

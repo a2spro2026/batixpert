@@ -268,7 +268,7 @@ function OrderMobileCard({ row, onOpen, onPayments }) {
 export default function PortalOrdersPage() {
     const { setRefreshHandler, setRefreshing } = useOutletContext() || {};
     const [rows, setRows] = useState([]);
-    const [meta, setMeta] = useState({ count: 0, total_montant: 0, total_solde: 0 });
+    const [meta, setMeta] = useState({ count: 0, total_debit: 0, total_credit: 0, total_coffre: 0 });
     const [loading, setLoading] = useState(true);
     const [view, setView] = useState(null);
     const [paymentsFor, setPaymentsFor] = useState(null);
@@ -279,7 +279,7 @@ export default function PortalOrdersPage() {
         api.get('/portal/orders')
             .then((r) => {
                 setRows(r.data.data ?? []);
-                setMeta(r.data.meta ?? { count: 0, total_montant: 0, total_solde: 0 });
+                setMeta(r.data.meta ?? { count: 0, total_debit: 0, total_credit: 0, total_coffre: 0 });
             })
             .catch(() => setRows([]))
             .finally(() => {
@@ -304,17 +304,20 @@ export default function PortalOrdersPage() {
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">Mes bons de vente</h2>
 
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                    <div className="rounded-xl bg-brand-navy text-white p-2 sm:p-3 shadow-md min-w-0">
-                        <p className="text-[9px] sm:text-[10px] uppercase text-blue-100 truncate">Bons</p>
-                        <p className="text-base sm:text-xl font-bold tabular-nums truncate">{meta.count}</p>
+                    <div className="rounded-xl bg-gradient-to-br from-blue-600 via-brand-navy to-slate-900 text-white p-2 sm:p-3 shadow-md min-w-0">
+                        <p className="text-[9px] sm:text-[10px] font-bold uppercase text-blue-100 truncate">Débit</p>
+                        <p className="text-[11px] sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_debit)}</p>
+                        <p className="text-[8px] sm:text-[10px] text-blue-100/80 truncate"><span className="sm:hidden">Total bons</span><span className="hidden sm:inline">Total des bons de vente</span></p>
                     </div>
-                    <div className="rounded-xl bg-orange-500 text-white p-2 sm:p-3 shadow-md min-w-0">
-                        <p className="text-[9px] sm:text-[10px] uppercase text-orange-100 truncate">Total</p>
-                        <p className="text-[11px] sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_montant)}</p>
+                    <div className="rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 text-white p-2 sm:p-3 shadow-md min-w-0">
+                        <p className="text-[9px] sm:text-[10px] font-bold uppercase text-emerald-100 truncate">Crédit</p>
+                        <p className="text-[11px] sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_credit)}</p>
+                        <p className="text-[8px] sm:text-[10px] text-emerald-100/80 truncate"><span className="sm:hidden">Encaissé</span><span className="hidden sm:inline">Total encaissé</span></p>
                     </div>
-                    <div className="rounded-xl bg-red-600 text-white p-2 sm:p-3 shadow-md min-w-0">
-                        <p className="text-[9px] sm:text-[10px] uppercase text-red-100 truncate">Solde</p>
-                        <p className="text-[11px] sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_solde)}</p>
+                    <div className="rounded-xl bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 text-white p-2 sm:p-3 shadow-md min-w-0">
+                        <p className="text-[9px] sm:text-[10px] font-bold uppercase text-orange-100 truncate">Solde</p>
+                        <p className="text-[11px] sm:text-lg font-bold tabular-nums truncate">{formatMontant(meta.total_coffre)}</p>
+                        <p className="text-[8px] sm:text-[10px] text-orange-100/80 truncate"><span className="sm:hidden">En coffre</span><span className="hidden sm:inline">Règlements en coffre</span></p>
                     </div>
                 </div>
             </div>
