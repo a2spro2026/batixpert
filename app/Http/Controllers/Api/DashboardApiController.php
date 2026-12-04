@@ -131,6 +131,54 @@ class DashboardApiController extends Controller
             ->select('id', 'name', 'reference', 'start_date', 'end_date', 'status', 'city')
             ->get();
 
+        $tables = $this->tablesPayload();
+
+        return response()->json([
+            'kpis' => [
+                'total_achats' => round($totalAchats, 2),
+                'total_ventes' => round($totalVentes, 2),
+                'reliquat' => round($reliquat, 2),
+                'nombre_chantiers' => $nombreChantiers,
+                'valeur_stock_chantiers' => round($stockChantiers, 2),
+                'valeur_stock_depot' => round($stockDepot, 2),
+                'total_charges' => round($totalCharges, 2),
+                'solde_fournisseur' => $soldeFournisseur,
+                'soldes_fournisseurs' => $soldesFournisseurs,
+                'tresorerie' => round($tresorerie, 2),
+                'chantiers_actifs' => $chantiersActifs,
+                'chantiers_termines' => $chantiersTermines,
+                'depenses_mois' => round($depensesMois, 2),
+                'achats_mois' => round($achatsMois, 2),
+                'stock_disponible' => round($stockDisponible, 2),
+                'factures_impayees_count' => $facturesImpayees->count ?? 0,
+                'factures_impayees_amount' => round($facturesImpayees->amount ?? 0, 2),
+                'charges_mensuelles' => round($chargesMensuelles, 2),
+                'benefices' => round($benefices, 2),
+                'stock_faible' => $stockFaible,
+                'personnel_present' => $personnelPresent,
+            ],
+            'charts' => [
+                'expenses' => $expensesChart,
+                'revenue' => $revenueChart,
+                'purchases' => $purchasesChart,
+                'charges_breakdown' => $chargesBreakdown,
+            ],
+            'chantiers' => $chantiersEnCours,
+            'taches_retard' => $tachesRetard,
+            'calendrier' => $calendrier,
+            'tables' => $tables,
+        ]);
+    }
+
+    /** Tableaux « derniers bons d'achat et de vente » du tableau de bord. */
+    public function tables()
+    {
+        return response()->json(['tables' => $this->tablesPayload()]);
+    }
+
+    /** @return array<string, mixed> */
+    private function tablesPayload(): array
+    {
         $derniersBonsAchats = PurchaseOrder::with(['supplier', 'items', 'paymentAllocations'])
             ->where('status', '!=', 'annule')
             ->latest('order_date')
@@ -177,86 +225,10 @@ class DashboardApiController extends Controller
                 ];
             });
 
-        $derniersBonsCharge = Charge::query()
-            ->latest('charge_date')
-            ->latest('id')
-            ->limit(5)
-            ->get()
-            ->map(fn ($c) => [
-                'date' => $c->charge_date?->format('d/m/Y'),
-                'designation' => $c->designation ?: '—',
-                'beneficiaire' => $c->beneficiaire ?: '—',
-                'regl' => $c->type_reglement ?: '—',
-                'date_decaiss' => $c->date_decaissement?->format('d/m/Y') ?? '—',
-            ]);
-
-        // Semaine en cours (lundi → dimanche), bornée au mois opérationnel
-        $today = Carbon::today();
-        $monthStart = $today->copy()->startOfMonth()->startOfDay();
-        $monthEnd = $today->copy()->endOfMonth()->endOfDay();
-        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
-        $weekEnd = $today->copy()->endOfWeek(Carbon::SUNDAY)->endOfDay();
-        $opWeekStart = $weekStart->greaterThan($monthStart) ? $weekStart : $monthStart;
-        $opWeekEnd = $weekEnd->lessThan($monthEnd) ? $weekEnd : $monthEnd;
-
-        $reglADecaisser = SupplierPayment::query()
-            ->whereIn('statut', ['Inst', 'Report', 'Imp'])
-            ->whereNotNull('date_decaissement')
-            ->whereDate('date_decaissement', '>=', $opWeekStart->toDateString())
-            ->whereDate('date_decaissement', '<=', $opWeekEnd->toDateString())
-            ->orderBy('date_decaissement')
-            ->orderByDesc('id')
-            ->limit(5)
-            ->get()
-            ->map(fn ($p) => [
-                'type_reg' => $p->reglement ?: '—',
-                'numero' => $p->numero ?: '—',
-                'bnq' => $p->banque ?: '—',
-                'tire' => $p->nom_tire ?: '—',
-                'montant' => round((float) $p->montant, 2),
-                'date_decaiss' => $p->date_decaissement?->format('d/m/Y') ?? '—',
-            ]);
-
-        return response()->json([
-            'kpis' => [
-                'total_achats' => round($totalAchats, 2),
-                'total_ventes' => round($totalVentes, 2),
-                'reliquat' => round($reliquat, 2),
-                'nombre_chantiers' => $nombreChantiers,
-                'valeur_stock_chantiers' => round($stockChantiers, 2),
-                'valeur_stock_depot' => round($stockDepot, 2),
-                'total_charges' => round($totalCharges, 2),
-                'solde_fournisseur' => $soldeFournisseur,
-                'soldes_fournisseurs' => $soldesFournisseurs,
-                'tresorerie' => round($tresorerie, 2),
-                'chantiers_actifs' => $chantiersActifs,
-                'chantiers_termines' => $chantiersTermines,
-                'depenses_mois' => round($depensesMois, 2),
-                'achats_mois' => round($achatsMois, 2),
-                'stock_disponible' => round($stockDisponible, 2),
-                'factures_impayees_count' => $facturesImpayees->count ?? 0,
-                'factures_impayees_amount' => round($facturesImpayees->amount ?? 0, 2),
-                'charges_mensuelles' => round($chargesMensuelles, 2),
-                'benefices' => round($benefices, 2),
-                'stock_faible' => $stockFaible,
-                'personnel_present' => $personnelPresent,
-            ],
-            'charts' => [
-                'expenses' => $expensesChart,
-                'revenue' => $revenueChart,
-                'purchases' => $purchasesChart,
-                'charges_breakdown' => $chargesBreakdown,
-            ],
-            'chantiers' => $chantiersEnCours,
-            'taches_retard' => $tachesRetard,
-            'calendrier' => $calendrier,
-            'tables' => [
-                'derniers_bons_achats' => $derniersBonsAchats->values(),
-                'derniers_bons_ventes' => $derniersBonsVentes->values(),
-                'derniers_bons_charge' => $derniersBonsCharge->values(),
-                'regl_a_decaisser' => $reglADecaisser->values(),
-            ],
-        ]);
+        return [
+            'derniers_bons_achats' => $derniersBonsAchats->values(),
+            'derniers_bons_ventes' => $derniersBonsVentes->values(),
+        ];
     }
 
     /**

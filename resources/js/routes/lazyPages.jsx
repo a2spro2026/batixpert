@@ -25,6 +25,8 @@ const loaders = {
     SupplierBalancePage: () => import('../pages/SupplierBalancePage'),
     SupplierRelevePage: () => import('../pages/SupplierRelevePage'),
     SupplierReliquatPage: () => import('../pages/SupplierReliquatPage'),
+    SupplierAnalysisPage: () => import('../pages/SupplierAnalysisPage'),
+    ProfitabilityPage: () => import('../pages/ProfitabilityPage'),
     ClientRelevePage: () => import('../pages/ClientRelevePage'),
     ClientRelancePage: () => import('../pages/ClientRelancePage'),
     UsersPage: () => import('../pages/UsersPage'),
@@ -44,6 +46,8 @@ const ROUTE_LOADERS = {
     '/fournisseurs/balance': loaders.SupplierBalancePage,
     '/fournisseurs/releve-compte': loaders.SupplierRelevePage,
     '/fournisseurs/etat-reliquat': loaders.SupplierReliquatPage,
+    '/fournisseurs/analyse-financiere': loaders.SupplierAnalysisPage,
+    '/monetaire/rentabilite': loaders.ProfitabilityPage,
     '/fournisseurs/reglements-achats': loaders.ReglementFournisseurPage,
     '/clients/fiches': loaders.FicheClientPage,
     '/clients/bons-de-vente': loaders.BonVentesPage,
@@ -124,6 +128,8 @@ export const FactureVentesPage = lazy(loaders.FactureVentesPage);
 export const SupplierBalancePage = lazy(loaders.SupplierBalancePage);
 export const SupplierRelevePage = lazy(loaders.SupplierRelevePage);
 export const SupplierReliquatPage = lazy(loaders.SupplierReliquatPage);
+export const SupplierAnalysisPage = lazy(loaders.SupplierAnalysisPage);
+export const ProfitabilityPage = lazy(loaders.ProfitabilityPage);
 export const ClientRelevePage = lazy(loaders.ClientRelevePage);
 export const ClientRelancePage = lazy(loaders.ClientRelancePage);
 export const UsersPage = lazy(loaders.UsersPage);

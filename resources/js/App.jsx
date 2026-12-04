@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense } from 'react';
-import { BonAchatsPage, BonExecutionListPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, PortalBalancePage, PortalOrdersPage, PortalPaymentsPage, PortalRelevePage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './routes/lazyPages';
+import { BonAchatsPage, BonExecutionListPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, PortalBalancePage, PortalOrdersPage, PortalPaymentsPage, PortalRelevePage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './routes/lazyPages';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
@@ -84,6 +84,7 @@ function AppRoutes() {
                 <Route path="fournisseurs/balance" element={guard('nav.fournisseurs.balance', <SupplierBalancePage />)} />
                 <Route path="fournisseurs/releve-compte" element={guard('nav.fournisseurs.releve-compte', <SupplierRelevePage />)} />
                 <Route path="fournisseurs/etat-reliquat" element={guard('nav.fournisseurs.etat-reliquat', <SupplierReliquatPage />)} />
+                <Route path="fournisseurs/analyse-financiere" element={guard('nav.fournisseurs.analyse-financiere', <SupplierAnalysisPage />)} />
 
                 {/* Client */}
                 <Route path="clients/fiches" element={guard('nav.clients.fiches', <FicheClientPage />)} />
@@ -129,6 +130,7 @@ function AppRoutes() {
                 <Route path="monetaire/charges" element={guard('nav.monetaire.charges', <ChargesPage />)} />
                 <Route path="monetaire/salaires" element={guard('nav.monetaire.salaires', <ModulePage />)} />
                 <Route path="monetaire/tresorerie" element={guard('nav.monetaire.tresorerie', <ModulePage />)} />
+                <Route path="monetaire/rentabilite" element={guard('nav.monetaire.rentabilite', <ProfitabilityPage />)} />
 
                 {/* Configuration */}
                 <Route path="configuration/utilisateurs" element={guard('nav.configuration.utilisateurs', <UsersPage />)} />

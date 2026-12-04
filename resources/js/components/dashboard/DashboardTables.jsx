@@ -1,4 +1,4 @@
-import { Banknote, ClipboardList, ShoppingBag, Wallet } from 'lucide-react';
+import { ClipboardList, ShoppingBag } from 'lucide-react';
 import ReportTable from './ReportTable';
 
 function formatMontant(value) {
@@ -37,23 +37,6 @@ const bonsVentesColumns = [
     { key: 'solde', label: 'Solde', align: 'right', render: (v) => <SoldeCell value={v} /> },
 ];
 
-const bonsChargeColumns = [
-    { key: 'date', label: 'Date' },
-    { key: 'designation', label: 'Désignation' },
-    { key: 'beneficiaire', label: 'Bénéficiaire' },
-    { key: 'regl', label: 'Régl', render: (v) => <span className="font-semibold text-slate-700 dark:text-slate-200">{v || '—'}</span> },
-    { key: 'date_decaiss', label: 'Date Décaiss' },
-];
-
-const reglADecaisserColumns = [
-    { key: 'type_reg', label: 'Type Rég', render: (v) => <span className="font-semibold text-slate-700 dark:text-slate-200">{v || '—'}</span> },
-    { key: 'numero', label: 'N°', render: (v) => <span className="font-mono text-xs font-semibold">{v || '—'}</span> },
-    { key: 'bnq', label: 'Bnq' },
-    { key: 'tire', label: 'Tiré' },
-    { key: 'montant', label: 'Montant', align: 'right', render: (v) => <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">{formatMontant(v)}</span> },
-    { key: 'date_decaiss', label: 'Date Décaiss' },
-];
-
 export default function DashboardTables({ tables, loading }) {
     return (
         <div className="space-y-6 pb-2">
@@ -75,30 +58,6 @@ export default function DashboardTables({ tables, loading }) {
                     rows={tables?.derniers_bons_ventes}
                     loading={loading}
                     accent="from-blue-600 via-blue-700 to-slate-800"
-                    headerStyle="gray"
-                    showCount={false}
-                />
-            </div>
-
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <ReportTable
-                    title="5 Derniers Bon Charge"
-                    icon={Wallet}
-                    columns={bonsChargeColumns}
-                    rows={tables?.derniers_bons_charge}
-                    loading={loading}
-                    accent="from-teal-600 via-cyan-700 to-slate-800"
-                    headerStyle="gray"
-                    showCount={false}
-                />
-
-                <ReportTable
-                    title="5 Régl à Décaisser — Semaine en cours"
-                    icon={Banknote}
-                    columns={reglADecaisserColumns}
-                    rows={tables?.regl_a_decaisser}
-                    loading={loading}
-                    accent="from-rose-500 via-red-500 to-rose-800"
                     headerStyle="gray"
                     showCount={false}
                 />

@@ -6,7 +6,7 @@ export function useDashboard() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        api.get('/dashboard')
+        api.get('/dashboard/tables')
             .then((r) => setData(r.data))
             .catch(() => setData(null))
             .finally(() => setLoading(false));

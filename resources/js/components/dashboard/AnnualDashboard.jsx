@@ -1,0 +1,435 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Package, PieChart, PiggyBank,
+    RefreshCw, Scale, ShoppingCart, TrendingDown, TrendingUp, Trophy, Truck, TriangleAlert, Users,
+} from 'lucide-react';
+import api from '../../lib/api';
+import ExercicePills, { currentExercice, monthOptionsForExercice } from '../ExercicePills';
+import {
+    BarsChart, DonutChart, FilterField, Panel, STATUS_COLORS, fmt, fmtPct, inputClass,
+} from '../analysis/AnalysisParts';
+
+const COLORS = { achats: '#2563eb', ventes: '#16a34a', surplus: '#f97316' };
+const SUPPLIER_LINE_COLORS = ['#2563eb', '#f97316', '#16a34a'];
+
+const REPARTITION_META = {
+    paye: { label: 'Payés / Soldés', color: STATUS_COLORS.paye },
+    inst: { label: 'En instance', color: STATUS_COLORS.inst },
+    report: { label: 'Reportés', color: STATUS_COLORS.report },
+    imp: { label: 'Impayés', color: STATUS_COLORS.imp },
+    deva: { label: 'Dévalidés', color: STATUS_COLORS.deva },
+    surplus: { label: 'Reliquat (surplus)', color: STATUS_COLORS.surplus },
+};
+
+const emptyData = {
+    cards: {
+        achats: { value: 0, delta_pct: null }, ventes: { value: 0, delta_pct: null },
+        marge: { value: 0, delta_pct: null }, surplus: { value: 0, delta_pct: null },
+    },
+    monthly: [],
+    repartition: [],
+    reglements_total: 0,
+    solde_fournisseurs: { labels: [], series: [] },
+    top: { article: null, fournisseur: null, client: null },
+    indicateurs: {},
+    reliquat: { total: 0, recu: 0, reste: 0, credit: 0, attendu: 0 },
+    resume: {},
+};
+
+const money0 = (v) => (Number(v) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+const signedPct = (v) => `${v > 0 ? '+' : ''}${(Number(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+
+const CARD_TONES = {
+    blue: 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/30 dark:border-blue-900/60 dark:text-blue-300',
+    green: 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/30 dark:border-emerald-900/60 dark:text-emerald-300',
+    violet: 'bg-violet-50 border-violet-200 text-violet-700 dark:bg-violet-950/30 dark:border-violet-900/60 dark:text-violet-300',
+    orange: 'bg-orange-50 border-orange-200 text-orange-700 dark:bg-orange-950/30 dark:border-orange-900/60 dark:text-orange-300',
+    red: 'bg-red-50 border-red-200 text-red-700 dark:bg-red-950/30 dark:border-red-900/60 dark:text-red-300',
+};
+
+/** goodWhenUp=false : une hausse est défavorable (ex. surplus payé en trop). */
+function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true }) {
+    const hasDelta = deltaPct !== null && deltaPct !== undefined;
+    const good = hasDelta ? (deltaPct >= 0) === goodWhenUp : true;
+    const Arrow = deltaPct >= 0 ? TrendingUp : TrendingDown;
+    return (
+        <div className={`min-w-0 rounded-2xl border px-4 py-3 shadow-sm ${CARD_TONES[tone]}`}>
+            <div className="flex items-start gap-3">
+                <span className="shrink-0 rounded-xl bg-white/70 dark:bg-slate-900/50 p-2.5 shadow-sm">
+                    <Icon className="w-6 h-6" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-bold leading-tight text-slate-800 dark:text-slate-100">{label}</p>
+                    {sub ? <p className="text-[10px] font-medium leading-tight text-slate-500 dark:text-slate-400">{sub}</p> : null}
+                    <p className="mt-1 text-xl sm:text-2xl font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white truncate">
+                        {money0(value)} <span className="text-sm font-bold">DH</span>
+                    </p>
+                    <p className={`mt-0.5 text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
+                        !hasDelta ? 'text-slate-400' : good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                    }`}
+                    >
+                        {hasDelta ? <Arrow className="w-3.5 h-3.5" /> : null}
+                        {hasDelta ? signedPct(deltaPct) : '—'} <span className="font-semibold text-slate-500 dark:text-slate-400">vs {prevLabel}</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const TILE_TONES = {
+    green: 'bg-emerald-50 border-emerald-200 text-emerald-600 dark:bg-emerald-950/30 dark:border-emerald-900/60 dark:text-emerald-400',
+    red: 'bg-red-50 border-red-200 text-red-600 dark:bg-red-950/30 dark:border-red-900/60 dark:text-red-400',
+    blue: 'bg-blue-50 border-blue-200 text-blue-600 dark:bg-blue-950/30 dark:border-blue-900/60 dark:text-blue-400',
+    slate: 'bg-slate-50 border-slate-200 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700 dark:text-slate-300',
+    violet: 'bg-violet-50 border-violet-200 text-violet-600 dark:bg-violet-950/30 dark:border-violet-900/60 dark:text-violet-400',
+    orange: 'bg-orange-50 border-orange-200 text-orange-600 dark:bg-orange-950/30 dark:border-orange-900/60 dark:text-orange-400',
+    amber: 'bg-amber-50 border-amber-200 text-amber-600 dark:bg-amber-950/30 dark:border-amber-900/60 dark:text-amber-400',
+};
+
+function IndicatorTile({ label, value, tone, icon: Icon }) {
+    return (
+        <div className={`min-w-0 rounded-xl border px-2.5 py-2 text-center ${TILE_TONES[tone]}`}>
+            <p className="flex items-center justify-center gap-1 text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300">
+                <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                <span className="truncate">{label}</span>
+            </p>
+            <p className="mt-1 text-base sm:text-lg font-extrabold tabular-nums leading-tight truncate">{value}</p>
+        </div>
+    );
+}
+
+function TopTile({ icon: Icon, caption, tone, children }) {
+    return (
+        <div className={`min-w-0 rounded-xl border px-2.5 py-2.5 text-center flex flex-col items-center gap-1 ${TILE_TONES[tone]}`}>
+            <p className="text-[10px] font-bold leading-tight text-slate-600 dark:text-slate-300">{caption}</p>
+            <span className="rounded-full bg-white/80 dark:bg-slate-900/60 p-2.5 shadow-sm">
+                <Icon className="w-6 h-6" strokeWidth={2} />
+            </span>
+            {children}
+        </div>
+    );
+}
+
+function Legend({ items }) {
+    return (
+        <ul className="space-y-1 text-xs min-w-0">
+            {items.map((r) => (
+                <li key={r.key} className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1 min-w-0">
+                    <span className="flex items-center gap-2 min-w-0">
+                        <span className="inline-block w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: r.color }} />
+                        <span className="truncate font-semibold text-slate-700 dark:text-slate-200">{r.label}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">
+                        <strong className="text-slate-800 dark:text-white">{fmtPct(r.pct)}</strong>
+                        <span className="ml-2 hidden sm:inline">{money0(r.ttc)}</span>
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+export default function AnnualDashboard() {
+    const [filters, setFilters] = useState({ exercice: currentExercice(), mois: '' });
+    const [data, setData] = useState(emptyData);
+    const [meta, setMeta] = useState({});
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const requestRef = useRef(0);
+    const months = useMemo(() => monthOptionsForExercice(filters.exercice), [filters.exercice]);
+
+    const load = useCallback(() => {
+        const token = ++requestRef.current;
+        setLoading(true);
+        setError('');
+        const params = { exercice: filters.exercice };
+        if (filters.mois) params.mois = filters.mois;
+        api.get('/dashboard/annual', { params })
+            .then((r) => {
+                if (token !== requestRef.current) return;
+                setData({ ...emptyData, ...(r.data.data ?? {}) });
+                setMeta(r.data.meta ?? {});
+            })
+            .catch(() => {
+                if (token !== requestRef.current) return;
+                setData(emptyData);
+                setError('Impossible de charger le tableau de bord.');
+            })
+            .finally(() => {
+                if (token === requestRef.current) setLoading(false);
+            });
+    }, [filters]);
+
+    useEffect(() => { load(); }, [load]);
+
+    const periodLabel = filters.mois
+        ? (months.find((m) => m.value === filters.mois)?.label || filters.mois)
+        : `Exercice ${filters.exercice}`;
+    const prevLabel = String(meta.exercice_precedent || Number(filters.exercice) - 1);
+
+    const { cards, monthly, indicateurs: ind, reliquat, resume, top } = data;
+    const labels = monthly.map((m) => m.label);
+    // Les mois sans aucun bon après le dernier mois renseigné ne sont pas tracés
+    // (évite une courbe qui retombe à 0 pour les mois à venir).
+    const lastMonth = monthly.reduce((last, m) => (m.achats || m.ventes ? m.month : last), 0);
+    const hasMonthly = monthly.some((m) => m.achats || m.ventes || m.surplus);
+    const hasStatuts = monthly.some((m) => ['paye', 'inst', 'report', 'imp', 'deva', 'surplus'].some((k) => m[k]));
+
+    const repartition = (data.repartition || []).map((r) => ({
+        ...r,
+        label: REPARTITION_META[r.key]?.label || r.label,
+        color: REPARTITION_META[r.key]?.color || '#94a3b8',
+    }));
+
+    const solde = data.solde_fournisseurs || { labels: [], series: [] };
+
+    const sumMsg = () => {
+        if (resume.performant) {
+            const growth = resume.croissance_ventes !== null && resume.croissance_ventes !== undefined
+                ? `Progression des ventes de ${signedPct(resume.croissance_ventes)}, `
+                : '';
+            return `${growth}une marge brute de ${money0(resume.marge)} DH et un résultat net de ${money0(resume.resultat)} DH.`;
+        }
+        if ((resume.marge || 0) <= 0) {
+            return `Les achats dépassent les ventes de ${money0(Math.abs(resume.marge))} DH sur la période (marge brute négative).`;
+        }
+        return `Les ventes reculent de ${signedPct(Math.abs(resume.croissance_ventes || 0)).replace('+', '-')} par rapport à ${prevLabel}.`;
+    };
+
+    return (
+        <div className={`space-y-4 transition-opacity ${loading ? 'opacity-70' : ''}`}>
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-sm px-4 py-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <h1 className="flex items-center gap-2 text-lg sm:text-xl font-extrabold text-brand-navy dark:text-white">
+                            <BarChart3 className="w-6 h-6 shrink-0" strokeWidth={2.4} />
+                            <span className="min-w-0 sm:truncate">Analyse Annuelle – {periodLabel}</span>
+                        </h1>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Vue globale de l&apos;activité commerciale, des règlements et des performances
+                        </p>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-[auto_1fr_auto] gap-2 items-end min-w-0 lg:w-[34rem]">
+                        <FilterField label="Exercice">
+                            <ExercicePills
+                                value={filters.exercice}
+                                onChange={(exercice) => setFilters({ exercice, mois: '' })}
+                                tone="dark"
+                            />
+                        </FilterField>
+                        <FilterField label="Mois">
+                            <select value={filters.mois} onChange={(e) => setFilters((f) => ({ ...f, mois: e.target.value }))} className={inputClass}>
+                                {months.map((m) => <option key={m.value || 'all'} value={m.value}>{m.label}</option>)}
+                            </select>
+                        </FilterField>
+                        <button type="button" onClick={load} disabled={loading} className="btn-secondary text-xs h-[34px] px-4 inline-flex items-center justify-center gap-1.5 col-span-2 sm:col-span-1">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualiser
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {error ? <p className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 px-4 py-3 text-sm text-red-600 dark:text-red-300">{error}</p> : null}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                <BigCard label="Achats TTC" value={cards.achats.value} deltaPct={cards.achats.delta_pct} prevLabel={prevLabel} tone="blue" icon={ShoppingCart} />
+                <BigCard label="Ventes TTC" value={cards.ventes.value} deltaPct={cards.ventes.delta_pct} prevLabel={prevLabel} tone="green" icon={TrendingUp} />
+                <BigCard
+                    label="Marge brute TTC"
+                    sub="(Ventes − Achats)"
+                    value={cards.marge.value}
+                    deltaPct={cards.marge.delta_pct}
+                    prevLabel={prevLabel}
+                    tone={cards.marge.value < 0 ? 'red' : 'violet'}
+                    icon={Scale}
+                />
+                <BigCard
+                    label="Reliquat (surplus) TTC"
+                    sub="(Total payé en trop)"
+                    value={cards.surplus.value}
+                    deltaPct={cards.surplus.delta_pct}
+                    prevLabel={prevLabel}
+                    tone="orange"
+                    icon={Coins}
+                    goodWhenUp={false}
+                />
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <Panel title="Achats / Ventes / Reliquat (surplus) par Mois (TTC)" icon={BarChart3}>
+                    <BarsChart
+                        labels={labels}
+                        datasets={[
+                            { label: 'Achats TTC', color: COLORS.achats, data: monthly.map((m) => m.achats) },
+                            { label: 'Ventes TTC', color: COLORS.ventes, data: monthly.map((m) => m.ventes) },
+                            { label: 'Reliquat (surplus) TTC', color: COLORS.surplus, data: monthly.map((m) => m.surplus) },
+                        ]}
+                        height={230}
+                        empty={!hasMonthly && !loading}
+                    />
+                </Panel>
+                <Panel title="Évolution des Achats et Ventes (TTC)" icon={TrendingUp}>
+                    <BarsChart
+                        labels={labels}
+                        datasets={[
+                            { type: 'line', label: 'Achats TTC', color: COLORS.achats, data: monthly.map((m) => (m.month <= lastMonth ? m.achats : null)) },
+                            { type: 'line', label: 'Ventes TTC', color: COLORS.ventes, data: monthly.map((m) => (m.month <= lastMonth ? m.ventes : null)) },
+                        ]}
+                        height={230}
+                        empty={!hasMonthly && !loading}
+                    />
+                </Panel>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                <Panel title="Répartition des Règlements (TTC)" icon={PieChart}>
+                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,170px)_1fr] gap-3 items-center">
+                        <DonutChart
+                            items={repartition.map((r) => ({ label: r.label, value: r.ttc, color: r.color }))}
+                            centerBottom={`${money0(data.reglements_total)}`}
+                            centerTop="DH TTC"
+                            height={170}
+                        />
+                        <Legend items={repartition} />
+                    </div>
+                    <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">Règlements fournisseurs, ventilés par statut.</p>
+                </Panel>
+
+                <Panel title="Évolution du Solde (Reste à payer) par Fournisseur (TTC)" icon={TrendingUp}>
+                    <BarsChart
+                        labels={solde.labels}
+                        datasets={solde.series.map((s, i) => ({
+                            type: 'line',
+                            label: s.name,
+                            color: SUPPLIER_LINE_COLORS[i % SUPPLIER_LINE_COLORS.length],
+                            data: s.data,
+                        }))}
+                        height={210}
+                        empty={!solde.series.length && !loading}
+                    />
+                </Panel>
+
+                <Panel title="Évolution des Statuts des Règlements" icon={BarChart3}>
+                    <BarsChart
+                        labels={labels}
+                        stacked
+                        datasets={['paye', 'inst', 'imp', 'report', 'deva', 'surplus'].map((k) => ({
+                            label: REPARTITION_META[k].label,
+                            color: REPARTITION_META[k].color,
+                            data: monthly.map((m) => m[k]),
+                        }))}
+                        height={210}
+                        empty={!hasStatuts && !loading}
+                    />
+                </Panel>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-[1.05fr_1.35fr_0.9fr] gap-4">
+                <Panel title="Top 3 des Activités" icon={Crown}>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <TopTile icon={Package} caption="Article le Plus Actif" tone="blue">
+                            {top.article ? (
+                                <>
+                                    <p className="text-xs font-extrabold text-slate-800 dark:text-white leading-tight line-clamp-2">{top.article.name}</p>
+                                    <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                                        {Number(top.article.qty).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} {top.article.unit || 'u'}
+                                    </p>
+                                    <p className="text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">{money0(top.article.montant)} DH</p>
+                                </>
+                            ) : <p className="text-[11px] text-slate-400">Aucune vente</p>}
+                        </TopTile>
+                        <TopTile icon={Truck} caption="Fournisseur le Plus Actif" tone="green">
+                            {top.fournisseur ? (
+                                <>
+                                    <p className="text-xs font-extrabold text-slate-800 dark:text-white leading-tight line-clamp-2">{top.fournisseur.name}</p>
+                                    <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">{top.fournisseur.commandes} Commande{top.fournisseur.commandes > 1 ? 's' : ''}</p>
+                                    <p className="text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">{money0(top.fournisseur.montant)} DH</p>
+                                </>
+                            ) : <p className="text-[11px] text-slate-400">Aucun achat</p>}
+                        </TopTile>
+                        <TopTile icon={Users} caption="Client le Plus Actif" tone="orange">
+                            {top.client ? (
+                                <>
+                                    <p className="text-xs font-extrabold text-slate-800 dark:text-white leading-tight line-clamp-2">{top.client.name}</p>
+                                    <p className="text-[11px] font-bold text-orange-600 dark:text-orange-400">{top.client.commandes} Commande{top.client.commandes > 1 ? 's' : ''}</p>
+                                    <p className="text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">{money0(top.client.montant)} DH</p>
+                                </>
+                            ) : <p className="text-[11px] text-slate-400">Aucune vente</p>}
+                        </TopTile>
+                    </div>
+                </Panel>
+
+                <Panel title="Principaux Indicateurs de Performance (TTC)" icon={Gauge}>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <IndicatorTile label="Taux de Règlement" value={fmtPct(ind.taux_reglement)} tone="green" icon={CircleCheck} />
+                        <IndicatorTile label="Taux d'Impayés" value={fmtPct(ind.taux_impaye)} tone="red" icon={TriangleAlert} />
+                        <IndicatorTile label="Taux de Reports" value={fmtPct(ind.taux_report)} tone="blue" icon={CalendarClock} />
+                        <IndicatorTile label="Taux de Dévalidation" value={fmtPct(ind.taux_deva)} tone="slate" icon={CircleX} />
+                        <IndicatorTile label="Taux des Charges" value={fmtPct(ind.taux_charges)} tone="violet" icon={Coins} />
+                        <IndicatorTile label="Taux de Marge" value={fmtPct(ind.taux_marge)} tone={ind.taux_marge < 0 ? 'red' : 'green'} icon={TrendingUp} />
+                        <IndicatorTile label="Résultat Net" value={`${money0(ind.resultat_net)}`} tone={ind.resultat_net < 0 ? 'red' : 'blue'} icon={Trophy} />
+                        <IndicatorTile label="Taux de Reliquat" value={fmtPct(ind.taux_reliquat)} tone="orange" icon={Gauge} />
+                    </div>
+                    <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">
+                        Taux de règlement, impayés, reports, dévalidation et reliquat : part du total des règlements fournisseurs. Charges et marge : part des ventes.
+                        Résultat net = ventes − achats − charges.
+                    </p>
+                </Panel>
+
+                <Panel title="Analyse du Reliquat (surplus) TTC" icon={PiggyBank}>
+                    <div className="space-y-2">
+                        <div className="rounded-xl border border-violet-200 bg-violet-50 dark:bg-violet-950/30 dark:border-violet-900/60 px-3 py-2">
+                            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><Coins className="w-3.5 h-3.5 text-violet-600" />Total Reliquat (surplus)</p>
+                            <p className="text-lg font-extrabold tabular-nums text-violet-700 dark:text-violet-300">{money0(reliquat.total)} DH</p>
+                        </div>
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-900/60 px-3 py-2">
+                            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><CircleCheck className="w-3.5 h-3.5 text-emerald-600" />Reliquat Récupéré</p>
+                            <p className="text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{money0(reliquat.recu)} DH</p>
+                        </div>
+                        <div className="rounded-xl border border-orange-200 bg-orange-50 dark:bg-orange-950/30 dark:border-orange-900/60 px-3 py-2">
+                            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><CalendarClock className="w-3.5 h-3.5 text-orange-600" />Reste à Récupérer</p>
+                            <p className="text-lg font-extrabold tabular-nums text-orange-700 dark:text-orange-300">{money0(reliquat.reste)} DH</p>
+                            {reliquat.reste > 0.009 ? (
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                    dont crédit {money0(reliquat.credit)} · attendu {money0(reliquat.attendu)}
+                                </p>
+                            ) : null}
+                        </div>
+                    </div>
+                </Panel>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-4">
+                <div className="min-w-0 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-sm px-4 py-3">
+                    <h3 className="text-sm font-extrabold text-brand-navy dark:text-white">Résumé – {periodLabel}</h3>
+                    <p className="mt-1.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                        <strong>Ventes TTC :</strong> {money0(resume.ventes)} DH &nbsp;|&nbsp; <strong>Achats TTC :</strong> {money0(resume.achats)} DH &nbsp;|&nbsp;
+                        <strong> Marge brute TTC :</strong> {money0(resume.marge)} DH &nbsp;|&nbsp; <strong>Charges :</strong> {money0(resume.charges)} DH &nbsp;|&nbsp;
+                        <strong> Résultat net :</strong> {money0(resume.resultat)} DH
+                    </p>
+                    <p className="mt-1 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                        <strong>Reliquat (surplus) TTC :</strong> {money0(resume.surplus)} DH (Récupéré : {money0(resume.recu)}, Reste à récupérer : {money0(resume.reste_a_recuperer)}) &nbsp;|&nbsp;
+                        <strong> Reste à payer fournisseurs :</strong> {money0(resume.reste_a_payer)} DH
+                    </p>
+                </div>
+                <div className={`min-w-0 rounded-2xl border px-4 py-3 shadow-sm flex items-center gap-3 ${
+                    resume.performant
+                        ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900/60'
+                        : 'bg-amber-50 border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/60'
+                }`}
+                >
+                    <span className={`shrink-0 rounded-full p-2 text-white ${resume.performant ? 'bg-emerald-500' : 'bg-amber-500'}`}>
+                        {resume.performant ? <CircleCheck className="w-6 h-6" /> : <TriangleAlert className="w-6 h-6" />}
+                    </span>
+                    <div className="min-w-0">
+                        <p className={`text-sm font-extrabold ${resume.performant ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>
+                            {resume.performant ? `${filters.mois ? 'Période' : 'Exercice'} performant !` : `${filters.mois ? 'Période' : 'Exercice'} à surveiller`}
+                        </p>
+                        <p className="text-xs text-slate-700 dark:text-slate-200 leading-snug">{sumMsg()}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}

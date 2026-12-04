@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { Suspense } from 'react';
-import { BonAchatsPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './lazyPages';
+import { BonAchatsPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './lazyPages';
 import { guard } from '../components/RequirePerm';
 
 const employeeCols = [
@@ -21,6 +21,7 @@ export function SidePageRoutes() {
             <Route path="/fournisseurs/balance" element={guard('nav.fournisseurs.balance', <SupplierBalancePage />)} />
             <Route path="/fournisseurs/releve-compte" element={guard('nav.fournisseurs.releve-compte', <SupplierRelevePage />)} />
             <Route path="/fournisseurs/etat-reliquat" element={guard('nav.fournisseurs.etat-reliquat', <SupplierReliquatPage />)} />
+            <Route path="/fournisseurs/analyse-financiere" element={guard('nav.fournisseurs.analyse-financiere', <SupplierAnalysisPage />)} />
             <Route path="/fournisseurs/reglements-achats" element={guard('nav.fournisseurs.reglements-achats', <ReglementFournisseurPage />)} />
             <Route path="/clients/fiches" element={guard('nav.clients.fiches', <FicheClientPage />)} />
             <Route path="/clients/bons-de-vente" element={guard('nav.clients.bons-de-vente', <BonVentesPage />)} />
@@ -53,6 +54,7 @@ export function SidePageRoutes() {
             <Route path="/monetaire/charges" element={guard('nav.monetaire.charges', <ChargesPage />)} />
             <Route path="/monetaire/salaires" element={guard('nav.monetaire.salaires', <ModulePage />)} />
             <Route path="/monetaire/tresorerie" element={guard('nav.monetaire.tresorerie', <ModulePage />)} />
+            <Route path="/monetaire/rentabilite" element={guard('nav.monetaire.rentabilite', <ProfitabilityPage />)} />
             <Route path="/configuration/utilisateurs" element={guard('nav.configuration.utilisateurs', <UsersPage />)} />
             <Route path="/configuration/partenaires" element={guard('nav.configuration.partenaires', <PartnersPage />)} />
             <Route path="/configuration/autorisations" element={guard('nav.configuration.autorisations', <UserAuthorizationsPage />)} />

@@ -26,6 +26,7 @@ class AuthorizationMenu
                     ['label' => 'Balance', 'perm' => 'nav.fournisseurs.balance'],
                     ['label' => 'Relevé Compte', 'perm' => 'nav.fournisseurs.releve-compte'],
                     ['label' => 'Etat Reliquat', 'perm' => 'nav.fournisseurs.etat-reliquat'],
+                    ['label' => 'Analyse Financière', 'perm' => 'nav.fournisseurs.analyse-financiere'],
                 ],
             ],
             [
@@ -93,6 +94,7 @@ class AuthorizationMenu
                     ['label' => 'Charge', 'perm' => 'nav.monetaire.charges'],
                     ['label' => 'Salaire', 'perm' => 'nav.monetaire.salaires'],
                     ['label' => 'Trésorerie', 'perm' => 'nav.monetaire.tresorerie'],
+                    ['label' => 'Rentabilité', 'perm' => 'nav.monetaire.rentabilite'],
                 ],
             ],
             [

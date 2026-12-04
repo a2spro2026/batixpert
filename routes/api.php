@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\ClientRelanceApiController;
 use App\Http\Controllers\Api\ClientPortalApiController;
 use App\Http\Controllers\Api\PartnerApiController;
 use App\Http\Controllers\Api\ClientApiController;
+use App\Http\Controllers\Api\DashboardAnnualApiController;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\Api\DocumentApiController;
 use App\Http\Controllers\Api\EmployeeApiController;
@@ -26,6 +27,8 @@ use App\Http\Controllers\Api\ClientInvoiceApiController;
 use App\Http\Controllers\Api\SupplierPaymentApiController;
 use App\Http\Controllers\Api\SupplierReleveApiController;
 use App\Http\Controllers\Api\SupplierReliquatApiController;
+use App\Http\Controllers\Api\SupplierAnalysisApiController;
+use App\Http\Controllers\Api\ProfitabilityApiController;
 use App\Http\Controllers\Api\QuoteApiController;
 use App\Http\Controllers\Api\SupplierApiController;
 use App\Http\Controllers\Api\StockMouvementApiController;
@@ -57,6 +60,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/dashboard', [DashboardApiController::class, 'index']);
     Route::get('/dashboard/chart', [DashboardApiController::class, 'chart']);
+    Route::get('/dashboard/tables', [DashboardApiController::class, 'tables']);
+    Route::get('/dashboard/annual', [DashboardAnnualApiController::class, 'index']);
 
     Route::apiResource('chantiers', ChantierApiController::class);
     Route::post('chantiers/{chantier}/archive', [ChantierApiController::class, 'archive']);
@@ -85,6 +90,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('supplier-releve/clients', [SupplierReleveApiController::class, 'clients']);
     Route::get('supplier-releve', [SupplierReleveApiController::class, 'index']);
     Route::get('supplier-reliquats', [SupplierReliquatApiController::class, 'index']);
+    Route::get('supplier-analysis', [SupplierAnalysisApiController::class, 'index']);
+    Route::get('supplier-analysis/surplus', [SupplierAnalysisApiController::class, 'surplus']);
+    Route::post('supplier-analysis/surplus/{supplier_payment}', [SupplierAnalysisApiController::class, 'refund']);
+    Route::get('profitability', [ProfitabilityApiController::class, 'index']);
     Route::get('client-releve', [ClientReleveApiController::class, 'index']);
     Route::get('client-relances/meta', [ClientRelanceApiController::class, 'meta']);
     Route::get('client-relances/notifications', [ClientRelanceApiController::class, 'notifications']);
