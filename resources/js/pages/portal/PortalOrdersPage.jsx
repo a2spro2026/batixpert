@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Banknote, Eye, Printer, X } from 'lucide-react';
+import { Banknote, Eye, X } from 'lucide-react';
 import api from '../../lib/api';
-import { openPrintPreview } from '../../lib/printDocument';
 import { MobileCardList } from '../../components/MobileRecordCard';
 
 function formatMontant(value) {
@@ -29,44 +28,6 @@ function statutBadgeClass(statut) {
     if (key === 'deva') return 'bg-violet-100 text-violet-700 border border-violet-200 dark:bg-violet-900/40 dark:text-violet-300 dark:border-violet-700';
     if (key === 'repo') return 'bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700';
     return 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700';
-}
-
-function buildBonHtml(row) {
-    const itemsRows = (row.items?.length ? row.items : [{
-        article_ref: row.article_ref,
-        description: row.designation,
-        unit: row.unit,
-        quantity: row.quantity,
-        unit_price: row.unit_price,
-        total: row.subtotal,
-    }]).map((i) => `<tr>
-<td>${i.article_ref || '—'}</td>
-<td>${i.description || '—'}</td>
-<td>${i.unit || '—'}</td>
-<td>${i.quantity ?? '—'}</td>
-<td>${formatMontant(i.unit_price)}</td>
-<td><strong>${formatMontant(i.total)}</strong></td>
-</tr>`).join('');
-
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bon ${row.reference}</title>
-<style>body{font-family:Arial,sans-serif;padding:32px;color:#1e293b}h1{color:#1e3a5f;font-size:22px}
-table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e2e8f0;padding:8px;font-size:12px;text-align:center}
-th{background:#f8fafc;font-weight:700}.badge{background:#fff7ed;color:#ea580c;padding:4px 10px;border-radius:999px;font-weight:700}
-</style></head><body>
-<h1>BATIXPERT — Bon de Vente <span class="badge">${row.reference}</span></h1>
-<table>
-<tr><th>Date</th><td>${row.order_date || '—'}</td><th>Client</th><td>${row.client || '—'}</td></tr>
-<tr><th>Fournisseur</th><td>${row.fournisseur || '—'}</td><th>Ville</th><td>${row.city || '—'}</td></tr>
-<tr><th>Adresse Livraison</th><td colspan="3">${row.address || '—'}</td></tr>
-<tr><th>Type Régl / Échéance</th><td>${row.reglement || '—'} / ${row.echeance || '—'}</td><th>Chauffeur</th><td>${row.chauffeur || '—'}</td></tr>
-</table>
-<table>
-<thead><tr><th>Réf</th><th>Désignation</th><th>U</th><th>Qté</th><th>P/U</th><th>S/Total</th></tr></thead>
-<tbody>${itemsRows}</tbody>
-</table>
-<p style="text-align:right;font-weight:700;margin-top:12px">Total : ${formatMontant(row.subtotal ?? row.montant)}</p>
-<p style="text-align:right">Payé : ${formatMontant(row.montant_paye)} — Solde : ${formatMontant(row.solde)}</p>
-</body></html>`;
 }
 
 function ViewModal({ row, onClose }) {
@@ -334,11 +295,6 @@ export default function PortalOrdersPage() {
 
     useEffect(() => { load(); }, [load]);
 
-    const printRow = (row) => openPrintPreview(buildBonHtml(row), {
-        title: `Bon de vente ${row.reference || ''}`,
-        filename: `bon-vente-${row.reference || row.id}`,
-    });
-
     return (
         <div className="flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden">
             <ViewModal row={view} onClose={() => setView(null)} />
@@ -405,7 +361,6 @@ export default function PortalOrdersPage() {
                                         <div className="flex justify-center gap-1">
                                             <button type="button" onClick={() => setPaymentsFor(row)} className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30" title="Paiements"><Banknote className="w-4 h-4" /></button>
                                             <button type="button" onClick={() => setView(row)} className="p-1.5 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30" title="Voir"><Eye className="w-4 h-4" /></button>
-                                            <button type="button" onClick={() => printRow(row)} className="p-1.5 rounded-lg text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" title="Imprimer"><Printer className="w-4 h-4" /></button>
                                         </div>
                                     </td>
                                 </tr>

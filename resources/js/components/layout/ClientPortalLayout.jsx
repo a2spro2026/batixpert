@@ -79,7 +79,7 @@ export default function ClientPortalLayout() {
     };
 
     return (
-        <div className="fixed inset-0 z-0 flex flex-col overflow-hidden overscroll-none bg-slate-50 dark:bg-slate-950">
+        <div className="fixed inset-0 z-0 flex flex-col overflow-hidden overscroll-none bg-slate-50 dark:bg-slate-950 print:hidden">
             <header className="shrink-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                 <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
                     <div className="min-w-0">
