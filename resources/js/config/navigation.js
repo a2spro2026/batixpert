@@ -41,7 +41,6 @@ import {
     TrendingUp,
     FileText,
     Warehouse,
-    BarChart3,
 } from 'lucide-react';
 
 export const navigation = [
@@ -65,7 +64,6 @@ export const navigation = [
             { to: '/fournisseurs/balance', label: 'Balance', icon: Scale, perm: 'nav.fournisseurs.balance' },
             { to: '/fournisseurs/releve-compte', label: 'Relevé Compte', icon: ScrollText, perm: 'nav.fournisseurs.releve-compte' },
             { to: '/fournisseurs/etat-reliquat', label: 'Etat Reliquat', icon: Coins, perm: 'nav.fournisseurs.etat-reliquat' },
-            { to: '/fournisseurs/analyse-financiere', label: 'Analyse Financière', icon: BarChart3, perm: 'nav.fournisseurs.analyse-financiere' },
         ],
     },
     {

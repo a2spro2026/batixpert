@@ -26,7 +26,7 @@ class AuthorizationMenu
                     ['label' => 'Balance', 'perm' => 'nav.fournisseurs.balance'],
                     ['label' => 'Relevé Compte', 'perm' => 'nav.fournisseurs.releve-compte'],
                     ['label' => 'Etat Reliquat', 'perm' => 'nav.fournisseurs.etat-reliquat'],
-                    ['label' => 'Analyse Financière', 'perm' => 'nav.fournisseurs.analyse-financiere'],
+                    ['label' => 'Suivi des surplus (depuis le dashboard)', 'perm' => 'nav.fournisseurs.analyse-financiere'],
                 ],
             ],
             [

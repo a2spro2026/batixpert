@@ -3,7 +3,9 @@ import {
     BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Package, PieChart, PiggyBank,
     RefreshCw, Scale, ShoppingCart, TrendingDown, TrendingUp, Trophy, Truck, TriangleAlert, Users,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import api from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
 import ExercicePills, { currentExercice, monthOptionsForExercice } from '../ExercicePills';
 import {
     BarsChart, DonutChart, FilterField, Panel, STATUS_COLORS, fmt, fmtPct, inputClass,
@@ -48,7 +50,7 @@ const CARD_TONES = {
 };
 
 /** goodWhenUp=false : une hausse est défavorable (ex. surplus payé en trop). */
-function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true }) {
+function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true, cumul }) {
     const hasDelta = deltaPct !== null && deltaPct !== undefined;
     const good = hasDelta ? (deltaPct >= 0) === goodWhenUp : true;
     const Arrow = deltaPct >= 0 ? TrendingUp : TrendingDown;
@@ -71,6 +73,14 @@ function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goo
                         {hasDelta ? <Arrow className="w-3.5 h-3.5" /> : null}
                         {hasDelta ? signedPct(deltaPct) : '—'} <span className="font-semibold text-slate-500 dark:text-slate-400">vs {prevLabel}</span>
                     </p>
+                    {cumul !== null && cumul !== undefined ? (
+                        <p
+                            className="mt-1 border-t border-slate-300/60 dark:border-slate-600/60 pt-1 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums"
+                            title="Cumul depuis le début (tous exercices confondus) jusqu'à la fin de la période : même total que les cartes du relevé."
+                        >
+                            Cumul depuis le début : <span className="font-extrabold text-slate-900 dark:text-white">{money0(cumul)} DH</span>
+                        </p>
+                    ) : null}
                 </div>
             </div>
         </div>
@@ -131,6 +141,7 @@ function Legend({ items }) {
 }
 
 export default function AnnualDashboard() {
+    const { can } = useAuth();
     const [filters, setFilters] = useState({ exercice: currentExercice(), mois: '' });
     const [data, setData] = useState(emptyData);
     const [meta, setMeta] = useState({});
@@ -233,8 +244,8 @@ export default function AnnualDashboard() {
             {error ? <p className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 px-4 py-3 text-sm text-red-600 dark:text-red-300">{error}</p> : null}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                <BigCard label="Achats TTC" value={cards.achats.value} deltaPct={cards.achats.delta_pct} prevLabel={prevLabel} tone="blue" icon={ShoppingCart} />
-                <BigCard label="Ventes TTC" value={cards.ventes.value} deltaPct={cards.ventes.delta_pct} prevLabel={prevLabel} tone="green" icon={TrendingUp} />
+                <BigCard label="Achats TTC" value={cards.achats.value} deltaPct={cards.achats.delta_pct} prevLabel={prevLabel} tone="blue" icon={ShoppingCart} cumul={cards.achats.cumul} />
+                <BigCard label="Ventes TTC" value={cards.ventes.value} deltaPct={cards.ventes.delta_pct} prevLabel={prevLabel} tone="green" icon={TrendingUp} cumul={cards.ventes.cumul} />
                 <BigCard
                     label="Marge brute TTC"
                     sub="(Ventes − Achats)"
@@ -243,6 +254,7 @@ export default function AnnualDashboard() {
                     prevLabel={prevLabel}
                     tone={cards.marge.value < 0 ? 'red' : 'violet'}
                     icon={Scale}
+                    cumul={cards.marge.cumul}
                 />
                 <BigCard
                     label="Reliquat (surplus) TTC"
@@ -396,6 +408,14 @@ export default function AnnualDashboard() {
                                 </p>
                             ) : null}
                         </div>
+                        {can('nav.fournisseurs.analyse-financiere') ? (
+                            <Link
+                                to="/fournisseurs/analyse-financiere"
+                                className="block text-center text-[11px] font-bold text-brand-navy dark:text-blue-300 hover:underline pt-0.5"
+                            >
+                                Suivi des remboursements →
+                            </Link>
+                        ) : null}
                     </div>
                 </Panel>
             </div>

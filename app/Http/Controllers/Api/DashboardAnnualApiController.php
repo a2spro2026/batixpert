@@ -29,6 +29,9 @@ class DashboardAnnualApiController extends Controller
 {
     private const MONTH_LABELS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
 
+    /** Même règle que le relevé client : TTC du bon, à défaut son sous-total. */
+    private const SALE_AMOUNT_SQL = 'IF(total_ttc <> 0, total_ttc, COALESCE(subtotal, 0))';
+
     public function index(Request $request)
     {
         $year = (int) $request->input('exercice', now()->year);
@@ -73,10 +76,19 @@ class DashboardAnnualApiController extends Controller
         $delta = fn (float $now, float $before): ?float => abs($before) > 0.009
             ? round(($now - $before) / abs($before) * 100, 1)
             : null;
-        $card = fn (float $now, float $before): array => [
+        // Cumul depuis le début (comme les cartes du relevé en mode exercice) :
+        // jusqu'à fin d'exercice, ou jusqu'à fin du mois choisi.
+        $upTo = $mois
+            ? Carbon::createFromFormat('Y-m-d', $mois.'-01')->endOfMonth()->toDateString()
+            : $year.'-12-31';
+        $cumulAchats = $this->purchasesCumul($upTo);
+        $cumulVentes = $this->salesCumul($upTo);
+
+        $card = fn (float $now, float $before, ?float $cumul = null): array => [
             'value' => round($now, 2),
             'prev' => round($before, 2),
             'delta_pct' => $delta($now, $before),
+            'cumul' => $cumul === null ? null : round($cumul, 2),
         ];
 
         $rep = collect($analysis['repartition'])->keyBy('key');
@@ -89,9 +101,9 @@ class DashboardAnnualApiController extends Controller
         return response()->json([
             'data' => [
                 'cards' => [
-                    'achats' => $card($achats, $prevAchats),
-                    'ventes' => $card($ventes, $prevVentes),
-                    'marge' => $card($marge, $prevMarge),
+                    'achats' => $card($achats, $prevAchats, $cumulAchats),
+                    'ventes' => $card($ventes, $prevVentes, $cumulVentes),
+                    'marge' => $card($marge, $prevMarge, $cumulVentes - $cumulAchats),
                     'surplus' => $card($surplusTotal, $prevSurplus),
                 ],
                 'monthly' => $monthly,
@@ -158,7 +170,7 @@ class DashboardAnnualApiController extends Controller
         return SaleOrder::query()
             ->where($this->notCancelled())
             ->whereBetween('order_date', [$year.'-01-01', $year.'-12-31'])
-            ->selectRaw('MONTH(order_date) as m, SUM(total_ttc) as total')
+            ->selectRaw('MONTH(order_date) as m, SUM('.self::SALE_AMOUNT_SQL.') as total')
             ->groupBy('m')
             ->pluck('total', 'm')
             ->map(fn ($v) => (float) $v)
@@ -172,7 +184,27 @@ class DashboardAnnualApiController extends Controller
         return (float) SaleOrder::query()
             ->where($this->notCancelled())
             ->whereBetween('order_date', [$from, $to])
+            ->selectRaw('SUM('.self::SALE_AMOUNT_SQL.') as total')
+            ->value('total');
+    }
+
+    /** Achats TTC depuis le début jusqu'à la date donnée (incluse). */
+    private function purchasesCumul(string $upTo): float
+    {
+        return (float) PurchaseOrder::query()
+            ->where($this->notCancelled())
+            ->whereDate('order_date', '<=', $upTo)
             ->sum('total_ttc');
+    }
+
+    /** Ventes TTC depuis le début jusqu'à la date donnée (incluse). */
+    private function salesCumul(string $upTo): float
+    {
+        return (float) SaleOrder::query()
+            ->where($this->notCancelled())
+            ->whereDate('order_date', '<=', $upTo)
+            ->selectRaw('SUM('.self::SALE_AMOUNT_SQL.') as total')
+            ->value('total');
     }
 
     private function chargesTotal(int $year, ?string $mois): float
@@ -296,7 +328,7 @@ class DashboardAnnualApiController extends Controller
             ->where($this->notCancelled())
             ->whereBetween('order_date', [$from, $to])
             ->whereNotNull('client_id')
-            ->selectRaw('client_id, COUNT(*) as commandes, SUM(total_ttc) as total')
+            ->selectRaw('client_id, COUNT(*) as commandes, SUM('.self::SALE_AMOUNT_SQL.') as total')
             ->groupBy('client_id')
             ->orderByDesc('total')
             ->first();
