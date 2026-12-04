@@ -110,12 +110,57 @@ const TILE_TONES = {
     amber: 'bg-amber-50 border-amber-200 text-amber-600 dark:bg-amber-950/30 dark:border-amber-900/60 dark:text-amber-400',
 };
 
+/** Tuiles d'indicateurs : fond dégradé doux, pastille d'icône dégradée, valeur dans la teinte foncée. */
+const INDICATOR_TONES = {
+    green: {
+        box: 'from-emerald-50 via-white to-emerald-100 border-emerald-200 dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-900/40 dark:border-emerald-800/60',
+        chip: 'from-emerald-500 to-emerald-700',
+        value: 'text-emerald-700 dark:text-emerald-300',
+    },
+    blue: {
+        box: 'from-blue-50 via-white to-blue-100 border-blue-200 dark:from-blue-950/60 dark:via-slate-900 dark:to-blue-900/40 dark:border-blue-800/60',
+        chip: 'from-blue-500 to-blue-800',
+        value: 'text-blue-800 dark:text-blue-300',
+    },
+    violet: {
+        box: 'from-violet-50 via-white to-violet-100 border-violet-200 dark:from-violet-950/60 dark:via-slate-900 dark:to-violet-900/40 dark:border-violet-800/60',
+        chip: 'from-violet-500 to-violet-700',
+        value: 'text-violet-700 dark:text-violet-300',
+    },
+    slate: {
+        box: 'from-slate-100 via-white to-slate-200 border-slate-300 dark:from-slate-800/80 dark:via-slate-900 dark:to-slate-700/60 dark:border-slate-600',
+        chip: 'from-slate-500 to-slate-700',
+        value: 'text-slate-700 dark:text-slate-200',
+    },
+    red: {
+        box: 'from-red-50 via-white to-red-100 border-red-200 dark:from-red-950/60 dark:via-slate-900 dark:to-red-900/40 dark:border-red-800/60',
+        chip: 'from-red-500 to-red-700',
+        value: 'text-red-700 dark:text-red-300',
+    },
+    amber: {
+        box: 'from-amber-50 via-white to-amber-100 border-amber-200 dark:from-amber-950/60 dark:via-slate-900 dark:to-amber-900/40 dark:border-amber-800/60',
+        chip: 'from-amber-400 to-amber-600',
+        value: 'text-amber-700 dark:text-amber-300',
+    },
+    orange: {
+        box: 'from-orange-50 via-white to-orange-100 border-orange-200 dark:from-orange-950/60 dark:via-slate-900 dark:to-orange-900/40 dark:border-orange-800/60',
+        chip: 'from-orange-400 to-orange-600',
+        value: 'text-orange-700 dark:text-orange-300',
+    },
+};
+
 function IndicatorTile({ label, value, tone, icon: Icon, help }) {
+    const t = INDICATOR_TONES[tone] || INDICATOR_TONES.slate;
     return (
-        <div className={`min-w-0 rounded-xl border px-2 py-2 text-center flex flex-col items-center justify-between gap-1 ${TILE_TONES[tone]}`} title={help}>
-            <Icon className="w-4 h-4 shrink-0" strokeWidth={2.2} />
-            <p className="text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300">{label}</p>
-            <p className="text-base font-extrabold tabular-nums leading-tight whitespace-nowrap">{value}</p>
+        <div
+            className={`min-w-0 rounded-xl border bg-gradient-to-br px-2 py-3 text-center flex flex-col items-center justify-center gap-2 shadow-sm ${t.box}`}
+            title={help}
+        >
+            <span className={`rounded-full bg-gradient-to-br p-2 text-white shadow-md ring-2 ring-white/70 dark:ring-slate-900/60 ${t.chip}`}>
+                <Icon className="w-5 h-5 shrink-0" strokeWidth={2.2} />
+            </span>
+            <p className="text-xs font-bold leading-tight text-slate-600 dark:text-slate-300">{label}</p>
+            <p className={`text-xl font-extrabold tabular-nums leading-tight whitespace-nowrap ${t.value}`}>{value}</p>
         </div>
     );
 }
@@ -395,8 +440,8 @@ export default function AnnualDashboard({ children }) {
                     </p>
                 </Panel>
 
-                <Panel title="Principaux Indicateurs de Performance (TTC)" icon={Gauge}>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <Panel title="Principaux Indicateurs de Performance (TTC)" icon={Gauge} className="flex flex-col" bodyClass="p-4 flex-1 flex flex-col">
+                    <div className="grid flex-1 grid-cols-2 sm:grid-cols-5 auto-rows-fr gap-2.5">
                         <IndicatorTile label="Taux de Règlement" value={fmtPct(ind.taux_reglement)} tone="green" icon={CircleCheck} help="Règlements comptabilisés (Payé + En instance + reliquat) / achats TTC de la période." />
                         <IndicatorTile label="Taux des Chèques" value={fmtPct(ind.taux_cheque)} tone="blue" icon={Landmark} help="Part des règlements fournisseurs payés par chèque." />
                         <IndicatorTile label="Taux d'Espèces" value={fmtPct(ind.taux_especes)} tone="green" icon={Banknote} help="Part des règlements fournisseurs payés en espèces." />
