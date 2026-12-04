@@ -310,9 +310,8 @@ export default function PortalOrdersPage() {
             <ViewModal row={view} onClose={() => setView(null)} />
             <PaymentsPanel order={paymentsFor} onClose={() => setPaymentsFor(null)} />
 
-            <div className="shrink-0 space-y-2.5 pb-2.5">
-                <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white truncate">Mes bons de vente</h2>
+            <div className="shrink-0 space-y-2 pb-2.5">
+                <div className="flex justify-end">
                     <ExercicePills value={exercice} onChange={setExercice} tone="dark" />
                 </div>
 
