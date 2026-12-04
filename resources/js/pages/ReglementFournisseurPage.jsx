@@ -566,6 +566,40 @@ export default function ReglementFournisseurPage() {
         }
     };
 
+    const handleTresorerieChange = async (row, tresorerie) => {
+        const value = String(tresorerie ?? '').trim() || null;
+        setPayments((prev) => prev.map((p) => (p.id === row.id ? { ...p, tresorerie: value } : p)));
+        try {
+            await api.put(`/supplier-payments/${row.id}`, { tresorerie: value });
+            loadMeta();
+        } catch (err) {
+            setError(err.response?.data?.message || 'Impossible de modifier la trésorerie');
+            loadPayments();
+        }
+    };
+
+    const renderTresorerieSelect = (row, className) => {
+        const current = row.tresorerie != null ? String(row.tresorerie) : '';
+        if (!visibility.canSaisir) {
+            return <span>{current || '—'}</span>;
+        }
+        return (
+            <select
+                value={current}
+                onChange={(e) => handleTresorerieChange(row, e.target.value)}
+                className={className}
+            >
+                <option value="">—</option>
+                {suppliers.map((s) => (
+                    <option key={s.id} value={s.name}>{s.name}</option>
+                ))}
+                {current && !suppliers.some((s) => s.name === current) && (
+                    <option value={current}>{current}</option>
+                )}
+            </select>
+        );
+    };
+
     const handleDelete = async (row) => {
         if (!window.confirm(`Supprimer le règlement ${row.reference} ?`)) return;
         try {
@@ -849,7 +883,7 @@ export default function ReglementFournisseurPage() {
                                         { label: 'Montant', value: formatMontant(row.montant), className: 'font-bold text-brand-navy dark:text-blue-300' },
                                         { label: 'Type', value: row.reglement || '—' },
                                         { label: 'N° · Bnq', value: [row.numero, row.banque].filter(Boolean).join(' · ') || '—' },
-                                        { label: 'Trésorerie', value: row.tresorerie != null && row.tresorerie !== '' ? String(row.tresorerie) : '—' },
+                                        { label: 'Trésorerie', value: renderTresorerieSelect(row, 'w-full rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-2 py-1 text-xs font-semibold outline-none') },
                                         { label: 'Date décaiss', value: row.date_decaissement || '—' },
                                         { label: 'Nom de tiré', value: row.nom_tire || '—', full: true },
                                     ]}
@@ -903,7 +937,9 @@ export default function ReglementFournisseurPage() {
                                             <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">{row.banque || '—'}</td>
                                             <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">{row.date_decaissement || '—'}</td>
                                             <td className="px-3 py-2.5 text-center font-semibold tabular-nums text-brand-navy dark:text-blue-300">{formatMontant(row.montant)}</td>
-                                            <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">{row.tresorerie != null && row.tresorerie !== '' ? String(row.tresorerie) : '—'}</td>
+                                            <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">
+                                                {renderTresorerieSelect(row, 'max-w-[150px] rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-2 py-1 text-[11px] font-semibold outline-none')}
+                                            </td>
                                             <td className="px-3 py-2.5 text-center">
                                                 <select
                                                     value={row.statut || 'Inst'}
