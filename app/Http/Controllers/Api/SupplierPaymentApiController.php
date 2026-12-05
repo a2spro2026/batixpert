@@ -230,8 +230,8 @@ class SupplierPaymentApiController extends Controller
                 $orderTotal = round((float) $row['order']->total_ttc, 2);
                 $action = $row['action'] ?? 'Inst';
 
-                // Payé seulement si le bon est soldé. Inst choisi explicitement reste Inst.
-                if ($action === 'Payé' || $action === null || $action === '') {
+                // Inst/Payé : calcul auto selon solde après règlement. Report/Imp/Dévalidé : choix manuel.
+                if (in_array($action, ['Payé', 'Inst', null, ''], true)) {
                     $action = ($orderTotal > 0 && $newPaid + 0.009 >= $orderTotal) ? 'Payé' : 'Inst';
                 }
 

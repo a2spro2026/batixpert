@@ -519,7 +519,15 @@ export default function ReglementFournisseurPage() {
         loadMeta();
     };
 
-    const toggleSelect = (id) => setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
+    const toggleSelect = (id) => {
+        setSelected((prev) => {
+            const nextOn = !prev[id];
+            if (nextOn) {
+                setActions((a) => ({ ...a, [id]: a[id] && a[id] !== 'Inst' ? a[id] : 'Payé' }));
+            }
+            return { ...prev, [id]: nextOn };
+        });
+    };
 
     const toggleSelectAll = () => {
         if (selectedIds.length === orders.length) {
@@ -527,33 +535,22 @@ export default function ReglementFournisseurPage() {
             return;
         }
         const next = {};
-        orders.forEach((o) => { next[o.id] = true; });
+        const nextActions = { ...actions };
+        orders.forEach((o) => {
+            next[o.id] = true;
+            if (!nextActions[o.id] || nextActions[o.id] === 'Inst') {
+                nextActions[o.id] = 'Payé';
+            }
+        });
         setSelected(next);
+        setActions(nextActions);
     };
 
-    const setAction = async (orderId, action) => {
+    // Statut local pendant la saisie — appliqué à la validation du règlement
+    const setAction = (orderId, action) => {
         setActions((prev) => ({ ...prev, [orderId]: action }));
-        try {
-            const r = await api.patch(`/supplier-payments/orders/${orderId}/action`, { payment_action: action });
-            const updated = r.data;
-            if (updated?.id) {
-                setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...updated } : o)));
-                setActions((prev) => ({ ...prev, [orderId]: updated.payment_action || action }));
-            } else {
-                setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, payment_action: action } : o)));
-            }
-            setError('');
-        } catch (err) {
-            const msg = err.response?.data?.message || 'Action impossible';
-            setError(msg);
-            const data = err.response?.data?.data;
-            if (data?.id) {
-                setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...data } : o)));
-                setActions((prev) => ({ ...prev, [orderId]: data.payment_action || 'Inst' }));
-            } else if (form.supplier_id) {
-                loadOrders(form.supplier_id);
-            }
-        }
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, payment_action: action } : o)));
+        setError('');
     };
 
     const handleStatutChange = async (row, statut) => {
@@ -1200,7 +1197,7 @@ export default function ReglementFournisseurPage() {
                         <table className="w-full text-sm min-w-[1100px]">
                             <thead className="sticky top-0 z-10">
                                 <tr className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 shadow-sm">
-                                    {['N° Bon', 'Date Commande', 'Client Livré', 'Montant Bon', 'Montant Payé', 'Solde', 'Sélection', 'Action'].map((h) => (
+                                    {['N° Bon', 'Date Commande', 'Client Livré', 'Montant Bon', 'Montant Payé', 'Solde', 'Sélection', 'Statuts'].map((h) => (
                                         <th key={h} className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap text-center bg-slate-50 dark:bg-slate-800">{h}</th>
                                     ))}
                                 </tr>
