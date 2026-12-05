@@ -13,7 +13,7 @@ function SidePanelApp({ path, auth, theme }) {
         <ThemeContext.Provider value={theme}>
             <AuthContext.Provider value={auth}>
                 <MemoryRouter initialEntries={[path]}>
-                    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+                    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2 sm:p-3">
                         <SidePageRoutes />
                     </div>
                 </MemoryRouter>

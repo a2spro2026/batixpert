@@ -909,7 +909,7 @@ export default function ReglementFournisseurPage() {
                             ))}
                         </MobileCardList>
                     </div>
-                    <div className="hidden min-w-0 overflow-x-auto overflow-y-auto lg:block lg:flex-1 lg:min-h-0">
+                    <div className="hidden min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain lg:block">
                         <table className="w-full text-sm min-w-[1100px]">
                             <thead className="sticky top-0 z-10">
                                 <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm">
@@ -974,7 +974,7 @@ export default function ReglementFournisseurPage() {
 
     /* ───────────── FORM VIEW (Nouveau / Modifier) ───────────── */
     return (
-        <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-4">
+        <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden gap-3">
             <ImportReglModal
                 open={importOpen}
                 rows={importRows}
@@ -986,7 +986,7 @@ export default function ReglementFournisseurPage() {
                 onApply={applyImport}
             />
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit} className="shrink-0 space-y-3">
                 {error && (
                     <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm border border-red-100 dark:border-red-800">{error}</div>
                 )}
@@ -1127,11 +1127,14 @@ export default function ReglementFournisseurPage() {
             </form>
 
             {!editingId && (
-                <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="px-5 py-3.5 bg-gradient-to-r from-amber-500 via-orange-500 to-orange-700 border-b border-white/10">
-                        <h3 className="text-sm font-bold text-white uppercase tracking-wide">Commande à Payer :</h3>
+                <div className="glass-card flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
+                    <div className="shrink-0 px-5 py-3.5 bg-gradient-to-r from-amber-500 via-orange-500 to-orange-700 border-b border-white/10">
+                        <h3 className="text-sm font-bold text-white uppercase tracking-wide">
+                            Commande à Payer :
+                            <span className="ml-2 font-semibold text-white/80">({orders.length})</span>
+                        </h3>
                     </div>
-                    <div className="lg:hidden">
+                    <div className="lg:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
                         {loading ? (
                             <MobileCardList loading skeletonCount={3} />
                         ) : !form.supplier_id ? (
@@ -1193,12 +1196,12 @@ export default function ReglementFournisseurPage() {
                             </div>
                         )}
                     </div>
-                    <div className="hidden min-w-0 overflow-x-auto lg:block">
+                    <div className="hidden min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain lg:block">
                         <table className="w-full text-sm min-w-[1100px]">
-                            <thead>
-                                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+                            <thead className="sticky top-0 z-10">
+                                <tr className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 shadow-sm">
                                     {['N° Bon', 'Date Commande', 'Client Livré', 'Montant Bon', 'Montant Payé', 'Solde', 'Sélection', 'Action'].map((h) => (
-                                        <th key={h} className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap text-center">{h}</th>
+                                        <th key={h} className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap text-center bg-slate-50 dark:bg-slate-800">{h}</th>
                                     ))}
                                 </tr>
                             </thead>
@@ -1275,6 +1278,10 @@ export default function ReglementFournisseurPage() {
                         </table>
                     </div>
                 </div>
+            )}
+
+            {editingId && (
+                <div className="flex-1 min-h-0" aria-hidden="true" />
             )}
         </div>
     );
