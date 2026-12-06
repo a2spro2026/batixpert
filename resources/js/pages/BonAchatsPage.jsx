@@ -7,6 +7,7 @@ import { useChauffeurs } from '../hooks/useChauffeurs';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
 import ExercicePills, { currentExercice } from '../components/ExercicePills';
+import { namesMatch } from '../lib/nameMatch';
 
 const UNIT_OPTIONS = ['', 'Kg', 'U', 'Sac', 'ML', 'M²', 'M³', 'Tn', 'M'];
 const REGLEMENT_OPTIONS = ['', 'Esp', 'Chq', 'Eff', 'Vir', 'Vers'];
@@ -323,8 +324,9 @@ export default function BonAchatsPage() {
         if (!matchesOrderMonth(row, tableFilters.month)) return false;
         if (tableFilters.supplier_id && String(row.supplier_id) !== String(tableFilters.supplier_id)) return false;
         if (tableFilters.client_id) {
-            const clientName = clients.find((c) => String(c.id) === String(tableFilters.client_id))?.name?.toLowerCase() || '';
-            if (clientName && !(row.client_livre || '').toLowerCase().includes(clientName)) return false;
+            const clientName = clients.find((c) => String(c.id) === String(tableFilters.client_id))?.name || '';
+            // "Ste Techno Cim" ≡ "Ste TechnoCim" (espaces / casse ignorés, comme le relevé)
+            if (clientName && !namesMatch(row.client_livre, clientName)) return false;
         }
         return true;
     }), [rows, tableFilters, clients]);

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { downloadPdf, openPrintPreview } from '../lib/printDocument';
+import { normalizeNameKey as normalizeClientKey } from '../lib/nameMatch';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
 import ExercicePills, { currentExercice, monthOptionsForExercice } from '../components/ExercicePills';
@@ -34,10 +35,6 @@ function scopedToExercice(filters, exercice) {
 }
 
 const RELEVE_BOOTSTRAP_KEY = 'batixpert_supplier_releve_bootstrap';
-
-function normalizeClientKey(name) {
-    return String(name || '').trim().toLowerCase().replace(/\s+/g, '');
-}
 
 function readReleveBootstrap() {
     try {

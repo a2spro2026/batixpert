@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
 import ExercicePills, { currentExercice } from '../components/ExercicePills';
+import { namesMatch } from '../lib/nameMatch';
 
 const UNIT_OPTIONS = ['', 'Kg', 'U', 'Sac', 'ML', 'M²', 'M³', 'Tn', 'M'];
 const REGLEMENT_OPTIONS = ['', 'Esp', 'Chq', 'Eff', 'Vir', 'Vers'];
@@ -589,8 +590,7 @@ export default function BonVentesPage() {
     };
 
     const applyImportPurchase = (purchase) => {
-        const clientName = String(purchase.client_livre || '').trim().toLowerCase();
-        const matchedClient = clients.find((c) => String(c.name || '').trim().toLowerCase() === clientName);
+        const matchedClient = clients.find((c) => namesMatch(c.name, purchase.client_livre));
 
         setForm((f) => ({
             ...f,
