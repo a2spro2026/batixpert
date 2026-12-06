@@ -366,15 +366,15 @@ export default function ClientRelevePage() {
                 )}
                 kpis={(
                     <>
-                        <TableKpiChip label="Imp" value={formatMontant(summary.total_imp)} icon={AlertTriangle} tone="rose" />
-                        <TableKpiChip label="Déva" value={formatMontant(summary.total_deva)} icon={Ban} tone="white" />
-                        <TableKpiChip label="Repo" value={formatMontant(summary.total_repo)} icon={Clock} tone="amber" />
                         <TableKpiChip label="Débit" value={formatMontant(summary.total_debit)} icon={ArrowDownCircle} tone="rose" />
                         <TableKpiChip label="Crédit" value={formatMontant(summary.total_credit)} icon={ArrowUpCircle} tone="emerald" />
                         <TableKpiChip label="Encaissé" value={formatMontant(summary.total_encaisse)} icon={BadgeCheck} tone="sky" />
                         <TableKpiChip label="Coffre" value={formatMontant(summary.total_coffre)} icon={Vault} tone="sky" />
                         <TableKpiChip label="Solde" value={formatMontant(summary.solde)} icon={Scale} tone="amber" />
                         <TableKpiChip label="Qté" value={formatQty(summary.total_qte)} icon={Package} tone="white" />
+                        <TableKpiChip label="Imp" value={formatMontant(summary.total_imp)} icon={AlertTriangle} tone="rose" accent="red" />
+                        <TableKpiChip label="Déva" value={formatMontant(summary.total_deva)} icon={Ban} tone="violet" accent="violet" />
+                        <TableKpiChip label="Repo" value={formatMontant(summary.total_repo)} icon={Clock} tone="yellow" accent="yellow" />
                     </>
                 )}
             >

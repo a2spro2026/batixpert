@@ -197,12 +197,15 @@ td.solde{color:#ea580c;font-weight:800}
 <h1>BATIXPERT — Relevé de compte fournisseur</h1>
 <p class="sub">${escapePrint(filtersLabel)}</p>
 <div class="cards">
-<div class="card" style="background:#dc2626"><label>Impayé</label><div>${money(summary.total_imp)}</div></div>
-<div class="card" style="background:#7c3aed"><label>Dévalidé</label><div>${money(summary.total_deva)}</div></div>
-<div class="card" style="background:#d97706"><label>Reporté</label><div>${money(summary.total_repo)}</div></div>
 <div class="card" style="background:#1e3a5f"><label>Débit</label><div>${money(summary.total_debit)}</div></div>
 <div class="card" style="background:#059669"><label>Crédit</label><div>${money(summary.total_credit)}</div></div>
+<div class="card" style="background:#0284c7"><label>Encaissé</label><div>${money(summary.total_encaisse)}</div></div>
+<div class="card" style="background:#0f766e"><label>Coffre</label><div>${money(summary.total_coffre)}</div></div>
 <div class="card" style="background:#ea580c"><label>Solde</label><div>${money(summary.solde)}</div></div>
+<div class="card" style="background:#475569"><label>Qté</label><div>${(Number(summary.total_qte) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 })}</div></div>
+<div class="card" style="background:#dc2626"><label>Impayé</label><div>${money(summary.total_imp)}</div></div>
+<div class="card" style="background:#7c3aed"><label>Dévalidé</label><div>${money(summary.total_deva)}</div></div>
+<div class="card" style="background:#eab308"><label>Reporté</label><div>${money(summary.total_repo)}</div></div>
 </div>
 <table>
 <thead><tr>${columns.map((c) => `<th>${c}</th>`).join('')}</tr></thead>
@@ -716,15 +719,15 @@ export default function SupplierRelevePage() {
                 )}
                 kpis={(
                     <>
-                        <TableKpiChip label="Imp" value={formatMontant(summary.total_imp)} icon={AlertTriangle} tone="rose" />
-                        <TableKpiChip label="Déva" value={formatMontant(summary.total_deva)} icon={Ban} tone="white" />
-                        <TableKpiChip label="Repo" value={formatMontant(summary.total_repo)} icon={Clock} tone="amber" />
                         <TableKpiChip label="Débit" value={formatMontant(summary.total_debit)} icon={ArrowDownCircle} tone="rose" />
                         <TableKpiChip label="Crédit" value={formatMontant(summary.total_credit)} icon={ArrowUpCircle} tone="emerald" />
                         <TableKpiChip label="Encaissé" value={formatMontant(summary.total_encaisse)} icon={BadgeCheck} tone="sky" />
                         <TableKpiChip label="Coffre" value={formatMontant(summary.total_coffre)} icon={Vault} tone="sky" />
                         <TableKpiChip label="Solde" value={formatMontant(summary.solde)} icon={Scale} tone="amber" />
                         <TableKpiChip label="Qté" value={formatQty(summary.total_qte)} icon={Package} tone="white" />
+                        <TableKpiChip label="Imp" value={formatMontant(summary.total_imp)} icon={AlertTriangle} tone="rose" accent="red" />
+                        <TableKpiChip label="Déva" value={formatMontant(summary.total_deva)} icon={Ban} tone="violet" accent="violet" />
+                        <TableKpiChip label="Repo" value={formatMontant(summary.total_repo)} icon={Clock} tone="yellow" accent="yellow" />
                     </>
                 )}
             >

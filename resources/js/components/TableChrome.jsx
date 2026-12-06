@@ -22,24 +22,39 @@ export const toolbarBtnGhost =
 const KPI_TONES = {
     emerald: 'text-emerald-200',
     amber: 'text-amber-200',
-    rose: 'text-rose-200',
+    rose: 'text-rose-100',
     sky: 'text-sky-200',
+    violet: 'text-violet-100',
+    yellow: 'text-yellow-100',
     white: 'text-white',
+};
+
+const KPI_ACCENTS = {
+    red: 'border-red-400/55 bg-red-600/35 shadow-red-900/20',
+    violet: 'border-violet-400/55 bg-violet-600/35 shadow-violet-900/20',
+    yellow: 'border-yellow-400/55 bg-yellow-500/35 shadow-yellow-900/20',
 };
 
 /**
  * Petite carte KPI pour la bande orange/navy (fond translucide).
+ * accent optionnel: red | violet | yellow — fond teinté pour Imp / Déva / Repo.
  */
-export function TableKpiChip({ label, value, icon: Icon, tone = 'white', className = '' }) {
+export function TableKpiChip({ label, value, icon: Icon, tone = 'white', accent = null, className = '' }) {
+    const shell = accent && KPI_ACCENTS[accent]
+        ? KPI_ACCENTS[accent]
+        : 'border-white/20 bg-white/10';
+
     return (
-        <div className={`min-w-0 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 shadow-sm backdrop-blur-sm ${className}`}>
+        <div className={`min-w-0 inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 shadow-sm backdrop-blur-sm ${shell} ${className}`}>
             {Icon ? (
-                <div className="hidden sm:flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white shrink-0">
+                <div className={`hidden sm:flex h-7 w-7 items-center justify-center rounded-lg shrink-0 ${
+                    accent ? 'bg-white/20 text-white' : 'bg-white/15 text-white'
+                }`}>
                     <Icon className="w-3.5 h-3.5" />
                 </div>
             ) : null}
             <div className="text-right min-w-0">
-                <p className="text-[8px] sm:text-[10px] font-semibold uppercase tracking-wider text-white/70 leading-none">{label}</p>
+                <p className="text-[8px] sm:text-[10px] font-semibold uppercase tracking-wider text-white/75 leading-none">{label}</p>
                 <p className={`text-xs sm:text-sm font-bold tabular-nums leading-tight truncate ${KPI_TONES[tone] || KPI_TONES.white}`}>
                     {value}
                 </p>
