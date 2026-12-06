@@ -114,6 +114,7 @@ class ClientRelanceApiController extends Controller
             });
 
         // J-1 : règlements client/fournisseur dont la date de décaissement est demain.
+        // Clic cloche → tableau Règlements client (focus sur le règlement) pour changer le statut.
         $openStatuts = ['Inst', 'Report', 'Imp', ''];
         $clientDues = ClientPayment::query()
             ->with(['client:id,name'])
@@ -128,6 +129,7 @@ class ClientRelanceApiController extends Controller
                 return [
                     'id' => 'reglement-client-'.$p->id,
                     'type' => 'reglement_client',
+                    'payment_id' => $p->id,
                     'client_name' => $p->client?->name ?: ($p->client_name ?: 'Client'),
                     'reference' => $p->reference,
                     'montant' => number_format((float) $p->montant, 2, '.', ''),
@@ -135,9 +137,11 @@ class ClientRelanceApiController extends Controller
                     'date_rappel_raw' => optional($p->date_decaissement)->toDateString(),
                     'motif_label' => 'Règlement client · échéance demain',
                     'etat' => 'j_moins_1',
-                    'path' => '/clients/reglements-vente',
+                    'path' => '/clients/reglements-vente?focus='.$p->id,
                 ];
             });
+
+        $linkedClientIds = $clientDues->pluck('payment_id')->filter()->all();
 
         $supplierDues = SupplierPayment::query()
             ->with(['supplier:id,name'])
@@ -148,10 +152,36 @@ class ClientRelanceApiController extends Controller
             })
             ->orderBy('id')
             ->get()
-            ->map(function (SupplierPayment $p) {
+            ->map(function (SupplierPayment $p) use ($linkedClientIds) {
+                $linkedClient = ClientPayment::query()
+                    ->where('endosse_supplier_payment_id', $p->id)
+                    ->first(['id', 'reference', 'client_name', 'client_id']);
+
+                // Endossé : on oriente vers le règlement client lié (évite les doublons déjà listés).
+                if ($linkedClient) {
+                    if (in_array($linkedClient->id, $linkedClientIds, true)) {
+                        return null;
+                    }
+
+                    return [
+                        'id' => 'reglement-client-'.$linkedClient->id,
+                        'type' => 'reglement_client',
+                        'payment_id' => $linkedClient->id,
+                        'client_name' => $linkedClient->client_name ?: ($p->supplier?->name ?: 'Client'),
+                        'reference' => $linkedClient->reference ?: $p->reference,
+                        'montant' => number_format((float) $p->montant, 2, '.', ''),
+                        'date_rappel' => optional($p->date_decaissement)->format('d/m/Y'),
+                        'date_rappel_raw' => optional($p->date_decaissement)->toDateString(),
+                        'motif_label' => 'Règlement client (endossé) · échéance demain',
+                        'etat' => 'j_moins_1',
+                        'path' => '/clients/reglements-vente?focus='.$linkedClient->id,
+                    ];
+                }
+
                 return [
                     'id' => 'reglement-frns-'.$p->id,
                     'type' => 'reglement_fournisseur',
+                    'payment_id' => $p->id,
                     'client_name' => $p->supplier?->name ?: 'Fournisseur',
                     'reference' => $p->reference,
                     'montant' => number_format((float) $p->montant, 2, '.', ''),
@@ -159,9 +189,10 @@ class ClientRelanceApiController extends Controller
                     'date_rappel_raw' => optional($p->date_decaissement)->toDateString(),
                     'motif_label' => 'Règlement fournisseur · échéance demain',
                     'etat' => 'j_moins_1',
-                    'path' => '/fournisseurs/reglements-achats',
+                    'path' => '/clients/reglements-vente',
                 ];
-            });
+            })
+            ->filter();
 
         $rows = $relances->concat($clientDues)->concat($supplierDues)->values();
         $dueCount = $clientDues->count() + $supplierDues->count();

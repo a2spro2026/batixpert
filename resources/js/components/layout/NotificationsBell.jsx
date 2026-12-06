@@ -77,7 +77,15 @@ export default function NotificationsBell() {
         <div className="relative" ref={rootRef}>
             <button
                 type="button"
-                onClick={() => setOpen((value) => !value)}
+                onClick={() => {
+                    if (blink) {
+                        const due = items.find((item) => item.type === 'reglement_client' || item.type === 'reglement_fournisseur');
+                        setOpen(false);
+                        navigate(due?.path || '/clients/reglements-vente');
+                        return;
+                    }
+                    setOpen((value) => !value);
+                }}
                 className={`relative p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${
                     blink ? 'bell-due-blink' : ''
                 }`}
@@ -104,6 +112,10 @@ export default function NotificationsBell() {
                                 type="button"
                                 onClick={() => {
                                     setOpen(false);
+                                    if (item.type === 'reglement_client' || item.type === 'reglement_fournisseur') {
+                                        navigate(item.path || '/clients/reglements-vente');
+                                        return;
+                                    }
                                     navigate(item.path || '/clients/relance');
                                 }}
                                 className="w-full text-left px-4 py-3 border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800"
