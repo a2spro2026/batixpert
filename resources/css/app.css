@@ -496,11 +496,21 @@
 }
 
 :is(div, section, article, aside, form).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl),
+:is(div, section, article, aside, form).bg-slate-50:is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl),
 .glass-card {
     background-image: var(--bx-surface);
 }
 
-.dark :is(div, section, article, aside, form):is(.dark\:bg-slate-900, .dark\:bg-slate-800, .dark\:bg-slate-900\/80, .dark\:bg-slate-900\/90):is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl),
+/* Mode sombre : même surface bleue pour cartes, panneaux et tableaux (évite le fond blanc). */
+.dark :is(div, section, article, aside, form).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl),
+.dark :is(div, section, article, aside, form).bg-slate-50:is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl),
+.dark :is(div, section, article, aside, form):is(
+    .dark\:bg-slate-900,
+    .dark\:bg-slate-800,
+    .dark\:bg-slate-950,
+    .dark\:bg-slate-900\/80,
+    .dark\:bg-slate-900\/90
+):is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl),
 .dark .glass-card {
     background-image: var(--bx-surface-dark);
 }

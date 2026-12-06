@@ -120,7 +120,7 @@ export default function TableChrome({
                 )}
             </div>
 
-            <div className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${bodyClassName}`}>
+            <div className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white/40 dark:bg-transparent ${bodyClassName}`}>
                 {children}
             </div>
         </div>

@@ -45,11 +45,7 @@ function PositionMenu({ slotKey, slotIndex, total, onMoveTo, isMain }) {
             <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className={`rounded-md p-1 transition ${
-                    isMain
-                        ? 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-white'
-                        : 'text-white/75 hover:bg-white/15 hover:text-white'
-                }`}
+                className="rounded-md p-1 text-white/75 transition hover:bg-white/15 hover:text-white"
                 title="Déplacer la fenêtre"
                 aria-label="Déplacer la fenêtre"
             >
@@ -112,23 +108,15 @@ function WindowChrome({
             onDragOver={(e) => onDragOver?.(e, slotKey)}
             onDrop={(e) => onDrop?.(e, slotKey)}
             title="Glisser pour déplacer"
-            className={`flex shrink-0 cursor-grab items-center gap-1.5 px-2.5 py-1.5 active:cursor-grabbing ${
-                isMain
-                    ? 'border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
-                    : 'border-b border-white/10 bg-gradient-to-r from-slate-900 via-brand-navy to-slate-800'
-            } ${isDragOver ? 'ring-2 ring-inset ring-brand-orange' : ''}`}
-        >
-            <GripVertical className={`h-3.5 w-3.5 shrink-0 ${isMain ? 'text-slate-400' : 'text-white/50'}`} />
-            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
-                isMain ? 'bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-brand-orange' : 'bg-white/10 text-white'
+            className={`flex shrink-0 cursor-grab items-center gap-1.5 border-b border-white/10 bg-gradient-to-r from-slate-900 via-brand-navy to-slate-800 px-2.5 py-1.5 active:cursor-grabbing ${
+                isDragOver ? 'ring-2 ring-inset ring-brand-orange' : ''
             }`}
-            >
+        >
+            <GripVertical className="h-3.5 w-3.5 shrink-0 text-white/50" />
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-white">
                 <AppWindow className="h-3.5 w-3.5" />
             </span>
-            <p className={`min-w-0 flex-1 truncate text-xs font-semibold tracking-wide ${
-                isMain ? 'text-slate-800 dark:text-slate-100' : 'text-white'
-            }`}
-            >
+            <p className="min-w-0 flex-1 truncate text-xs font-semibold tracking-wide text-white">
                 {title}
             </p>
             {total > 1 && (
@@ -144,11 +132,7 @@ function WindowChrome({
                 <button
                     type="button"
                     onClick={onClose}
-                    className={`rounded-md p-1 transition ${
-                        isMain
-                            ? 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800'
-                            : 'text-white/70 hover:bg-white/15 hover:text-white'
-                    }`}
+                    className="rounded-md p-1 text-white/70 transition hover:bg-white/15 hover:text-white"
                     aria-label="Fermer la fenêtre"
                     title="Fermer"
                 >
@@ -207,7 +191,7 @@ function ExtraPane({
                 onDragEnd={onDragEnd}
                 isDragOver={isDragOver}
             />
-            <div ref={mountRef} className="min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-50 dark:bg-slate-950" />
+            <div ref={mountRef} className="min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-50 dark:bg-slate-950 dark:[background-image:var(--bx-surface-dark)]" />
         </aside>
     );
 }
@@ -220,7 +204,7 @@ function MainCell({
     const title = getPageTitle(pathname);
 
     return (
-        <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-950">
+        <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 shadow-sm dark:border-slate-700 dark:bg-slate-950">
             <WindowChrome
                 title={title}
                 slotKey={slotKey}
@@ -234,7 +218,7 @@ function MainCell({
                 onDragEnd={onDragEnd}
                 isDragOver={isDragOver}
             />
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 dark:[background-image:var(--bx-surface-dark)]">
                 {children}
             </div>
         </div>
