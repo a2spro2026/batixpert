@@ -104,8 +104,12 @@ export default function NotificationsBell() {
                                 type="button"
                                 onClick={() => {
                                     setOpen(false);
-                                    if (item.type === 'reglement_client' || item.type === 'reglement_fournisseur') {
-                                        navigate(item.path || '/clients/reglements-vente');
+                                    if (item.type === 'reglement_client') {
+                                        navigate(item.path || `/clients/reglements-vente?focus=${item.payment_id || ''}`);
+                                        return;
+                                    }
+                                    if (item.type === 'reglement_fournisseur') {
+                                        navigate(item.path || `/fournisseurs/reglements-achats?focus=${item.payment_id || ''}`);
                                         return;
                                     }
                                     navigate(item.path || '/clients/relance');

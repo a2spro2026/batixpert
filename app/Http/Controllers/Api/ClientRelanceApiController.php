@@ -189,7 +189,7 @@ class ClientRelanceApiController extends Controller
                     'date_rappel_raw' => optional($p->date_decaissement)->toDateString(),
                     'motif_label' => 'Règlement fournisseur · échéance demain',
                     'etat' => 'j_moins_1',
-                    'path' => '/clients/reglements-vente',
+                    'path' => '/fournisseurs/reglements-achats?focus='.$p->id,
                 ];
             })
             ->filter();

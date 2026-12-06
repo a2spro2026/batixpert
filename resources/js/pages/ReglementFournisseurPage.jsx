@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
     CheckCircle2, XCircle, Receipt, Scale, Plus, Eye, Pencil, Trash2, Printer,
     Banknote, Wallet, AlertCircle, Search, X, RefreshCw, Download,
@@ -301,6 +302,8 @@ function ImportReglModal({ open, rows, selected, loading, onToggle, onToggleAll,
 
 export default function ReglementFournisseurPage() {
     const visibility = usePageVisibility({ actions: true, kpi: true, filters: true });
+    const [searchParams, setSearchParams] = useSearchParams();
+    const focusId = Number(searchParams.get('focus')) || null;
     const [view, setView] = useState('list'); // list | form
     const [editingId, setEditingId] = useState(null);
     const [form, setForm] = useState(emptyForm);
@@ -319,6 +322,7 @@ export default function ReglementFournisseurPage() {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [viewRow, setViewRow] = useState(null);
+    const [focusedPaymentId, setFocusedPaymentId] = useState(null);
     const [importOpen, setImportOpen] = useState(false);
     const [importRows, setImportRows] = useState([]);
     const [importSelected, setImportSelected] = useState({});
@@ -401,6 +405,38 @@ export default function ReglementFournisseurPage() {
     useEffect(() => {
         if (view === 'list') loadPayments();
     }, [view, loadPayments]);
+
+    useEffect(() => {
+        if (!focusId) return undefined;
+        if (view !== 'list') {
+            setView('list');
+            return undefined;
+        }
+        const hasFilters = Object.values(appliedFilters).some(Boolean);
+        if (hasFilters) {
+            setFilters(emptyFilters);
+            setAppliedFilters(emptyFilters);
+            return undefined;
+        }
+        if (loadingList) return undefined;
+        if (!payments.some((p) => p.id === focusId)) {
+            setSearchParams({}, { replace: true });
+            return undefined;
+        }
+        setFocusedPaymentId(focusId);
+        const timer = window.setTimeout(() => {
+            const nodes = Array.from(document.querySelectorAll(`[data-payment-id="${focusId}"]`));
+            const el = nodes.find((node) => node.getClientRects().length > 0) || nodes[0];
+            el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el?.querySelector('select')?.focus?.();
+            setSearchParams({}, { replace: true });
+        }, 180);
+        const clearFocus = window.setTimeout(() => setFocusedPaymentId(null), 8000);
+        return () => {
+            window.clearTimeout(timer);
+            window.clearTimeout(clearFocus);
+        };
+    }, [focusId, view, loadingList, payments, appliedFilters, setSearchParams]);
 
     useEffect(() => {
         if (view === 'form' && !editingId) {
@@ -818,39 +854,44 @@ export default function ReglementFournisseurPage() {
                     <div className="lg:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
                         <MobileCardList loading={loadingList} empty="Aucun règlement enregistré">
                             {payments.map((row) => (
-                                <MobileRecordCard
+                                <div
                                     key={row.id}
-                                    title={row.reference}
-                                    subtitle={row.fournisseur || '—'}
-                                    badge={<span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{row.payment_date}</span>}
-                                    onOpen={() => setViewRow(row)}
-                                    fields={[
-                                        { label: 'Montant', value: formatMontant(row.montant), className: 'font-bold text-brand-navy dark:text-blue-300' },
-                                        { label: 'Type', value: row.reglement || '—' },
-                                        { label: 'N° · Bnq', value: [row.numero, row.banque].filter(Boolean).join(' · ') || '—' },
-                                        { label: 'Trésorerie', value: renderTresorerieSelect(row, 'w-full rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-2 py-1 text-xs font-semibold outline-none') },
-                                        { label: 'Date décaiss', value: row.date_decaissement || '—' },
-                                        { label: 'Nom de tiré', value: row.nom_tire || '—', full: true },
-                                    ]}
-                                    footer={(
-                                        <label className="flex items-center justify-between gap-3">
-                                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Statut</span>
-                                            <select
-                                                value={row.statut || 'Inst'}
-                                                onChange={(e) => handleStatutChange(row, e.target.value)}
-                                                className={`flex-1 max-w-[160px] rounded-md border px-2 py-1.5 text-xs font-bold outline-none ${statutClass(row.statut || 'Inst')}`}
-                                            >
-                                                {STATUT_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                                            </select>
-                                        </label>
-                                    )}
-                                    actions={[
-                                        { label: 'Voir', icon: Eye, color: 'blue', onClick: () => setViewRow(row) },
-                                        ...(visibility.canImprimer ? [{ label: 'Imprimer', icon: Printer, color: 'slate', onClick: () => openPrintable(row) }] : []),
-                                        ...(visibility.canSaisir ? [{ label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => openEdit(row) }] : []),
-                                        ...(visibility.canSupprimer ? [{ label: 'Supprimer', icon: Trash2, color: 'red', onClick: () => handleDelete(row) }] : []),
-                                    ]}
-                                />
+                                    data-payment-id={row.id}
+                                    className={focusedPaymentId === row.id ? 'rounded-xl ring-2 ring-amber-400 ring-offset-2 dark:ring-offset-slate-900' : ''}
+                                >
+                                    <MobileRecordCard
+                                        title={row.reference}
+                                        subtitle={row.fournisseur || '—'}
+                                        badge={<span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{row.payment_date}</span>}
+                                        onOpen={() => setViewRow(row)}
+                                        fields={[
+                                            { label: 'Montant', value: formatMontant(row.montant), className: 'font-bold text-brand-navy dark:text-blue-300' },
+                                            { label: 'Type', value: row.reglement || '—' },
+                                            { label: 'N° · Bnq', value: [row.numero, row.banque].filter(Boolean).join(' · ') || '—' },
+                                            { label: 'Trésorerie', value: renderTresorerieSelect(row, 'w-full rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-2 py-1 text-xs font-semibold outline-none') },
+                                            { label: 'Date décaiss', value: row.date_decaissement || '—' },
+                                            { label: 'Nom de tiré', value: row.nom_tire || '—', full: true },
+                                        ]}
+                                        footer={(
+                                            <label className="flex items-center justify-between gap-3">
+                                                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Statut</span>
+                                                <select
+                                                    value={row.statut || 'Inst'}
+                                                    onChange={(e) => handleStatutChange(row, e.target.value)}
+                                                    className={`flex-1 max-w-[160px] rounded-md border px-2 py-1.5 text-xs font-bold outline-none ${statutClass(row.statut || 'Inst')}`}
+                                                >
+                                                    {STATUT_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                                                </select>
+                                            </label>
+                                        )}
+                                        actions={[
+                                            { label: 'Voir', icon: Eye, color: 'blue', onClick: () => setViewRow(row) },
+                                            ...(visibility.canImprimer ? [{ label: 'Imprimer', icon: Printer, color: 'slate', onClick: () => openPrintable(row) }] : []),
+                                            ...(visibility.canSaisir ? [{ label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => openEdit(row) }] : []),
+                                            ...(visibility.canSupprimer ? [{ label: 'Supprimer', icon: Trash2, color: 'red', onClick: () => handleDelete(row) }] : []),
+                                        ]}
+                                    />
+                                </div>
                             ))}
                         </MobileCardList>
                     </div>
@@ -872,7 +913,13 @@ export default function ReglementFournisseurPage() {
                                     ))
                                 ) : payments.length ? (
                                     payments.map((row) => (
-                                        <tr key={row.id} className={`transition-colors ${statutRowClass(row.statut || 'Inst')}`}>
+                                        <tr
+                                            key={row.id}
+                                            data-payment-id={row.id}
+                                            className={`transition-colors ${statutRowClass(row.statut || 'Inst')} ${
+                                                focusedPaymentId === row.id ? 'ring-2 ring-inset ring-amber-400 bg-amber-50/70 dark:bg-amber-900/20' : ''
+                                            }`}
+                                        >
                                             <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-brand-navy dark:text-blue-400">{row.reference}</td>
                                             <td className="px-3 py-2.5 text-center text-slate-600 dark:text-slate-300">{row.payment_date}</td>
                                             <td className="px-3 py-2.5 text-center font-medium text-slate-800 dark:text-white">{row.fournisseur || '—'}</td>

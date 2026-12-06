@@ -297,21 +297,36 @@ export default function ReglementClientPage() {
     }, [view, loadPayments]);
 
     useEffect(() => {
-        if (!focusId || view !== 'list' || loadingList) return undefined;
+        if (!focusId) return undefined;
+        if (view !== 'list') {
+            setView('list');
+            return undefined;
+        }
+        const hasFilters = Object.values(appliedFilters).some(Boolean);
+        if (hasFilters) {
+            setFilters(emptyFilters);
+            setAppliedFilters(emptyFilters);
+            return undefined;
+        }
+        if (loadingList) return undefined;
+        if (!payments.some((p) => p.id === focusId)) {
+            setSearchParams({}, { replace: true });
+            return undefined;
+        }
         setFocusedPaymentId(focusId);
         const timer = window.setTimeout(() => {
-            const el = document.querySelector(`[data-payment-id="${focusId}"]`);
+            const nodes = Array.from(document.querySelectorAll(`[data-payment-id="${focusId}"]`));
+            const el = nodes.find((node) => node.getClientRects().length > 0) || nodes[0];
             el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            const select = el?.querySelector('select');
-            select?.focus?.();
+            el?.querySelector('select')?.focus?.();
             setSearchParams({}, { replace: true });
-        }, 120);
-        const clearFocus = window.setTimeout(() => setFocusedPaymentId(null), 6000);
+        }, 180);
+        const clearFocus = window.setTimeout(() => setFocusedPaymentId(null), 8000);
         return () => {
             window.clearTimeout(timer);
             window.clearTimeout(clearFocus);
         };
-    }, [focusId, view, loadingList, payments, setSearchParams]);
+    }, [focusId, view, loadingList, payments, appliedFilters, setSearchParams]);
 
     useEffect(() => {
         if (view === 'form' && !editingId) {
