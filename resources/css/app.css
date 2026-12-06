@@ -277,10 +277,10 @@
         color: #f97316;
     }
 
-    /* Sidebar — navigation latérale */
+    /* Sidebar — harmonisé avec le dashboard (cartes bordées + lueurs douces) */
     @keyframes sidebar-glow-pulse {
-        0%, 100% { opacity: 0.5; }
-        50% { opacity: 1; }
+        0%, 100% { opacity: 0.45; transform: scale(1); }
+        50% { opacity: 0.85; transform: scale(1.04); }
     }
 
     @keyframes sidebar-shimmer {
@@ -288,43 +288,40 @@
         100% { transform: translateX(200%); }
     }
 
-    @keyframes sidebar-icon-float {
-        0%, 100% { transform: translateY(0); }
-        50% { transform: translateY(-2px); }
-    }
-
     @keyframes sidebar-active-bar {
-        0%, 100% { box-shadow: 0 0 8px rgba(249, 115, 22, 0.6); }
-        50% { box-shadow: 0 0 16px rgba(249, 115, 22, 0.9); }
+        0%, 100% { box-shadow: 0 0 8px rgba(56, 189, 248, 0.45); }
+        50% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.75); }
     }
 
     .sidebar-panel {
-        background: linear-gradient(
-            180deg,
-            rgba(15, 23, 42, 0.98) 0%,
-            rgba(30, 58, 95, 0.95) 40%,
-            rgba(15, 23, 42, 0.98) 100%
-        );
+        background:
+            radial-gradient(ellipse 80% 40% at 10% -10%, rgba(37, 99, 235, 0.18), transparent 55%),
+            radial-gradient(ellipse 70% 35% at 100% 20%, rgba(139, 92, 246, 0.12), transparent 50%),
+            radial-gradient(ellipse 60% 30% at 20% 100%, rgba(16, 185, 129, 0.08), transparent 45%),
+            linear-gradient(180deg, #020617 0%, #0b1224 45%, #020617 100%);
         box-shadow:
-            4px 0 24px rgba(0, 0, 0, 0.2),
-            inset -1px 0 0 rgba(255, 255, 255, 0.05);
+            4px 0 28px rgba(2, 6, 23, 0.55),
+            inset -1px 0 0 rgba(148, 163, 184, 0.12);
+        border-right: 1px solid rgba(51, 65, 85, 0.55);
     }
 
     .sidebar-logo-glow {
-        box-shadow: 0 0 20px rgba(249, 115, 22, 0.35);
-        animation: sidebar-glow-pulse 3s ease-in-out infinite;
+        box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+        animation: sidebar-glow-pulse 3.2s ease-in-out infinite;
     }
 
     .sidebar-nav-item {
         position: relative;
         overflow: hidden;
+        border: 1px solid transparent;
+        border-radius: 0.75rem;
     }
 
     .sidebar-nav-item::before {
         content: '';
         position: absolute;
         inset: 0;
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+        background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.12), transparent);
         transform: translateX(-100%);
         transition: transform 0.5s ease;
         pointer-events: none;
@@ -334,41 +331,60 @@
         animation: sidebar-shimmer 0.8s ease;
     }
 
+    /* Actif = carte dashboard (bordure teintée + fill soft), plus de plaque orange plate */
     .sidebar-nav-active {
-        background: linear-gradient(135deg, rgba(249, 115, 22, 0.95), rgba(234, 88, 12, 0.85));
+        background:
+            linear-gradient(135deg, rgba(37, 99, 235, 0.28), rgba(14, 165, 233, 0.12) 55%, rgba(15, 23, 42, 0.65));
+        border-color: rgba(56, 189, 248, 0.45);
         box-shadow:
-            0 4px 15px rgba(249, 115, 22, 0.35),
-            inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            0 0 0 1px rgba(56, 189, 248, 0.12),
+            0 8px 24px -8px rgba(37, 99, 235, 0.55),
+            inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
     .sidebar-section-open {
-        background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.75));
+        border: 1px solid rgba(71, 85, 105, 0.65);
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.04),
+            0 4px 16px -8px rgba(2, 6, 23, 0.6);
     }
 
     .sidebar-child-active {
-        background: linear-gradient(90deg, rgba(249, 115, 22, 0.25), rgba(249, 115, 22, 0.1));
-        border: 1px solid rgba(249, 115, 22, 0.3);
-        box-shadow: 0 2px 12px rgba(249, 115, 22, 0.2);
+        background: linear-gradient(90deg, rgba(37, 99, 235, 0.22), rgba(14, 165, 233, 0.08));
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        box-shadow:
+            0 0 18px -6px rgba(37, 99, 235, 0.45),
+            inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
 
     .sidebar-active-indicator {
-        animation: sidebar-active-bar 2s ease-in-out infinite;
+        background: linear-gradient(180deg, #38bdf8, #6366f1);
+        animation: sidebar-active-bar 2.2s ease-in-out infinite;
     }
 
     .sidebar-icon-wrap {
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        background: linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.85));
+        box-shadow: 0 0 12px -4px rgba(56, 189, 248, 0.25);
+    }
+
+    .sidebar-nav-active .sidebar-icon-wrap {
+        background: linear-gradient(145deg, #2563eb, #0ea5e9);
+        border-color: rgba(125, 211, 252, 0.45);
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
     }
 
     .sidebar-nav-item:hover .sidebar-icon-wrap {
-        transform: scale(1.1);
-        background: rgba(255, 255, 255, 0.15);
+        transform: scale(1.06);
+        border-color: rgba(125, 211, 252, 0.35);
+        box-shadow: 0 0 14px rgba(56, 189, 248, 0.3);
     }
 
     .sidebar-child-item:hover .sidebar-child-icon {
-        color: #fb923c;
-        transform: scale(1.15);
+        color: #7dd3fc;
+        transform: scale(1.12);
     }
 
     .sidebar-child-icon {
@@ -376,18 +392,19 @@
     }
 
     .sidebar-tree-line {
-        background: linear-gradient(180deg, rgba(249, 115, 22, 0.4), rgba(255, 255, 255, 0.1), transparent);
+        border-image: none;
+        background: linear-gradient(180deg, rgba(56, 189, 248, 0.45), rgba(99, 102, 241, 0.25), transparent);
     }
 
     .sidebar-user-card {
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.8));
+        border: 1px solid rgba(71, 85, 105, 0.65);
         backdrop-filter: blur(8px);
     }
 
     .sidebar-user-card:hover {
-        border-color: rgba(249, 115, 22, 0.3);
-        box-shadow: 0 4px 20px rgba(249, 115, 22, 0.15);
+        border-color: rgba(56, 189, 248, 0.35);
+        box-shadow: 0 4px 20px rgba(37, 99, 235, 0.18);
     }
 
     /* Navbar — logo fixe */
@@ -610,6 +627,28 @@ main .glass-card {
 }
 
 /* Portail partenaire — accents lisibles */
+/* Cloche — clignote pour échéances règlements J-1 */
+@keyframes bell-due-pulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+        background-color: transparent;
+    }
+    40% {
+        transform: scale(1.08);
+        box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
+        background-color: rgba(245, 158, 11, 0.18);
+    }
+    70% {
+        transform: scale(1.02);
+        background-color: rgba(245, 158, 11, 0.08);
+    }
+}
+
+.bell-due-blink {
+    animation: bell-due-pulse 1.4s ease-in-out infinite;
+}
+
 @keyframes portal-glow-red {
     0%, 100% {
         text-shadow: 0 0 4px rgba(239, 68, 68, 0.45), 0 0 10px rgba(239, 68, 68, 0.25);

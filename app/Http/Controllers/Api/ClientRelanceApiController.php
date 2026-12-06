@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\ClientPayment;
 use App\Models\ClientRelance;
 use App\Models\PurchaseOrder;
+use App\Models\SupplierPayment;
 use Illuminate\Http\Request;
 
 class ClientRelanceApiController extends Controller
@@ -85,9 +87,10 @@ class ClientRelanceApiController extends Controller
     public function notifications()
     {
         $today = now()->toDateString();
+        $tomorrow = now()->addDay()->toDateString();
         $soldes = $this->soldesParClient();
 
-        $rows = ClientRelance::with(['client:id,name,phone,city'])
+        $relances = ClientRelance::with(['client:id,name,phone,city'])
             ->whereNotNull('date_rappel')
             ->whereDate('date_rappel', '<=', $today)
             ->orderBy('date_rappel')
@@ -97,7 +100,8 @@ class ClientRelanceApiController extends Controller
                 $formatted = $this->formatRelance($r, $soldes, $today);
 
                 return [
-                    'id' => $formatted['id'],
+                    'id' => 'relance-'.$formatted['id'],
+                    'type' => 'relance',
                     'client_name' => $formatted['client_name'],
                     'date_rappel' => $formatted['date_rappel'],
                     'date_rappel_raw' => $formatted['date_rappel_raw'],
@@ -105,13 +109,70 @@ class ClientRelanceApiController extends Controller
                     'motif_label' => $formatted['motif_label'],
                     'solde' => $formatted['solde'],
                     'etat' => $formatted['etat'],
+                    'path' => '/clients/relance',
                 ];
+            });
+
+        // J-1 : règlements client/fournisseur dont la date de décaissement est demain.
+        $openStatuts = ['Inst', 'Report', 'Imp', ''];
+        $clientDues = ClientPayment::query()
+            ->with(['client:id,name'])
+            ->whereNotNull('date_decaissement')
+            ->whereDate('date_decaissement', $tomorrow)
+            ->where(function ($q) use ($openStatuts) {
+                $q->whereNull('statut')->orWhereIn('statut', $openStatuts);
             })
-            ->values();
+            ->orderBy('id')
+            ->get()
+            ->map(function (ClientPayment $p) {
+                return [
+                    'id' => 'reglement-client-'.$p->id,
+                    'type' => 'reglement_client',
+                    'client_name' => $p->client?->name ?: ($p->client_name ?: 'Client'),
+                    'reference' => $p->reference,
+                    'montant' => number_format((float) $p->montant, 2, '.', ''),
+                    'date_rappel' => optional($p->date_decaissement)->format('d/m/Y'),
+                    'date_rappel_raw' => optional($p->date_decaissement)->toDateString(),
+                    'motif_label' => 'Règlement client · échéance demain',
+                    'etat' => 'j_moins_1',
+                    'path' => '/clients/reglements-vente',
+                ];
+            });
+
+        $supplierDues = SupplierPayment::query()
+            ->with(['supplier:id,name'])
+            ->whereNotNull('date_decaissement')
+            ->whereDate('date_decaissement', $tomorrow)
+            ->where(function ($q) use ($openStatuts) {
+                $q->whereNull('statut')->orWhereIn('statut', $openStatuts);
+            })
+            ->orderBy('id')
+            ->get()
+            ->map(function (SupplierPayment $p) {
+                return [
+                    'id' => 'reglement-frns-'.$p->id,
+                    'type' => 'reglement_fournisseur',
+                    'client_name' => $p->supplier?->name ?: 'Fournisseur',
+                    'reference' => $p->reference,
+                    'montant' => number_format((float) $p->montant, 2, '.', ''),
+                    'date_rappel' => optional($p->date_decaissement)->format('d/m/Y'),
+                    'date_rappel_raw' => optional($p->date_decaissement)->toDateString(),
+                    'motif_label' => 'Règlement fournisseur · échéance demain',
+                    'etat' => 'j_moins_1',
+                    'path' => '/fournisseurs/reglements-achats',
+                ];
+            });
+
+        $rows = $relances->concat($clientDues)->concat($supplierDues)->values();
+        $dueCount = $clientDues->count() + $supplierDues->count();
 
         return response()->json([
             'data' => $rows,
-            'meta' => ['count' => $rows->count()],
+            'meta' => [
+                'count' => $rows->count(),
+                'due_count' => $dueCount,
+                'blink' => $dueCount > 0,
+            ],
         ]);
     }
 

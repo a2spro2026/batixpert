@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\ClientPayment;
 use App\Models\SaleOrder;
+use App\Models\SupplierPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -275,7 +276,14 @@ class ClientPaymentApiController extends Controller
                 : mb_strtoupper(trim((string) $validated['tresorerie']));
         }
 
-        $clientPayment->update($validated);
+        DB::transaction(function () use ($clientPayment, $validated) {
+            $clientPayment->update($validated);
+
+            if (array_key_exists('statut', $validated) && $clientPayment->endosse_supplier_payment_id) {
+                SupplierPayment::whereKey($clientPayment->endosse_supplier_payment_id)
+                    ->update(['statut' => $validated['statut']]);
+            }
+        });
 
         return response()->json([
             'message' => 'Règlement mis à jour',
@@ -289,7 +297,15 @@ class ClientPaymentApiController extends Controller
             'statut' => 'required|in:'.implode(',', self::STATUTS),
         ]);
 
-        $clientPayment->update(['statut' => $validated['statut']]);
+        DB::transaction(function () use ($clientPayment, $validated) {
+            $clientPayment->update(['statut' => $validated['statut']]);
+
+            // Règlement client endossé / importé chez un fournisseur : même statut côté frns.
+            if ($clientPayment->endosse_supplier_payment_id) {
+                SupplierPayment::whereKey($clientPayment->endosse_supplier_payment_id)
+                    ->update(['statut' => $validated['statut']]);
+            }
+        });
 
         return response()->json([
             'message' => 'Statut mis à jour',
