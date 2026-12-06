@@ -77,15 +77,7 @@ export default function NotificationsBell() {
         <div className="relative" ref={rootRef}>
             <button
                 type="button"
-                onClick={() => {
-                    if (blink) {
-                        const due = items.find((item) => item.type === 'reglement_client' || item.type === 'reglement_fournisseur');
-                        setOpen(false);
-                        navigate(due?.path || '/clients/reglements-vente');
-                        return;
-                    }
-                    setOpen((value) => !value);
-                }}
+                onClick={() => setOpen((value) => !value)}
                 className={`relative p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${
                     blink ? 'bell-due-blink' : ''
                 }`}
