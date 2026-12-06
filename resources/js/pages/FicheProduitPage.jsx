@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Save, RotateCcw, Eye, Pencil, Trash2, Printer, FileText, X, RefreshCw } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { usePageVisibility } from '../components/PageVisibility';
+import TableChrome from '../components/TableChrome';
 
 const UNIT_OPTIONS = ['', 'Kg', 'U', 'Sac', 'ML', 'M²', 'M³', 'Tn', 'M'];
 const STATUT_OPTIONS = [
@@ -262,8 +263,6 @@ export default function FicheProduitPage() {
         <div className="flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden gap-4">
             <ViewModal row={viewRow} onClose={() => setViewRow(null)} />
 
-            <PageVisibilityHeader title="Fiche produit" subtitle="Création et liste des articles" visibility={visibility} />
-
             <form onSubmit={handleSubmit} className="shrink-0 glass-card p-4 lg:p-5 shadow-card border border-slate-200/60 dark:border-slate-700/60">
                 {error && (
                     <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm border border-red-100 dark:border-red-800">{error}</div>
@@ -350,10 +349,13 @@ export default function FicheProduitPage() {
                 </div>
             </form>
 
-            <div className="flex-1 min-h-0 min-w-0 flex flex-col glass-card max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="shrink-0 px-5 py-3.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-teal-700 border-b border-white/10">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Liste des produits</h3>
-                </div>
+            <TableChrome
+                title="Liste des produits"
+                count={rows.length}
+                tone="emerald"
+                visibility={visibility}
+                className="flex-1 min-h-0 min-w-0"
+            >
                 <div className="flex-1 min-h-0 overflow-auto">
                     <table className="w-full text-sm min-w-[1100px] border-collapse">
                         <thead className="sticky top-0 z-10">
@@ -416,7 +418,7 @@ export default function FicheProduitPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

@@ -7,6 +7,7 @@ import { useChauffeurs } from '../hooks/useChauffeurs';
 import { useAuth } from '../contexts/AuthContext';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary, toolbarBtnSecondary } from '../components/TableChrome';
 import ExercicePills, { currentExercice } from '../components/ExercicePills';
 import { namesMatch } from '../lib/nameMatch';
 
@@ -35,9 +36,6 @@ const emptyLine = () => ({
     quantity: '1',
     unit_price: '',
 });
-
-const tableFilterClass =
-    'shrink-0 rounded-lg border border-white/20 bg-white/15 text-white px-2 py-1 text-[11px] outline-none focus:ring-2 focus:ring-white/30';
 
 const emptyTableFilters = {
     exercice: currentExercice(),
@@ -981,7 +979,7 @@ export default function BonVentesPage() {
                 </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex items-center justify-end shrink-0">
                 <PageVisibilityToggles
                     hasActions={visibility.hasActions}
                     hasKpi={visibility.hasKpi}
@@ -993,53 +991,25 @@ export default function BonVentesPage() {
                     onToggleKpi={visibility.toggleKpi}
                     onToggleFilters={visibility.toggleFilters}
                 />
-                {visibility.showActions && (
+            </div>
+
+            <TableChrome
+                title="Tableau des Bons de Vente"
+                count={filteredRows.length}
+                tone="orange"
+                visibility={visibility}
+                actions={(
                     <>
-                        <button type="button" onClick={handleNewBon} className="btn-primary">
+                        <button type="button" onClick={handleNewBon} className={toolbarBtnPrimary}>
                             <Plus className="w-4 h-4" /> Nouveau
                         </button>
-                        <button type="button" onClick={handleClose} className="btn-secondary">
+                        <button type="button" onClick={handleClose} className={toolbarBtnSecondary}>
                             <XCircle className="w-4 h-4" /> Fermer
                         </button>
                     </>
                 )}
-
-                {visibility.showKpi && (
-                    <div className="w-full sm:w-auto sm:ml-auto grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
-                        <div className="min-w-0 flex items-center gap-3 px-2.5 sm:px-4 py-2 rounded-xl border shadow-sm bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40 border-emerald-200 dark:border-emerald-800">
-                            <div className="hidden sm:block p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
-                                <Package className="w-4 h-4" />
-                            </div>
-                            <div className="text-right min-w-0 flex-1 sm:flex-none">
-                                <p className="text-[8px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Qté</p>
-                                <p className="text-xs sm:text-base font-bold tabular-nums leading-tight truncate text-emerald-700 dark:text-emerald-300">
-                                    {totalQteBons.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}
-                                </p>
-                            </div>
-                        </div>
-                        <div className="min-w-0 flex items-center gap-3 px-2.5 sm:px-4 py-2 rounded-xl border shadow-sm bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40 border-amber-200 dark:border-amber-800">
-                            <div className="hidden sm:block p-2 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">
-                                <Wallet className="w-4 h-4" />
-                            </div>
-                            <div className="text-right min-w-0 flex-1 sm:flex-none">
-                                <p className="text-[8px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Montant</p>
-                                <p className="text-xs sm:text-base font-bold tabular-nums leading-tight truncate text-brand-navy dark:text-orange-300">
-                                    {formatMontantDisplay(totalMontantBons)}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60 flex flex-col flex-1 min-h-0">
-                <div className="px-3 sm:px-5 py-3 sm:py-3.5 bg-gradient-to-r from-amber-500 via-orange-500 to-orange-700 border-b border-white/10 space-y-2 shrink-0">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">
-                        Tableau des Bons de Vente
-                        <span className="lg:hidden ml-1.5 text-white/80 font-semibold">({filteredRows.length})</span>
-                    </h3>
-                    {visibility.showFilters && (
-                        <div className="flex items-center gap-1.5 overflow-x-auto">
+                filters={(
+                    <>
                         <ExercicePills
                             value={tableFilters.exercice}
                             onChange={(exercice) => setTableFilters((f) => ({
@@ -1062,14 +1032,30 @@ export default function BonVentesPage() {
                             onChange={(e) => setTableFilters((f) => ({ ...f, client_id: e.target.value }))}
                             className={`${tableFilterClass} w-40`}
                         >
-                                <option value="" className="text-slate-900">Tous les clients</option>
-                                {clients.map((c) => (
-                                    <option key={c.id} value={c.id} className="text-slate-900">{c.name}</option>
-                                ))}
-                            </select>
-                        </div>
-                    )}
-                </div>
+                            <option value="" className="text-slate-900">Tous les clients</option>
+                            {clients.map((c) => (
+                                <option key={c.id} value={c.id} className="text-slate-900">{c.name}</option>
+                            ))}
+                        </select>
+                    </>
+                )}
+                kpis={(
+                    <>
+                        <TableKpiChip
+                            label="Total Qté"
+                            value={totalQteBons.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}
+                            icon={Package}
+                            tone="emerald"
+                        />
+                        <TableKpiChip
+                            label="Total Montant"
+                            value={formatMontantDisplay(totalMontantBons)}
+                            icon={Wallet}
+                            tone="amber"
+                        />
+                    </>
+                )}
+            >
                 <div className="lg:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
                     <MobileCardList
                         loading={loading}
@@ -1167,7 +1153,7 @@ export default function BonVentesPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

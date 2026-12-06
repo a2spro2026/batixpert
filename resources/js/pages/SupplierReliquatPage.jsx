@@ -5,7 +5,8 @@ import api from '../lib/api';
 import { downloadPdf, openPrintPreview } from '../lib/printDocument';
 import { useAuth } from '../contexts/AuthContext';
 import { useWorkspaceOptional } from '../contexts/WorkspaceContext';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { tableFilterClass, toolbarBtnPrimary, toolbarBtnSecondary, toolbarBtnGhost } from '../components/TableChrome';
 
 const emptyFilters = {
     mois: '',
@@ -374,82 +375,78 @@ export default function SupplierReliquatPage() {
 
     return (
         <div className="flex flex-col flex-1 h-full min-h-0 overflow-hidden gap-3">
-            <div className="shrink-0 space-y-3">
-                <PageVisibilityHeader
-                    title="Etat reliquat fournisseur"
-                    subtitle="Totaux BA / règlements / reliquat par fournisseur et client"
-                    visibility={visibility}
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
                 />
+            </div>
 
-                {visibility.showActions && (
-                    <div className="flex flex-wrap items-center gap-2">
+            {error && (
+                <div className="shrink-0 px-4 py-2.5 rounded-xl text-sm border bg-red-50 text-red-700 border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+                    {error}
+                </div>
+            )}
+
+            <TableChrome
+                title="Tableau Etat Reliquat"
+                count={totals.count}
+                tone="orange"
+                visibility={visibility}
+                className="flex-1 min-h-0 min-w-0"
+                actions={(
+                    <>
                         {visibility.canImprimer && (
                             <>
-                                <button type="button" onClick={handlePdf} disabled={loading || pdfBusy} className="btn-danger text-xs">
+                                <button type="button" onClick={handlePdf} disabled={loading || pdfBusy} className={toolbarBtnSecondary}>
                                     <FileText className="w-3.5 h-3.5" /> {pdfBusy ? 'PDF…' : 'PDF'}
                                 </button>
-                                <button type="button" onClick={handlePrint} disabled={loading} className="btn-primary text-xs">
+                                <button type="button" onClick={handlePrint} disabled={loading} className={toolbarBtnPrimary}>
                                     <Printer className="w-3.5 h-3.5" /> Imprimer
                                 </button>
                             </>
                         )}
                         {hasSelection && (
-                            <span className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 tabular-nums">
-                                {selectedRows.length} cochée(s) · impression limitée à ces lignes
+                            <span className="text-[11px] font-semibold text-amber-100 tabular-nums">
+                                {selectedRows.length} cochée(s)
                             </span>
                         )}
-                        <button type="button" onClick={() => navigate('/')} className="btn-muted text-xs">
+                        <button type="button" onClick={() => navigate('/')} className={toolbarBtnGhost}>
                             <X className="w-3.5 h-3.5" /> Fermer
                         </button>
-                    </div>
+                    </>
                 )}
-
-                {error && (
-                    <div className="px-4 py-2.5 rounded-xl text-sm border bg-red-50 text-red-700 border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
-                        {error}
-                    </div>
+                filters={(
+                    <>
+                        <input type="month" value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={`${tableFilterClass} w-32`} title="Mois" />
+                        <select value={filters.supplier_id} onChange={(e) => setFilter('supplier_id', e.target.value)} className={`${tableFilterClass} w-40`} title="Fournisseur">
+                            <option value="" className="text-slate-900">Tous les fournisseurs</option>
+                            {suppliers.map((s) => (
+                                <option key={s.id} value={s.id} className="text-slate-900">{s.name}</option>
+                            ))}
+                        </select>
+                        <select value={filters.client} onChange={(e) => setFilter('client', e.target.value)} className={`${tableFilterClass} w-36`} title="Client">
+                            <option value="" className="text-slate-900">Tous les clients</option>
+                            {clients.map((c) => (
+                                <option key={c.id} value={c.name} className="text-slate-900">{c.name}</option>
+                            ))}
+                        </select>
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        </button>
+                        <button type="button" onClick={() => setFilters(emptyFilters)} className={toolbarBtnGhost} title="Réinitialiser">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    </>
                 )}
-
-                {visibility.showFilters && (
-                <div className="glass-card p-3 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.3fr_1.3fr_auto] gap-2.5 items-end">
-                        <Field label="Mois">
-                            <input type="month" value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={filterClass} />
-                        </Field>
-                        <Field label="Fournisseur">
-                            <select value={filters.supplier_id} onChange={(e) => setFilter('supplier_id', e.target.value)} className={filterClass}>
-                                <option value="">Tous les fournisseurs</option>
-                                {suppliers.map((s) => (
-                                    <option key={s.id} value={s.id}>{s.name}</option>
-                                ))}
-                            </select>
-                        </Field>
-                        <Field label="Client">
-                            <select value={filters.client} onChange={(e) => setFilter('client', e.target.value)} className={filterClass}>
-                                <option value="">Tous les clients</option>
-                                {clients.map((c) => (
-                                    <option key={c.id} value={c.name}>{c.name}</option>
-                                ))}
-                            </select>
-                        </Field>
-                        <div className="flex items-center gap-1.5 self-end">
-                            <button type="button" onClick={load} disabled={loading} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-brand-navy hover:bg-slate-50 dark:hover:bg-slate-800" title="Actualiser">
-                                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                            </button>
-                            <button type="button" onClick={() => setFilters(emptyFilters)} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20" title="Réinitialiser les filtres">
-                                <X className="w-4 h-4" />
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                )}
-            </div>
-
-            <div className="flex-1 min-h-0 min-w-0 glass-card max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60 flex flex-col">
-                <div className="px-5 py-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-orange-700 border-b border-white/10 shrink-0 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Tableau Etat Reliquat</h3>
-                    <span className="text-[11px] font-semibold text-white/85 tabular-nums">{totals.count} ligne(s)</span>
-                </div>
+            >
                 <div className="flex-1 min-h-0 overflow-auto">
                     <table className="w-full text-sm min-w-[900px]">
                         <thead className="sticky top-0 z-10">
@@ -536,7 +533,7 @@ export default function SupplierReliquatPage() {
                         )}
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

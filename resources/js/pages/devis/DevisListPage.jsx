@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Printer, FileText, RefreshCw, Search, Plus, Trash2 } from 'lucide-react';
 import api from '../../lib/api';
-import { PageVisibilityHeader, usePageVisibility } from '../../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../../components/PageVisibility';
+import TableChrome, { tableFilterClass, toolbarBtnPrimary, toolbarBtnGhost } from '../../components/TableChrome';
 import {
     STATUT_FILTER_OPTIONS,
     emptyFilters,
@@ -10,19 +11,6 @@ import {
     formatMontant,
     openPrintable,
 } from './devisUtils';
-
-function Field({ label, children }) {
-    return (
-        <div>
-            <label className="field-label">
-                {label}
-            </label>
-            {children}
-        </div>
-    );
-}
-
-const filterClass = 'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
 
 function StatutBadge({ value }) {
     const valide = value === 'Validé';
@@ -81,56 +69,81 @@ export default function DevisListPage() {
 
     return (
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-4">
-            <PageVisibilityHeader title="Devis" subtitle="Liste et recherche des devis clients" visibility={visibility} />
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
+            </div>
 
-            {visibility.showActions && (
-                <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => navigate('/clients/devis/nouveau')} className="btn-primary text-sm">
-                        <Plus className="w-4 h-4" />
-                        Nouveau Devis
-                    </button>
-                </div>
-            )}
-
-            {visibility.showFilters && (
-            <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="glass-card p-4 shadow-card border border-slate-200/60 dark:border-slate-700/60 flex-1 min-w-0">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1.2fr_0.9fr_0.9fr_auto] gap-2.5 items-end">
-                        <Field label="Date du">
-                            <input type="date" value={filters.date_from} onChange={(e) => setFilter('date_from', e.target.value)} className={filterClass} />
-                        </Field>
-                        <Field label="Date au">
-                            <input type="date" value={filters.date_to} onChange={(e) => setFilter('date_to', e.target.value)} className={filterClass} />
-                        </Field>
-                        <Field label="Nom Client">
-                            <input type="text" value={filters.client_name} onChange={(e) => setFilter('client_name', e.target.value)} placeholder="Rechercher client..." className={filterClass} />
-                        </Field>
-                        <Field label="Ville">
-                            <input type="text" value={filters.city} onChange={(e) => setFilter('city', e.target.value)} placeholder="Ville..." className={filterClass} />
-                        </Field>
-                        <Field label="Statut">
-                            <select value={filters.statut} onChange={(e) => setFilter('statut', e.target.value)} className={filterClass}>
-                                {STATUT_FILTER_OPTIONS.map((o) => (
-                                    <option key={o.value || 'all'} value={o.value}>{o.label}</option>
-                                ))}
-                            </select>
-                        </Field>
-                        <button type="button" onClick={load} className="btn-secondary text-xs h-[34px] px-4 self-end">
+            <TableChrome
+                title="Liste des devis"
+                count={rows.length}
+                tone="violet"
+                visibility={visibility}
+                actions={(
+                    <>
+                        <button type="button" onClick={() => navigate('/clients/devis/nouveau')} className={toolbarBtnPrimary}>
+                            <Plus className="w-4 h-4" />
+                            Nouveau Devis
+                        </button>
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualiser
+                        </button>
+                    </>
+                )}
+                filters={(
+                    <>
+                        <input
+                            type="date"
+                            value={filters.date_from}
+                            onChange={(e) => setFilter('date_from', e.target.value)}
+                            className={`${tableFilterClass} w-32`}
+                            title="Date du"
+                        />
+                        <input
+                            type="date"
+                            value={filters.date_to}
+                            onChange={(e) => setFilter('date_to', e.target.value)}
+                            className={`${tableFilterClass} w-32`}
+                            title="Date au"
+                        />
+                        <input
+                            type="text"
+                            value={filters.client_name}
+                            onChange={(e) => setFilter('client_name', e.target.value)}
+                            placeholder="Client..."
+                            className={`${tableFilterClass} w-36`}
+                        />
+                        <input
+                            type="text"
+                            value={filters.city}
+                            onChange={(e) => setFilter('city', e.target.value)}
+                            placeholder="Ville..."
+                            className={`${tableFilterClass} w-28`}
+                        />
+                        <select
+                            value={filters.statut}
+                            onChange={(e) => setFilter('statut', e.target.value)}
+                            className={`${tableFilterClass} w-32`}
+                        >
+                            {STATUT_FILTER_OPTIONS.map((o) => (
+                                <option key={o.value || 'all'} value={o.value} className="text-slate-900">{o.label}</option>
+                            ))}
+                        </select>
+                        <button type="button" onClick={load} className={toolbarBtnGhost}>
                             <Search className="w-3.5 h-3.5" /> Rechercher
                         </button>
-                    </div>
-                </div>
-            </div>
-            )}
-
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-700 border-b border-white/10 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Liste des devis</h3>
-                    <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
-
+                    </>
+                )}
+            >
                 <div className="min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[1100px]">
                         <thead>
@@ -193,7 +206,7 @@ export default function DevisListPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

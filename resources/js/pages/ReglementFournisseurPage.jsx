@@ -6,7 +6,8 @@ import {
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary } from '../components/TableChrome';
 
 const REGLEMENT_OPTIONS = ['', 'Esp', 'Chq', 'Eff', 'Vir', 'Vers'];
 const BANQUE_OPTIONS = ['', 'Attijariwafa', 'BMCE', 'Banque Populaire', 'CIH', 'SGMB', 'Crédit Agricole', 'CDM', 'Al Barid Bank', 'Autre'];
@@ -742,103 +743,53 @@ export default function ReglementFournisseurPage() {
                     <div className="shrink-0 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm border border-red-100 dark:border-red-800">{error}</div>
                 )}
 
-                <PageVisibilityHeader
-                    title="Règlement Fournisseur"
+                <div className="flex items-center justify-end shrink-0">
+                    <PageVisibilityToggles
+                        hasActions={visibility.hasActions}
+                        hasKpi={visibility.hasKpi}
+                        hasFilters={visibility.hasFilters}
+                        showActions={visibility.showActions}
+                        showKpi={visibility.showKpi}
+                        showFilters={visibility.showFilters}
+                        onToggleActions={visibility.toggleActions}
+                        onToggleKpi={visibility.toggleKpi}
+                        onToggleFilters={visibility.toggleFilters}
+                    />
+                </div>
+
+                <TableChrome
+                    title="Tableau de consultation"
+                    count={payments.length}
+                    tone="blue"
                     visibility={visibility}
-                />
-
-                {visibility.showActions && (
-                    <div className="shrink-0 flex flex-wrap items-center gap-2">
-                        <button type="button" onClick={openNew} className="btn-primary">
+                    actions={(
+                        <button type="button" onClick={openNew} className={toolbarBtnPrimary}>
                             <Plus className="w-4 h-4" />
-                            Nouveau Règlement
+                            Nouveau
                         </button>
-                    </div>
-                )}
-
-                {visibility.showKpi && (
-                    <div className="shrink-0 w-full grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-                        <div className="relative overflow-hidden min-w-0 sm:min-w-[150px] rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-blue-800 shadow-lg shadow-blue-500/25 border border-white/10">
-                            <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                            <div className="relative flex items-center gap-3 px-2.5 py-2 sm:px-4 sm:py-3">
-                                <div className="hidden sm:block p-2 rounded-xl bg-white/20 backdrop-blur-sm text-white shrink-0">
-                                    <Banknote className="w-4 h-4" strokeWidth={2.2} />
-                                </div>
-                                <div className="text-right min-w-0 flex-1">
-                                    <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-[0.14em] text-white/80">Total Règlement</p>
-                                    <p className="text-xs sm:text-lg font-bold tabular-nums leading-tight truncate text-white tracking-tight">
-                                        {formatMontant(summary.total_reglement)}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="relative overflow-hidden min-w-0 sm:min-w-[150px] rounded-xl sm:rounded-2xl bg-gradient-to-br from-emerald-500 via-green-600 to-teal-700 shadow-lg shadow-emerald-500/25 border border-white/10">
-                            <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                            <div className="relative flex items-center gap-3 px-2.5 py-2 sm:px-4 sm:py-3">
-                                <div className="hidden sm:block p-2 rounded-xl bg-white/20 backdrop-blur-sm text-white shrink-0">
-                                    <Wallet className="w-4 h-4" strokeWidth={2.2} />
-                                </div>
-                                <div className="text-right min-w-0 flex-1">
-                                    <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-[0.14em] text-white/80">Total Décaissé</p>
-                                    <p className="text-xs sm:text-lg font-bold tabular-nums leading-tight truncate text-white tracking-tight">
-                                        {formatMontant(summary.total_decaisse)}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="relative overflow-hidden min-w-0 sm:min-w-[150px] rounded-xl sm:rounded-2xl bg-gradient-to-br from-red-500 via-rose-600 to-red-800 shadow-lg shadow-red-500/25 border border-white/10">
-                            <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                            <div className="relative flex items-center gap-3 px-2.5 py-2 sm:px-4 sm:py-3">
-                                <div className="hidden sm:block p-2 rounded-xl bg-white/20 backdrop-blur-sm text-white shrink-0">
-                                    <AlertCircle className="w-4 h-4" strokeWidth={2.2} />
-                                </div>
-                                <div className="text-right min-w-0 flex-1">
-                                    <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-[0.14em] text-white/80">Total Impayé</p>
-                                    <p className="text-xs sm:text-lg font-bold tabular-nums leading-tight truncate text-white tracking-tight">
-                                        {formatMontant(summary.total_impaye)}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {visibility.showFilters && (
-                <form onSubmit={handleSearch} className="shrink-0 glass-card p-3 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(6,minmax(0,1fr))_auto] gap-2 items-end">
-                        <Field label="Statut">
-                            <select value={filters.statut} onChange={(e) => setFilter('statut', e.target.value)} className={filterClass}>
-                                <option value="">Tous</option>
-                                {STATUT_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    )}
+                    filters={(
+                        <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2">
+                            <select value={filters.statut} onChange={(e) => setFilter('statut', e.target.value)} className={`${tableFilterClass} w-28`} title="Statut">
+                                <option value="" className="text-slate-900">Statut</option>
+                                {STATUT_OPTIONS.map((s) => <option key={s.value} value={s.value} className="text-slate-900">{s.label}</option>)}
                             </select>
-                        </Field>
-                        <Field label="Trésorerie">
-                            <select value={filters.tresorerie} onChange={(e) => setFilter('tresorerie', e.target.value)} className={filterClass}>
-                                <option value="">Tous les fournisseurs</option>
+                            <select value={filters.tresorerie} onChange={(e) => setFilter('tresorerie', e.target.value)} className={`${tableFilterClass} w-40`} title="Trésorerie">
+                                <option value="" className="text-slate-900">Trésorerie</option>
                                 {suppliers.map((s) => (
-                                    <option key={s.id} value={s.name}>{s.name}</option>
+                                    <option key={s.id} value={s.name} className="text-slate-900">{s.name}</option>
                                 ))}
                             </select>
-                        </Field>
-                        <Field label="N° Régl">
-                            <input type="text" value={filters.numero} onChange={(e) => setFilter('numero', e.target.value)} placeholder="N°" className={filterClass} />
-                        </Field>
-                        <Field label="Bnq">
-                            <select value={filters.banque} onChange={(e) => setFilter('banque', e.target.value)} className={filterClass}>
-                                {BANQUE_OPTIONS.map((v) => <option key={v || 'b'} value={v}>{v || 'Toutes'}</option>)}
+                            <input type="text" value={filters.numero} onChange={(e) => setFilter('numero', e.target.value)} placeholder="N°" className={`${tableFilterClass} w-24`} />
+                            <select value={filters.banque} onChange={(e) => setFilter('banque', e.target.value)} className={`${tableFilterClass} w-36`} title="Banque">
+                                {BANQUE_OPTIONS.map((v) => <option key={v || 'b'} value={v} className="text-slate-900">{v || 'Banque'}</option>)}
                             </select>
-                        </Field>
-                        <Field label="Montant">
-                            <input type="number" step="0.01" value={filters.montant} onChange={(e) => setFilter('montant', e.target.value)} placeholder="0.00" className={filterClass} />
-                        </Field>
-                        <Field label="Mois">
-                            <select value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={filterClass}>
-                                <option value="">Tous</option>
-                                {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                            <input type="number" step="0.01" value={filters.montant} onChange={(e) => setFilter('montant', e.target.value)} placeholder="Montant" className={`${tableFilterClass} w-28`} />
+                            <select value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={`${tableFilterClass} w-32`} title="Mois">
+                                <option value="" className="text-slate-900">Mois</option>
+                                {months.map((m) => <option key={m.value} value={m.value} className="text-slate-900">{m.label}</option>)}
                             </select>
-                        </Field>
-                        <div className="flex items-center gap-2">
-                            <button type="submit" className="btn-primary justify-center flex-1 min-w-[120px]">
+                            <button type="submit" className={toolbarBtnPrimary}>
                                 <Search className="w-4 h-4" />
                                 Rechercher
                             </button>
@@ -850,23 +801,20 @@ export default function ReglementFournisseurPage() {
                                     setFilters(emptyFilters);
                                     setAppliedFilters({ ...emptyFilters });
                                 }}
-                                className="group relative h-[38px] w-[38px] shrink-0 rounded-xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-500/30 border border-white/20 hover:shadow-blue-500/45 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-60 disabled:pointer-events-none"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white hover:bg-white/20 disabled:opacity-60"
                             >
-                                <span className="absolute inset-0 rounded-xl bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                <RefreshCw className={`relative w-4 h-4 mx-auto ${loadingList ? 'animate-spin' : 'group-hover:rotate-180 transition-transform duration-500'}`} strokeWidth={2.4} />
+                                <RefreshCw className={`w-3.5 h-3.5 ${loadingList ? 'animate-spin' : ''}`} strokeWidth={2.4} />
                             </button>
-                        </div>
-                    </div>
-                </form>
-                )}
-
-                <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden glass-card shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="shrink-0 px-4 sm:px-5 py-3 sm:py-3.5 bg-gradient-to-r from-blue-600 via-blue-700 to-slate-800 border-b border-white/10">
-                        <h3 className="text-sm font-bold text-white uppercase tracking-wide">
-                            Tableau de consultation
-                            <span className="lg:hidden font-semibold text-white/70"> ({payments.length})</span>
-                        </h3>
-                    </div>
+                        </form>
+                    )}
+                    kpis={(
+                        <>
+                            <TableKpiChip label="Total Règlement" value={formatMontant(summary.total_reglement)} icon={Banknote} tone="sky" />
+                            <TableKpiChip label="Total Décaissé" value={formatMontant(summary.total_decaisse)} icon={Wallet} tone="emerald" />
+                            <TableKpiChip label="Total Impayé" value={formatMontant(summary.total_impaye)} icon={AlertCircle} tone="rose" />
+                        </>
+                    )}
+                >
                     <div className="lg:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
                         <MobileCardList loading={loadingList} empty="Aucun règlement enregistré">
                             {payments.map((row) => (
@@ -962,7 +910,7 @@ export default function ReglementFournisseurPage() {
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </TableChrome>
 
                 <ViewModal row={viewRow} onClose={() => setViewRow(null)} />
             </div>

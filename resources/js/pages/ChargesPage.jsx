@@ -4,7 +4,8 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
 import AccessGate from '../components/AccessGate';
 
 const TYPE_OPTIONS = ['', 'Esp', 'Chq', 'Eff', 'Vir', 'Vers'];
@@ -56,28 +57,6 @@ function ActionBtn({ title, icon: Icon, color = 'slate', onClick }) {
         <button type="button" title={title} onClick={onClick} className={`p-1.5 rounded-lg text-slate-400 transition-colors ${colors[color]}`}>
             <Icon className="w-3.5 h-3.5" strokeWidth={2} />
         </button>
-    );
-}
-
-function SummaryCard({ label, value, gradient, glow, icon: Icon }) {
-    return (
-        <div
-            className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${gradient} p-4 shadow-lg text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}
-            style={{ boxShadow: `0 10px 28px -8px ${glow}` }}
-        >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-white/10 pointer-events-none" />
-            <div className="absolute -right-4 -top-4 h-20 w-20 rounded-full bg-white/10 blur-2xl transition-transform duration-300 group-hover:scale-110" />
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/25" />
-            <div className="relative flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/85">{label}</p>
-                    <p className="mt-1.5 text-lg sm:text-xl font-bold tabular-nums leading-tight">{formatMontant(value)}</p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur-sm shrink-0">
-                    <Icon className="w-5 h-5" strokeWidth={2} />
-                </div>
-            </div>
-        </div>
     );
 }
 
@@ -402,47 +381,42 @@ export default function ChargesPage() {
                 onSubmit={handleSubmit}
             />
 
-            <PageVisibilityHeader
-                title="Charge"
-                subtitle="Bons de charge et décaissements"
-                visibility={visibility}
-            />
-
-            {visibility.showActions && (
-                <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={openNouveau} className="btn-primary text-sm">
-                        <Plus className="w-4 h-4" /> Nouveau
-                    </button>
-                </div>
-            )}
-
-            {visibility.showKpi && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
-                <SummaryCard
-                    label="Total Charge"
-                    value={summary.total_charge}
-                    gradient="from-teal-600 via-cyan-700 to-slate-800"
-                    glow="rgba(13, 148, 136, 0.45)"
-                    icon={Wallet}
-                />
-                <SummaryCard
-                    label="Solde Charge"
-                    value={summary.solde_charge}
-                    gradient="from-amber-500 via-orange-500 to-orange-700"
-                    glow="rgba(249, 115, 22, 0.4)"
-                    icon={Scale}
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
                 />
             </div>
-            )}
 
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-teal-600 via-cyan-700 to-slate-800 border-b border-white/10 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Liste des Charges</h3>
-                    <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
-
+            <TableChrome
+                title="Liste des Charges"
+                count={rows.length}
+                tone="emerald"
+                visibility={visibility}
+                actions={(
+                    <>
+                        <button type="button" onClick={openNouveau} className={toolbarBtnPrimary}>
+                            <Plus className="w-4 h-4" /> Nouveau
+                        </button>
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        </button>
+                    </>
+                )}
+                kpis={(
+                    <>
+                        <TableKpiChip label="Total Charge" value={formatMontant(summary.total_charge)} icon={Wallet} tone="sky" />
+                        <TableKpiChip label="Solde Charge" value={formatMontant(summary.solde_charge)} icon={Scale} tone="amber" />
+                    </>
+                )}
+            >
                 <div className="min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[1200px]">
                         <thead>
@@ -501,7 +475,7 @@ export default function ChargesPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

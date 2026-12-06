@@ -4,7 +4,8 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
-import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
+import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
 import AccessGate from '../components/AccessGate';
 
 const DEPOT_OPTIONS = [
@@ -578,6 +579,12 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                 ? 'from-blue-600 via-brand-navy to-slate-900'
                 : 'from-brand-navy via-blue-800 to-indigo-900';
 
+    const chromeTone = depotFilter === 'depot_b'
+        ? 'violet'
+        : depotFilter === 'depot_c'
+            ? 'emerald'
+            : 'navy';
+
     return (
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-3">
             <ViewModal row={viewRow} onClose={() => setViewRow(null)} />
@@ -600,28 +607,19 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                 onSubmit={handleSubmit}
             />
 
-            <PageVisibilityHeader
-                title={pageTitle}
-                subtitle={pageSubtitle || null}
-                visibility={visibility}
-            />
-
-            {visibility.showKpi && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 max-w-3xl">
-                    <div className="rounded-xl bg-gradient-to-br from-slate-600 to-slate-800 p-4 text-white shadow-lg">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80">Nombre</p>
-                        <p className="mt-1 text-xl font-bold tabular-nums">{summary.count}</p>
-                    </div>
-                    <div className="rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 p-4 text-white shadow-lg">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80">Total HT</p>
-                        <p className="mt-1 text-xl font-bold tabular-nums">{formatMontant(summary.total_ht)}</p>
-                    </div>
-                    <div className="rounded-xl bg-gradient-to-br from-emerald-600 to-teal-800 p-4 text-white shadow-lg">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80">Total TTC</p>
-                        <p className="mt-1 text-xl font-bold tabular-nums">{formatMontant(summary.total_ttc)}</p>
-                    </div>
-                </div>
-            )}
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
+            </div>
 
             {stockError && (
                 <div className="px-4 py-2.5 rounded-xl text-sm border bg-red-50 text-red-700 border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
@@ -629,24 +627,29 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                 </div>
             )}
 
-            {/* 1. Factures d'achat */}
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className={`px-5 py-3.5 bg-gradient-to-r ${accent} border-b border-white/10 flex items-center justify-between gap-2`}>
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
-                        <Receipt className="w-4 h-4" /> Factures d&apos;achat
-                    </h3>
-                    <div className="flex items-center gap-1">
-                        {visibility.showActions && (
-                            <button type="button" onClick={openNouveau} className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1.5 text-xs font-bold text-white" title="Ajouter une facture">
-                                <Plus className="w-4 h-4" /> Ajouter
-                            </button>
-                        )}
-                        <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
-                            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <TableChrome
+                title="Factures d'achat"
+                count={rows.length}
+                tone={chromeTone}
+                visibility={visibility}
+                actions={(
+                    <>
+                        <button type="button" onClick={openNouveau} className={toolbarBtnPrimary} title="Ajouter une facture">
+                            <Plus className="w-4 h-4" /> Ajouter
                         </button>
-                    </div>
-                </div>
-
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        </button>
+                    </>
+                )}
+                kpis={(
+                    <>
+                        <TableKpiChip label="Nombre" value={String(summary.count)} icon={Receipt} tone="white" />
+                        <TableKpiChip label="Total HT" value={formatMontant(summary.total_ht)} icon={Receipt} tone="sky" />
+                        <TableKpiChip label="Total TTC" value={formatMontant(summary.total_ttc)} icon={Package} tone="emerald" />
+                    </>
+                )}
+            >
                 <div className="min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[1000px]">
                         <thead>
@@ -709,7 +712,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
 
             {/* 2. Stock articles (importés des factures + ajustements) */}
             {depotFilter && (

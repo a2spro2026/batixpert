@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState, Fragment } from 'react';
 import { FileText, Printer, RefreshCw } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
-import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
+import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
+import TableChrome, { tableFilterClass, toolbarBtnGhost } from '../components/TableChrome';
 
 function formatQty(value) {
     const n = Number(value) || 0;
@@ -129,51 +130,50 @@ export default function StockMouvementsPage() {
 
     return (
         <div className="flex flex-col flex-1 h-full min-h-0 overflow-hidden gap-4">
-            <PageVisibilityHeader
-                title="Mouvement Stock"
-                subtitle={`Achats et ventes mensuels par produit — ${year}`}
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
+            </div>
+
+            <TableChrome
+                title="Tableau des mouvements"
+                count={rows.length}
+                tone="navy"
                 visibility={visibility}
-            />
-
-            {visibility.showFilters && (
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <div className="hidden sm:flex items-center gap-3 mr-2 text-[11px]">
-                        <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Achat
+                className="flex-1 min-h-0 min-w-0"
+                filters={(
+                    <>
+                        <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-emerald-200 font-semibold">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Achat
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-semibold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> Vente
+                        <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-rose-200 font-semibold mr-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400" /> Vente
                         </span>
-                    </div>
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Année</label>
-                    <select
-                        value={year}
-                        onChange={(e) => setYear(Number(e.target.value))}
-                        className="rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-navy/30"
-                    >
-                        {yearOptions.map((y) => (
-                            <option key={y} value={y}>{y}</option>
-                        ))}
-                    </select>
-                    <button
-                        type="button"
-                        onClick={load}
-                        disabled={loading}
-                        className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-brand-navy hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                        title="Actualiser"
-                    >
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
-            )}
-
-            <div className="flex-1 min-h-0 min-w-0 glass-card max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60 flex flex-col">
-                <div className="shrink-0 px-5 py-3 bg-gradient-to-r from-brand-navy via-blue-900 to-slate-800 border-b border-white/10">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">
-                        Tableau des mouvements
-                    </h3>
-                </div>
-
+                        <select
+                            value={year}
+                            onChange={(e) => setYear(Number(e.target.value))}
+                            className={`${tableFilterClass} w-24`}
+                            title="Année"
+                        >
+                            {yearOptions.map((y) => (
+                                <option key={y} value={y} className="text-slate-900">{y}</option>
+                            ))}
+                        </select>
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        </button>
+                    </>
+                )}
+            >
                 <div className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto">
                     <table className="w-full text-sm border-collapse min-w-[1280px]">
                         <thead className="sticky top-0 z-20">
@@ -298,7 +298,7 @@ export default function StockMouvementsPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

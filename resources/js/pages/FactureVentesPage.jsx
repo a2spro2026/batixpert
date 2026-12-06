@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, X, RefreshCw, Receipt, Trash2, Package, Pencil, Banknote, Printer } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
 
 const PAY_METHODS = [
     { value: 'especes', label: 'ESP' },
@@ -443,52 +444,19 @@ export default function FactureVentesPage() {
 
     return (
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-3">
-            <PageVisibilityHeader title="Facture Ventes" visibility={visibility} />
-
-            {!panelOpen && visibility.showActions && (
-                <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={openPanel} className="btn-primary text-sm">
-                        <Plus className="w-4 h-4" /> Nouvelle facture
-                    </button>
-                </div>
-            )}
-
-            {!panelOpen && visibility.showFilters && (
-                <div className="glass-card p-3 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2.5 items-end">
-                        <Field label="Mois">
-                            <input type="month" value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={inputClass} />
-                        </Field>
-                        <Field label="Compte">
-                            <select value={filters.depot} onChange={(e) => setFilter('depot', e.target.value)} className={inputClass}>
-                                <option value="">Tous les comptes</option>
-                                {DEPOTS.map((d) => (
-                                    <option key={d.value} value={d.value}>{d.label}</option>
-                                ))}
-                            </select>
-                        </Field>
-                        <div className="flex items-center gap-1.5">
-                            <button type="button" onClick={load} disabled={loading} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-brand-navy" title="Actualiser">
-                                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                            </button>
-                            <button type="button" onClick={() => setFilters({ mois: '', depot: '' })} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-red-600" title="Réinitialiser">
-                                <X className="w-4 h-4" />
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {!panelOpen && visibility.showKpi && (
-                <div className="grid grid-cols-2 gap-2 max-w-md">
-                    <div className="rounded-xl bg-gradient-to-br from-slate-600 to-slate-800 p-3 text-white">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80">Factures</p>
-                        <p className="mt-1 text-lg font-bold tabular-nums">{summary.count}</p>
-                    </div>
-                    <div className="rounded-xl bg-gradient-to-br from-emerald-600 to-teal-800 p-3 text-white">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80">Total TTC</p>
-                        <p className="mt-1 text-lg font-bold tabular-nums">{formatMontant(summary.total_ttc)}</p>
-                    </div>
+            {!panelOpen && (
+                <div className="flex items-center justify-end shrink-0">
+                    <PageVisibilityToggles
+                        hasActions={visibility.hasActions}
+                        hasKpi={visibility.hasKpi}
+                        hasFilters={visibility.hasFilters}
+                        showActions={visibility.showActions}
+                        showKpi={visibility.showKpi}
+                        showFilters={visibility.showFilters}
+                        onToggleActions={visibility.toggleActions}
+                        onToggleKpi={visibility.toggleKpi}
+                        onToggleFilters={visibility.toggleFilters}
+                    />
                 </div>
             )}
 
@@ -740,21 +708,46 @@ export default function FactureVentesPage() {
                     </div>
                 </form>
             ) : (
-                <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                    <div className="px-5 py-3 bg-[#1e3a5f] border-b-2 border-brand-orange flex items-center justify-between">
-                        <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
-                            <Receipt className="w-4 h-4" /> Factures de vente
-                        </h3>
-                        <button type="button" onClick={openPanel} className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1.5 text-xs font-bold text-white" title="Ajouter">
-                            <Plus className="w-4 h-4" />
+                <TableChrome
+                    title="Factures de vente"
+                    count={rows.length}
+                    tone="navy"
+                    visibility={visibility}
+                    actions={(
+                        <button type="button" onClick={openPanel} className={toolbarBtnPrimary}>
+                            <Plus className="w-4 h-4" /> Nouvelle facture
                         </button>
-                    </div>
+                    )}
+                    filters={(
+                        <>
+                            <input type="month" value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={`${tableFilterClass} w-36`} title="Mois" />
+                            <select value={filters.depot} onChange={(e) => setFilter('depot', e.target.value)} className={`${tableFilterClass} w-40`} title="Compte">
+                                <option value="" className="text-slate-900">Tous les comptes</option>
+                                {DEPOTS.map((d) => (
+                                    <option key={d.value} value={d.value} className="text-slate-900">{d.label}</option>
+                                ))}
+                            </select>
+                            <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                            </button>
+                            <button type="button" onClick={() => setFilters({ mois: '', depot: '' })} className={toolbarBtnGhost} title="Réinitialiser">
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        </>
+                    )}
+                    kpis={(
+                        <>
+                            <TableKpiChip label="Factures" value={summary.count} icon={Receipt} tone="white" />
+                            <TableKpiChip label="Total TTC" value={formatMontant(summary.total_ttc)} icon={Banknote} tone="emerald" />
+                        </>
+                    )}
+                >
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm min-w-[900px]">
                             <thead>
-                                <tr className="bg-[#1e3a5f]">
+                                <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
                                     {headers.map((h) => (
-                                        <th key={h} className="px-3 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-white text-center border-b-2 border-brand-orange">{h}</th>
+                                        <th key={h} className="px-3 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 text-center">{h}</th>
                                     ))}
                                 </tr>
                             </thead>
@@ -830,7 +823,7 @@ export default function FactureVentesPage() {
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </TableChrome>
             )}
 
             {printRow && (

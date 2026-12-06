@@ -3,7 +3,8 @@ import { Check, Eye, Pencil, Plus, Trash2, Printer, FileText, X, Wallet } from '
 import api from '../lib/api';
 import { downloadPdf, openPrintPreview } from '../lib/printDocument';
 import DraggableFormPanel, { FicheField, ficheBarClass, ficheBarReadOnlyClass } from '../components/forms/DraggableFormPanel';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, toolbarBtnPrimary } from '../components/TableChrome';
 import AccessGate from '../components/AccessGate';
 
 const REGLEMENT_OPTIONS = [
@@ -269,33 +270,40 @@ export default function FicheFournisseurPage() {
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-4">
             <ViewModal row={viewRow} onClose={() => setViewRow(null)} />
 
-            <PageVisibilityHeader
-                title="Fiche fournisseur"
-                subtitle="Annuaire et soldes fournisseurs"
-                visibility={visibility}
-            />
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
+            </div>
 
-            {visibility.showActions && (
-                <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={openCreate} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-3 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-orange-500">
+            <TableChrome
+                title="Fiche fournisseur"
+                count={rows.length}
+                tone="navy"
+                visibility={visibility}
+                actions={(
+                    <button type="button" onClick={openCreate} className={toolbarBtnPrimary}>
                         <Plus className="w-4 h-4" />
                         Ajouter
                     </button>
-                </div>
-            )}
-
-            {visibility.showKpi && (
-                <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border self-start ${totalSoldes !== 0 ? 'bg-red-50 border-red-200 text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300' : 'bg-slate-50 border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'}`}>
-                    <Wallet className="w-3.5 h-3.5" />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider opacity-80">Total soldes</span>
-                    <span className="text-sm font-bold tabular-nums">{formatSolde(totalSoldes)}</span>
-                </div>
-            )}
-
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="flex flex-wrap items-center gap-3 px-5 py-3.5 bg-gradient-to-r from-brand-navy via-blue-800 to-blue-900 border-b border-white/10">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Fiche fournisseur</h3>
-                </div>
+                )}
+                kpis={(
+                    <TableKpiChip
+                        label="Total soldes"
+                        value={formatSolde(totalSoldes)}
+                        icon={Wallet}
+                        tone={totalSoldes !== 0 ? 'rose' : 'white'}
+                    />
+                )}
+            >
                 <div className="min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[960px]">
                         <thead>
@@ -371,7 +379,7 @@ export default function FicheFournisseurPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
 
             {panelOpen && (
                 <DraggableFormPanel

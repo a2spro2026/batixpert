@@ -4,7 +4,8 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { tableFilterClass, toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
 
 function todayISO() {
     const d = new Date();
@@ -415,49 +416,19 @@ export default function ClientRelancePage() {
 
     return (
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-4">
-            <PageVisibilityHeader
-                title="Relance Clients"
-                subtitle="Cliquez sur Ajouter pour noter un appel. Le solde se remplit dès que le client est reconnu."
-                visibility={visibility}
-            />
-
-            {visibility.showActions && (
-                <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={openPanel} className="btn-primary text-xs h-[34px] px-4">
-                        <Plus className="w-3.5 h-3.5" /> Ajouter
-                    </button>
-                </div>
-            )}
-
-            {visibility.showFilters && (
-            <div className="glass-card relative z-40 p-4 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="grid grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_auto] gap-2.5 items-end">
-                    <Field label="Client / Ville">
-                        <ClientAutocomplete
-                            clients={clients}
-                            value={clientText}
-                            onChangeText={handleClientText}
-                            onSelect={selectFilterClient}
-                            placeholder="Ex : fes, ou nom du client…"
-                        />
-                    </Field>
-                    <Field label="Appels du">
-                        <DateFrInput value={filters.date_from} onChange={(value) => setFilter('date_from', value)} className={inputClass} />
-                    </Field>
-                    <Field label="Au">
-                        <DateFrInput value={filters.date_to} onChange={(value) => setFilter('date_to', value)} className={inputClass} />
-                    </Field>
-                    <div className="col-span-2 lg:col-span-1 flex gap-2">
-                        <button type="button" onClick={() => setApplied({ ...filters })} className="btn-secondary text-xs h-[34px] px-4 flex-1 lg:flex-none">
-                            <Search className="w-3.5 h-3.5" /> Rechercher
-                        </button>
-                        <button type="button" onClick={resetAll} className="btn-secondary text-xs h-[34px] px-3" title="Réinitialiser les filtres">
-                            <X className="w-3.5 h-3.5" />
-                        </button>
-                    </div>
-                </div>
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
             </div>
-            )}
 
             {applied.client && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 px-4 py-3">
@@ -477,16 +448,44 @@ export default function ClientRelancePage() {
                 </p>
             )}
 
-            <div className="glass-card relative z-10 overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-blue-700 via-brand-navy to-slate-900 border-b border-white/10 flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
-                        <PhoneCall className="w-4 h-4" /> Tableau de relance
-                    </h3>
-                    <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
-
+            <TableChrome
+                title="Tableau de relance"
+                count={rows.length}
+                tone="navy"
+                visibility={visibility}
+                className="relative z-10"
+                actions={(
+                    <>
+                        <button type="button" onClick={openPanel} className={toolbarBtnPrimary}>
+                            <Plus className="w-3.5 h-3.5" /> Ajouter
+                        </button>
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualiser
+                        </button>
+                    </>
+                )}
+                filters={(
+                    <>
+                        <div className="min-w-[12rem] flex-1 relative z-40">
+                            <ClientAutocomplete
+                                clients={clients}
+                                value={clientText}
+                                onChangeText={handleClientText}
+                                onSelect={selectFilterClient}
+                                placeholder="Client / ville…"
+                            />
+                        </div>
+                        <DateFrInput value={filters.date_from} onChange={(value) => setFilter('date_from', value)} className={`${tableFilterClass} w-28`} />
+                        <DateFrInput value={filters.date_to} onChange={(value) => setFilter('date_to', value)} className={`${tableFilterClass} w-28`} />
+                        <button type="button" onClick={() => setApplied({ ...filters })} className={toolbarBtnGhost}>
+                            <Search className="w-3.5 h-3.5" /> Rechercher
+                        </button>
+                        <button type="button" onClick={resetAll} className={toolbarBtnGhost} title="Réinitialiser les filtres">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    </>
+                )}
+            >
                 <div className="md:hidden">
                     <MobileCardList loading={loading} empty="Aucune relance. Cliquez sur Ajouter.">
                         {rows.length > 0 && rows.map((row) => (
@@ -511,7 +510,6 @@ export default function ClientRelancePage() {
                     </MobileCardList>
                 </div>
 
-                {/* Ordinateur : tableau d'affichage */}
                 <div className="hidden min-w-0 overflow-x-auto md:block">
                     <table className="w-full text-sm min-w-[900px]">
                         <thead>
@@ -548,7 +546,7 @@ export default function ClientRelancePage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
 
             {panelOpen && (
                 <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50" onClick={closePanel}>

@@ -4,7 +4,8 @@ import {
     Plus, Eye, Pencil, Trash2, Ban, RefreshCw, X, UserCog, PauseCircle, PlayCircle, Shield,
 } from 'lucide-react';
 import api from '../lib/api';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { toolbarBtnPrimary, toolbarBtnSecondary, toolbarBtnGhost } from '../components/TableChrome';
 
 const STATUT_OPTIONS = [
     { value: 'Gerant', label: 'Gérant' },
@@ -316,35 +317,39 @@ export default function UsersPage() {
 
     return (
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-4">
-            <PageVisibilityHeader
-                title={(
-                    <h1 className="text-base sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <UserCog className="w-5 h-5 text-brand-navy" /> Utilisateur
-                    </h1>
-                )}
-                subtitle="Configuration des comptes d'accès au système"
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
+            </div>
+
+            <TableChrome
+                title="Tableau Utilisateurs"
+                count={rows.length}
+                tone="slate"
                 visibility={visibility}
-            />
-
-            {visibility.showActions && (
-                <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={openCreate} className="btn-primary text-xs px-4">
-                        <Plus className="w-3.5 h-3.5" /> Ajouter
-                    </button>
-                    <button type="button" onClick={() => navigate('/')} className="btn-secondary text-xs px-4">
-                        Fermer
-                    </button>
-                </div>
-            )}
-
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-slate-700 via-slate-800 to-brand-navy border-b border-white/10 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Tableau Utilisateurs</h3>
-                    <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
-
+                actions={(
+                    <>
+                        <button type="button" onClick={openCreate} className={toolbarBtnPrimary}>
+                            <Plus className="w-3.5 h-3.5" /> Ajouter
+                        </button>
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualiser
+                        </button>
+                        <button type="button" onClick={() => navigate('/')} className={toolbarBtnSecondary}>
+                            Fermer
+                        </button>
+                    </>
+                )}
+            >
                 <div className="min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[900px]">
                         <thead>
@@ -421,7 +426,7 @@ export default function UsersPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
 
             <FormModal
                 open={formOpen}

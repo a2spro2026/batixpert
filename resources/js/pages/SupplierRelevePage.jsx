@@ -9,7 +9,8 @@ import api from '../lib/api';
 import { downloadPdf, openPrintPreview } from '../lib/printDocument';
 import { normalizeNameKey as normalizeClientKey } from '../lib/nameMatch';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
-import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
+import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary, toolbarBtnSecondary, toolbarBtnGhost } from '../components/TableChrome';
 import ExercicePills, { currentExercice, monthOptionsForExercice } from '../components/ExercicePills';
 
 const emptyFilters = {
@@ -570,204 +571,120 @@ export default function SupplierRelevePage() {
 
     return (
         <div className="flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden gap-2.5 sm:gap-3">
-            <div className={`shrink-0 space-y-2.5 lg:space-y-3 bg-slate-50 dark:bg-slate-950 ${visibility.showFilters ? 'overflow-visible relative z-20' : ''}`}>
-                <PageVisibilityHeader
-                    title="Relevé de compte fournisseur"
-                    visibility={visibility}
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
                 />
+            </div>
 
-                {visibility.showActions && (
-                    <div className="flex-col gap-2 w-full flex">
-                        <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
-                            {visibility.canImprimer && (
-                                <>
-                                    <button
-                                        type="button"
-                                        disabled={pdfBusy || loading}
-                                        onClick={() => runPrintOrPdf(true)}
-                                        className="btn-primary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center"
-                                    >
-                                        <FileText className="w-3.5 h-3.5" /> {pdfBusy ? 'PDF…' : 'Envoyer PDF'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={pdfBusy || loading}
-                                        onClick={() => runPrintOrPdf(false)}
-                                        className="btn-secondary text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center"
-                                    >
-                                        <Printer className="w-3.5 h-3.5" /> {pdfBusy ? '…' : 'Imprimer'}
-                                    </button>
-                                </>
-                            )}
-                            <button type="button" onClick={() => navigate('/')} className="btn-muted text-[10px] sm:text-xs px-2 sm:px-3 py-2 justify-center">
-                                <X className="w-3.5 h-3.5" /> Fermer
-                            </button>
-                        </div>
-                    </div>
+            <TableChrome
+                title="Relevé de compte"
+                count={dataRows.length}
+                tone="navy"
+                visibility={visibility}
+                className="flex min-h-0 min-w-0 flex-1 flex-col"
+                actions={(
+                    <>
+                        {visibility.canImprimer && (
+                            <>
+                                <button type="button" disabled={pdfBusy || loading} onClick={() => runPrintOrPdf(true)} className={toolbarBtnPrimary}>
+                                    <FileText className="w-3.5 h-3.5" /> {pdfBusy ? 'PDF…' : 'Envoyer PDF'}
+                                </button>
+                                <button type="button" disabled={pdfBusy || loading} onClick={() => runPrintOrPdf(false)} className={toolbarBtnSecondary}>
+                                    <Printer className="w-3.5 h-3.5" /> {pdfBusy ? '…' : 'Imprimer'}
+                                </button>
+                            </>
+                        )}
+                        <button type="button" onClick={() => navigate('/')} className={toolbarBtnGhost}>
+                            <X className="w-3.5 h-3.5" /> Fermer
+                        </button>
+                    </>
                 )}
-
-                {visibility.showKpi && (
-                <div className="space-y-2.5">
-                    <div className="grid grid-cols-3 gap-1.5 w-full sm:max-w-[360px] sm:ml-auto xl:ml-auto">
-                        <SummaryCard
-                            compact
-                            label="Imp"
-                            value={summary.total_imp}
-                            gradient="from-red-500 via-rose-600 to-red-800"
-                            glow="rgba(220, 38, 38, 0.45)"
-                            icon={AlertTriangle}
+                filters={(
+                    <>
+                        <ExercicePills
+                            value={applied.exercice}
+                            onChange={(exercice) => {
+                                const next = scopedToExercice(filters, exercice);
+                                setFilters(next);
+                                setApplied(next);
+                            }}
                         />
-                        <SummaryCard
-                            compact
-                            label="Déva"
-                            value={summary.total_deva}
-                            gradient="from-violet-500 via-purple-600 to-indigo-900"
-                            glow="rgba(124, 58, 237, 0.45)"
-                            icon={Ban}
-                        />
-                        <SummaryCard
-                            compact
-                            label="Repo"
-                            value={summary.total_repo}
-                            gradient="from-amber-400 via-yellow-500 to-amber-600"
-                            glow="rgba(217, 119, 6, 0.45)"
-                            icon={Clock}
-                        />
-                    </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-1.5 sm:gap-2">
-                        <SummaryCard
-                            label="Total Débit"
-                            value={summary.total_debit}
-                            gradient="from-rose-500 via-red-600 to-rose-800"
-                            glow="rgba(225, 29, 72, 0.4)"
-                            icon={ArrowDownCircle}
-                        />
-                        <SummaryCard
-                            label="Total Crédit"
-                            value={summary.total_credit}
-                            gradient="from-emerald-500 via-teal-600 to-green-800"
-                            glow="rgba(16, 185, 129, 0.4)"
-                            icon={ArrowUpCircle}
-                        />
-                        <SummaryCard
-                            label="Total Encaissé"
-                            value={summary.total_encaisse}
-                            gradient="from-blue-600 via-brand-navy to-slate-900"
-                            glow="rgba(30, 58, 95, 0.45)"
-                            icon={BadgeCheck}
-                        />
-                        <SummaryCard
-                            label="Coffre"
-                            value={summary.total_coffre}
-                            gradient="from-cyan-500 via-sky-600 to-blue-800"
-                            glow="rgba(14, 165, 233, 0.4)"
-                            icon={Vault}
-                        />
-                        <SummaryCard
-                            label="Solde"
-                            value={summary.solde}
-                            gradient="from-orange-500 via-amber-600 to-orange-800"
-                            glow="rgba(249, 115, 22, 0.4)"
-                            icon={Scale}
-                        />
-                        <SummaryCard
-                            label="Quantité"
-                            value={summary.total_qte}
-                            format="qty"
-                            gradient="from-slate-600 via-slate-700 to-slate-900"
-                            glow="rgba(71, 85, 105, 0.4)"
-                            icon={Package}
-                        />
-                    </div>
-                </div>
-                )}
-
-                {visibility.showFilters && (
-                <div className="glass-card p-2 sm:p-2.5 shadow-card border border-slate-200/60 dark:border-slate-700/60 overflow-visible">
-                    <div className="flex flex-wrap items-end gap-2">
-                    <div className="shrink-0 pb-1">
-                    <ExercicePills
-                        tone="dark"
-                        value={applied.exercice}
-                        onChange={(exercice) => {
-                            const next = scopedToExercice(filters, exercice);
-                            setFilters(next);
-                            setApplied(next);
-                        }}
-                    />
-                    </div>
-                    <div className="grid min-w-0 flex-1 grid-cols-2 lg:grid-cols-[minmax(6.2rem,0.7fr)_5.6rem_5.6rem_minmax(7.5rem,1fr)_minmax(7.5rem,1fr)_auto] gap-1.5 items-end">
-                        <Field label="Mois">
-                            <select
-                                value={filters.mois}
-                                onChange={(e) => {
-                                    const mois = e.target.value;
-                                    setFilters((f) => ({
-                                        ...f,
-                                        mois,
-                                        ...(mois ? { date_from: '', date_to: '' } : {}),
-                                    }));
-                                }}
-                                className={filterClass}
-                            >
-                                {monthOptionsForExercice(filters.exercice || applied.exercice).map((m) => (
-                                    <option key={m.value || 'all'} value={m.value}>{m.label}</option>
-                                ))}
-                            </select>
-                        </Field>
-                        <Field label="De">
-                            <input
-                                type="date"
-                                min={`${filters.exercice || applied.exercice}-01-01`}
-                                max={`${filters.exercice || applied.exercice}-12-31`}
-                                value={filters.date_from}
-                                onChange={(e) => setFilters((f) => ({
+                        <select
+                            value={filters.mois}
+                            onChange={(e) => {
+                                const mois = e.target.value;
+                                setFilters((f) => ({
                                     ...f,
-                                    date_from: e.target.value,
-                                    ...(e.target.value ? { mois: '' } : {}),
-                                }))}
-                                className={dateFilterClass}
-                            />
-                        </Field>
-                        <Field label="A">
-                            <input
-                                type="date"
-                                min={`${filters.exercice || applied.exercice}-01-01`}
-                                max={`${filters.exercice || applied.exercice}-12-31`}
-                                value={filters.date_to}
-                                onChange={(e) => setFilters((f) => ({
-                                    ...f,
-                                    date_to: e.target.value,
-                                    ...(e.target.value ? { mois: '' } : {}),
-                                }))}
-                                className={dateFilterClass}
-                            />
-                        </Field>
-                        <Field label="Nom Fournisseur">
-                            <select
-                                value={filters.supplier_id}
-                                onChange={(e) => {
-                                    setFilter('supplier_id', e.target.value);
-                                    setFilter('client_livres', []);
-                                    setClientsOpen(false);
-                                }}
-                                className={filterClass}
-                            >
-                                <option value="">Tous les fournisseurs</option>
-                                {suppliers.map((s) => (
-                                    <option key={s.id} value={s.id}>{s.name}</option>
-                                ))}
-                            </select>
-                        </Field>
-                        <Field label="Client Livré">
+                                    mois,
+                                    ...(mois ? { date_from: '', date_to: '' } : {}),
+                                }));
+                            }}
+                            className={`${tableFilterClass} w-28`}
+                            title="Mois"
+                        >
+                            {monthOptionsForExercice(filters.exercice || applied.exercice).map((m) => (
+                                <option key={m.value || 'all'} value={m.value} className="text-slate-900">{m.label}</option>
+                            ))}
+                        </select>
+                        <input
+                            type="date"
+                            min={`${filters.exercice || applied.exercice}-01-01`}
+                            max={`${filters.exercice || applied.exercice}-12-31`}
+                            value={filters.date_from}
+                            onChange={(e) => setFilters((f) => ({
+                                ...f,
+                                date_from: e.target.value,
+                                ...(e.target.value ? { mois: '' } : {}),
+                            }))}
+                            className={`${tableFilterClass} w-28`}
+                            title="De"
+                        />
+                        <input
+                            type="date"
+                            min={`${filters.exercice || applied.exercice}-01-01`}
+                            max={`${filters.exercice || applied.exercice}-12-31`}
+                            value={filters.date_to}
+                            onChange={(e) => setFilters((f) => ({
+                                ...f,
+                                date_to: e.target.value,
+                                ...(e.target.value ? { mois: '' } : {}),
+                            }))}
+                            className={`${tableFilterClass} w-28`}
+                            title="A"
+                        />
+                        <select
+                            value={filters.supplier_id}
+                            onChange={(e) => {
+                                setFilter('supplier_id', e.target.value);
+                                setFilter('client_livres', []);
+                                setClientsOpen(false);
+                            }}
+                            className={`${tableFilterClass} w-40`}
+                            title="Fournisseur"
+                        >
+                            <option value="" className="text-slate-900">Tous les fournisseurs</option>
+                            {suppliers.map((s) => (
+                                <option key={s.id} value={s.id} className="text-slate-900">{s.name}</option>
+                            ))}
+                        </select>
+                        <div className="relative shrink-0">
                             <button
                                 ref={clientsBtnRef}
                                 type="button"
                                 onClick={() => setClientsOpen((v) => !v)}
-                                className={`${filterClass} text-left flex items-center justify-between gap-2`}
+                                className={`${tableFilterClass} w-40 text-left flex items-center justify-between gap-2`}
                             >
                                 <span className="truncate">{clientsLabel}</span>
-                                <span className="text-[10px] text-slate-400 shrink-0">{clientsOpen ? '▲' : '▼'}</span>
+                                <span className="text-[10px] text-white/70 shrink-0">{clientsOpen ? '▲' : '▼'}</span>
                             </button>
                             {clientsOpen && clientsMenuPos && createPortal(
                                 <div
@@ -831,29 +748,32 @@ export default function SupplierRelevePage() {
                                 </div>,
                                 document.body,
                             )}
-                        </Field>
-                        <div className="col-span-2 lg:col-span-1 flex items-center justify-end gap-1.5 self-end">
-                            <button type="button" onClick={handleSearch} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-300 hover:text-brand-navy hover:bg-slate-50 dark:hover:bg-slate-800" title="Rechercher">
-                                <Search className="w-4 h-4" />
-                            </button>
-                            <button type="button" onClick={load} disabled={loading} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-300 hover:text-brand-navy hover:bg-slate-50 dark:hover:bg-slate-800" title="Actualiser">
-                                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                            </button>
-                            <button type="button" onClick={handleReset} className="p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20" title="Réinitialiser">
-                                <X className="w-4 h-4" />
-                            </button>
                         </div>
-                    </div>
-                    </div>
-                </div>
+                        <button type="button" onClick={handleSearch} className={toolbarBtnGhost} title="Rechercher">
+                            <Search className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        </button>
+                        <button type="button" onClick={handleReset} className={toolbarBtnGhost} title="Réinitialiser">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    </>
                 )}
-            </div>
-
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden glass-card shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-4 sm:px-5 py-2.5 bg-gradient-to-r from-brand-navy via-blue-800 to-slate-800 border-b border-white/10 shrink-0">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Relevé de compte</h3>
-                </div>
-
+                kpis={(
+                    <>
+                        <TableKpiChip label="Imp" value={formatMontant(summary.total_imp)} icon={AlertTriangle} tone="rose" />
+                        <TableKpiChip label="Déva" value={formatMontant(summary.total_deva)} icon={Ban} tone="white" />
+                        <TableKpiChip label="Repo" value={formatMontant(summary.total_repo)} icon={Clock} tone="amber" />
+                        <TableKpiChip label="Débit" value={formatMontant(summary.total_debit)} icon={ArrowDownCircle} tone="rose" />
+                        <TableKpiChip label="Crédit" value={formatMontant(summary.total_credit)} icon={ArrowUpCircle} tone="emerald" />
+                        <TableKpiChip label="Encaissé" value={formatMontant(summary.total_encaisse)} icon={BadgeCheck} tone="sky" />
+                        <TableKpiChip label="Coffre" value={formatMontant(summary.total_coffre)} icon={Vault} tone="sky" />
+                        <TableKpiChip label="Solde" value={formatMontant(summary.solde)} icon={Scale} tone="amber" />
+                        <TableKpiChip label="Qté" value={formatQty(summary.total_qte)} icon={Package} tone="white" />
+                    </>
+                )}
+            >
                 <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain">
                     <MobileCardList loading={loading} empty="Aucune opération pour ces critères">
                         {groupedRows.map((entry, idx) => {
@@ -983,7 +903,7 @@ export default function SupplierRelevePage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

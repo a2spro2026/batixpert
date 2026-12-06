@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Handshake, Plus, Pencil, Trash2, PauseCircle, PlayCircle, RefreshCw, X, Ban } from 'lucide-react';
 import api from '../lib/api';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
 
 const emptyForm = {
     client_id: '',
@@ -191,31 +192,36 @@ export default function PartnersPage() {
 
     return (
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-4">
-            <PageVisibilityHeader
-                title={(
-                    <h1 className="text-base sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <Handshake className="w-5 h-5 text-brand-navy" /> Partenaire
-                    </h1>
-                )}
-                subtitle="Choisir un client, lui donner un accès, et cocher ce qu'il voit dans son espace."
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
+            </div>
+
+            <TableChrome
+                title="Tableau Partenaires"
+                count={rows.length}
+                tone="slate"
                 visibility={visibility}
-            />
-
-            {visibility.showActions && (
-                <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={openCreate} className="btn-primary text-xs px-4">
-                        <Plus className="w-3.5 h-3.5" /> Ajouter
-                    </button>
-                </div>
-            )}
-
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-slate-700 via-slate-800 to-brand-navy flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Tableau Partenaires</h3>
-                    <button type="button" onClick={load} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10" title="Actualiser">
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
+                actions={(
+                    <>
+                        <button type="button" onClick={openCreate} className={toolbarBtnPrimary}>
+                            <Plus className="w-3.5 h-3.5" /> Ajouter
+                        </button>
+                        <button type="button" onClick={load} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualiser
+                        </button>
+                    </>
+                )}
+            >
                 <div className="min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[860px]">
                         <thead>
@@ -273,7 +279,7 @@ export default function PartnersPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
 
             {formOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setFormOpen(false)}>

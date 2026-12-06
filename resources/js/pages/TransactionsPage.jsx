@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
-import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
+import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnGhost } from '../components/TableChrome';
 
 const COFFRE_OPTIONS = ['', 'Caisse', 'Cmpt Pers', 'Cmpt Ste'];
 const STATUT_OPTIONS = ['', 'Sortie', 'Entrée'];
@@ -25,40 +26,11 @@ const STATUT_FILTER_OPTIONS = [
 ];
 
 const SUMMARY_CARDS = [
-    {
-        key: 'total_debit',
-        label: 'Total Débit',
-        gradient: 'from-blue-600 via-brand-navy to-slate-900',
-        glow: 'rgba(30, 58, 95, 0.45)',
-        icon: ArrowDownCircle,
-    },
-    {
-        key: 'total_caisse',
-        label: 'Total Caisse',
-        gradient: 'from-emerald-500 via-green-600 to-teal-800',
-        glow: 'rgba(16, 185, 129, 0.4)',
-        icon: Wallet,
-    },
-    {
-        key: 'total_cmpt_pers',
-        label: 'Total Cmpt Pers',
-        gradient: 'from-violet-500 via-purple-600 to-indigo-900',
-        glow: 'rgba(139, 92, 246, 0.4)',
-        icon: User,
-    },
-    {
-        key: 'total_cmpt_ste',
-        label: 'Total Ste',
-        gradient: 'from-amber-500 via-orange-500 to-orange-700',
-        glow: 'rgba(249, 115, 22, 0.4)',
-        icon: Building2,
-    },
-    {
-        key: 'solde',
-        label: 'Solde',
-        dynamic: true,
-        icon: Scale,
-    },
+    { key: 'total_debit', label: 'Total Débit', icon: ArrowDownCircle },
+    { key: 'total_caisse', label: 'Total Caisse', icon: Wallet },
+    { key: 'total_cmpt_pers', label: 'Total Cmpt Pers', icon: User },
+    { key: 'total_cmpt_ste', label: 'Total Ste', icon: Building2 },
+    { key: 'solde', label: 'Solde', icon: Scale },
 ];
 
 const emptyFilters = {
@@ -91,7 +63,6 @@ function Field({ label, children, compact = false }) {
 
 const inputClass = 'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 py-1.5 text-xs text-center outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy transition-all min-w-0';
 const inputCompact = `${inputClass} py-1 text-[11px]`;
-const filterClass = 'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
 
 function formatMontant(value) {
     const n = Number(value) || 0;
@@ -100,28 +71,6 @@ function formatMontant(value) {
 
 function isSortie(value) {
     return value === 'Sortie' || value === 'Débit';
-}
-
-function SummaryCard({ label, value, gradient, glow, icon: Icon }) {
-    return (
-        <div
-            className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${gradient} p-4 shadow-lg text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}
-            style={{ boxShadow: `0 10px 28px -8px ${glow}` }}
-        >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-white/10 pointer-events-none" />
-            <div className="absolute -right-4 -top-4 h-20 w-20 rounded-full bg-white/10 blur-2xl transition-transform duration-300 group-hover:scale-110" />
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/25" />
-            <div className="relative flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/85">{label}</p>
-                    <p className="mt-1.5 text-lg sm:text-xl font-bold tabular-nums leading-tight">{formatMontant(value)}</p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur-sm shrink-0">
-                    <Icon className="w-5 h-5" strokeWidth={2} />
-                </div>
-            </div>
-        </div>
-    );
 }
 
 function StatutBadge({ value }) {
@@ -261,7 +210,7 @@ function ViewModal({ row, onClose }) {
 }
 
 export default function TransactionsPage() {
-    const visibility = usePageVisibility({ actions: false, kpi: true, filters: true });
+    const visibility = usePageVisibility({ actions: true, kpi: true, filters: true });
     const [form, setForm] = useState(emptyForm);
     const [filters, setFilters] = useState(emptyFilters);
     const [rows, setRows] = useState([]);
@@ -376,37 +325,19 @@ export default function TransactionsPage() {
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-4">
             <ViewModal row={viewRow} onClose={() => setViewRow(null)} />
 
-            <PageVisibilityHeader
-                title="Transactions"
-                subtitle="Mouvements de caisse et coffres"
-                visibility={visibility}
-            />
-
-            {visibility.showKpi && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
-                {SUMMARY_CARDS.map((card) => {
-                    const gradient = card.dynamic
-                        ? (soldePositive
-                            ? 'from-cyan-500 via-sky-600 to-blue-800'
-                            : 'from-fuchsia-500 via-pink-600 to-rose-800')
-                        : card.gradient;
-                    const glow = card.dynamic
-                        ? (soldePositive ? 'rgba(14, 165, 233, 0.42)' : 'rgba(219, 39, 119, 0.4)')
-                        : card.glow;
-
-                    return (
-                        <SummaryCard
-                            key={card.key}
-                            label={card.label}
-                            value={summary[card.key] ?? 0}
-                            gradient={gradient}
-                            glow={glow}
-                            icon={card.icon}
-                        />
-                    );
-                })}
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
             </div>
-            )}
 
             {visibility.canSaisir && (
             <form onSubmit={handleSubmit} className="glass-card p-4 lg:p-5 shadow-card border border-slate-200/60 dark:border-slate-700/60">
@@ -455,49 +386,52 @@ export default function TransactionsPage() {
             </form>
             )}
 
-            {visibility.showFilters && (
-            <div className="glass-card p-4 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_0.9fr_0.9fr_auto_auto] gap-2.5 items-end">
-                    <Field label="Date du">
-                        <input type="date" value={filters.date_from} onChange={(e) => setFilter('date_from', e.target.value)} className={filterClass} />
-                    </Field>
-                    <Field label="Date au">
-                        <input type="date" value={filters.date_to} onChange={(e) => setFilter('date_to', e.target.value)} className={filterClass} />
-                    </Field>
-                    <Field label="Statut">
-                        <select value={filters.statut} onChange={(e) => setFilter('statut', e.target.value)} className={filterClass}>
+            <TableChrome
+                title="Transaction et Charges"
+                count={rows.length}
+                tone="navy"
+                visibility={visibility}
+                filters={(
+                    <>
+                        <input type="date" value={filters.date_from} onChange={(e) => setFilter('date_from', e.target.value)} className={`${tableFilterClass} w-32`} title="Date du" />
+                        <input type="date" value={filters.date_to} onChange={(e) => setFilter('date_to', e.target.value)} className={`${tableFilterClass} w-32`} title="Date au" />
+                        <select value={filters.statut} onChange={(e) => setFilter('statut', e.target.value)} className={`${tableFilterClass} w-28`} title="Statut">
                             {STATUT_FILTER_OPTIONS.map((o) => (
-                                <option key={o.value || 'all'} value={o.value}>{o.label}</option>
+                                <option key={o.value || 'all'} value={o.value} className="text-slate-900">{o.label}</option>
                             ))}
                         </select>
-                    </Field>
-                    <Field label="Coffre">
-                        <select value={filters.coffre} onChange={(e) => setFilter('coffre', e.target.value)} className={filterClass}>
+                        <select value={filters.coffre} onChange={(e) => setFilter('coffre', e.target.value)} className={`${tableFilterClass} w-32`} title="Coffre">
                             {COFFRE_FILTER_OPTIONS.map((o) => (
-                                <option key={o.value || 'all'} value={o.value}>{o.label}</option>
+                                <option key={o.value || 'all'} value={o.value} className="text-slate-900">{o.label}</option>
                             ))}
                         </select>
-                    </Field>
-                    <button type="button" onClick={load} className="btn-secondary text-xs h-[34px] px-4 self-end">
-                        <Search className="w-3.5 h-3.5" /> Rechercher
-                    </button>
-                    {visibility.canImprimer && (
-                        <button type="button" onClick={() => openPrintList(rows, summary, filters)} disabled={!rows.length} className="btn-secondary text-xs h-[34px] px-4 self-end disabled:opacity-50">
-                            <Printer className="w-3.5 h-3.5" /> Imprimer
+                        <button type="button" onClick={load} className={toolbarBtnGhost}>
+                            <Search className="w-3.5 h-3.5" /> Rechercher
                         </button>
-                    )}
-                </div>
-            </div>
-            )}
-
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-brand-navy via-blue-800 to-indigo-900 border-b border-white/10 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Transaction et Charges</h3>
-                    <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
-
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        </button>
+                        {visibility.canImprimer && (
+                            <button type="button" onClick={() => openPrintList(rows, summary, filters)} disabled={!rows.length} className={toolbarBtnGhost}>
+                                <Printer className="w-3.5 h-3.5" /> Imprimer
+                            </button>
+                        )}
+                    </>
+                )}
+                kpis={(
+                    <>
+                        {SUMMARY_CARDS.map((card) => (
+                            <TableKpiChip
+                                key={card.key}
+                                label={card.label}
+                                value={formatMontant(summary[card.key] ?? 0)}
+                                icon={card.icon}
+                                tone={card.key === 'solde' ? (soldePositive ? 'sky' : 'rose') : 'white'}
+                            />
+                        ))}
+                    </>
+                )}
+            >
                 <div className="min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[900px]">
                         <thead>
@@ -544,7 +478,7 @@ export default function TransactionsPage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

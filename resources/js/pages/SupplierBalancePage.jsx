@@ -4,24 +4,13 @@ import { Printer, RefreshCw, Search, Scale, Wallet, Receipt, X } from 'lucide-re
 import api from '../lib/api';
 import { printBalance } from '../lib/printBalance';
 import { ReliquatCell } from './clients/clientAmountUtils';
-import { PageVisibilityHeader, usePageVisibility } from '../components/PageVisibility';
+import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnGhost } from '../components/TableChrome';
 
 const emptyFilters = {
     mois: '',
     supplier_id: '',
 };
-
-function Field({ label, children }) {
-    return (
-        <div>
-            <label className="field-label">{label}</label>
-            {children}
-        </div>
-    );
-}
-
-const filterClass =
-    'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
 
 function formatMontant(value) {
     return (Number(value) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -36,28 +25,6 @@ function SoldeFournisseurCell({ value }) {
         <span className="tabular-nums font-bold text-red-600 dark:text-red-400">
             {formatMontant(n)}
         </span>
-    );
-}
-
-function SummaryCard({ label, value, gradient, glow, icon: Icon }) {
-    return (
-        <div
-            className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${gradient} p-4 shadow-lg text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}
-            style={{ boxShadow: `0 10px 28px -8px ${glow}` }}
-        >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-white/10 pointer-events-none" />
-            <div className="absolute -right-4 -top-4 h-20 w-20 rounded-full bg-white/10 blur-2xl transition-transform duration-300 group-hover:scale-110" />
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/25" />
-            <div className="relative flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/85">{label}</p>
-                    <p className="mt-1.5 text-lg sm:text-xl font-bold tabular-nums leading-tight">{formatMontant(value)}</p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur-sm shrink-0">
-                    <Icon className="w-5 h-5" strokeWidth={2} />
-                </div>
-            </div>
-        </div>
     );
 }
 
@@ -157,7 +124,7 @@ function ClientDetailModal({ open, supplierName, rows, loading, onClose }) {
 }
 
 export default function SupplierBalancePage() {
-    const visibility = usePageVisibility({ actions: false, kpi: true, filters: true });
+    const visibility = usePageVisibility({ actions: true, kpi: true, filters: true });
     const [params, setParams] = useSearchParams();
     const [filters, setFilters] = useState(emptyFilters);
     const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
@@ -289,78 +256,63 @@ export default function SupplierBalancePage() {
                 loading={detailLoading}
                 onClose={() => setDetailOpen(false)}
             />
-            <PageVisibilityHeader
-                title="Balance Fournisseur"
-                subtitle="Situation consolidée par fournisseur"
+            <div className="flex items-center justify-end shrink-0">
+                <PageVisibilityToggles
+                    hasActions={visibility.hasActions}
+                    hasKpi={visibility.hasKpi}
+                    hasFilters={visibility.hasFilters}
+                    showActions={visibility.showActions}
+                    showKpi={visibility.showKpi}
+                    showFilters={visibility.showFilters}
+                    onToggleActions={visibility.toggleActions}
+                    onToggleKpi={visibility.toggleKpi}
+                    onToggleFilters={visibility.toggleFilters}
+                />
+            </div>
+
+            <TableChrome
+                title="Balance fournisseurs"
+                count={rows.length}
+                tone="orange"
                 visibility={visibility}
-            />
-
-            {visibility.showKpi && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <SummaryCard
-                    label="Total Achats"
-                    value={summary.total_achats}
-                    gradient="from-brand-navy via-blue-800 to-indigo-900"
-                    glow="rgba(30, 58, 95, 0.45)"
-                    icon={Receipt}
-                />
-                <SummaryCard
-                    label="Solde Total"
-                    value={summary.solde_total}
-                    gradient="from-red-500 via-rose-600 to-red-800"
-                    glow="rgba(239, 68, 68, 0.4)"
-                    icon={Scale}
-                />
-                <SummaryCard
-                    label="Reliquat"
-                    value={summary.reliquat_total}
-                    gradient="from-amber-400 via-yellow-500 to-amber-600"
-                    glow="rgba(245, 158, 11, 0.4)"
-                    icon={Wallet}
-                />
-            </div>
-            )}
-
-            {visibility.showFilters && (
-            <div className="glass-card p-4 shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.2fr_auto] gap-2.5 items-end max-w-3xl">
-                    <Field label="Mois">
-                        <select value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={filterClass}>
-                            {months.map((m) => (
-                                <option key={m.value || 'all'} value={m.value}>{m.label}</option>
-                            ))}
-                        </select>
-                    </Field>
-                    <Field label="Fournisseur">
-                        <select value={filters.supplier_id} onChange={(e) => setFilter('supplier_id', e.target.value)} className={filterClass}>
-                            <option value="">Tous les fournisseurs</option>
-                            {suppliers.map((s) => (
-                                <option key={s.id} value={s.id}>{s.name}</option>
-                            ))}
-                        </select>
-                    </Field>
-                    <button type="button" onClick={handleSearch} className="btn-secondary text-xs h-[34px] px-4 self-end">
-                        <Search className="w-3.5 h-3.5" /> Rechercher
-                    </button>
-                </div>
-            </div>
-            )}
-
-            <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-orange-600 via-amber-600 to-orange-700 border-b border-white/10 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wide">Balance fournisseurs</h3>
-                    <div className="flex items-center gap-1">
+                actions={(
+                    <>
                         {visibility.canImprimer && (
-                            <button type="button" onClick={printCurrent} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Imprimer">
-                                <Printer className="w-4 h-4" />
+                            <button type="button" onClick={printCurrent} className={toolbarBtnGhost} title="Imprimer">
+                                <Printer className="w-3.5 h-3.5" /> Imprimer
                             </button>
                         )}
-                        <button type="button" onClick={load} disabled={loading} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors" title="Actualiser">
-                            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                        <button type="button" onClick={load} disabled={loading} className={toolbarBtnGhost} title="Actualiser">
+                            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualiser
                         </button>
-                    </div>
-                </div>
-
+                    </>
+                )}
+                filters={(
+                    <>
+                        <select value={filters.mois} onChange={(e) => setFilter('mois', e.target.value)} className={`${tableFilterClass} w-36`} title="Mois">
+                            {months.map((m) => (
+                                <option key={m.value || 'all'} value={m.value} className="text-slate-900">{m.label}</option>
+                            ))}
+                        </select>
+                        <select value={filters.supplier_id} onChange={(e) => setFilter('supplier_id', e.target.value)} className={`${tableFilterClass} w-44`} title="Fournisseur">
+                            <option value="" className="text-slate-900">Tous les fournisseurs</option>
+                            {suppliers.map((s) => (
+                                <option key={s.id} value={s.id} className="text-slate-900">{s.name}</option>
+                            ))}
+                        </select>
+                        <button type="button" onClick={handleSearch} className={toolbarBtnGhost}>
+                            <Search className="w-3.5 h-3.5" /> Rechercher
+                        </button>
+                    </>
+                )}
+                kpis={(
+                    <>
+                        <TableKpiChip label="Total Achats" value={formatMontant(summary.total_achats)} icon={Receipt} tone="sky" />
+                        <TableKpiChip label="Solde Total" value={formatMontant(summary.solde_total)} icon={Scale} tone="rose" />
+                        <TableKpiChip label="Reliquat" value={formatMontant(summary.reliquat_total)} icon={Wallet} tone="amber" />
+                    </>
+                )}
+            >
                 <div className="min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[800px]">
                         <thead>
@@ -416,7 +368,7 @@ export default function SupplierBalancePage() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </TableChrome>
         </div>
     );
 }

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Eye, EyeOff, LayoutGrid, MousePointerClick, Search } from 'lucide-react';
+import { EyeOff, LayoutGrid, MousePointerClick, Search } from 'lucide-react';
 import { usePageAccess } from '../hooks/usePageAccess';
 
 const toggleBtnClass = (active) =>
-    `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[10px] font-bold uppercase tracking-wide ${
+    `inline-flex items-center justify-center gap-1 h-9 w-9 rounded-xl border transition-colors ${
         active
-            ? 'bg-brand-navy text-white border-brand-navy'
-            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+            ? 'bg-brand-navy text-white border-brand-navy shadow-sm shadow-brand-navy/25'
+            : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-navy/40 hover:text-brand-navy'
     }`;
 
 /**
@@ -74,8 +74,7 @@ export function PageVisibilityToggles({
                     title={showActions ? 'Masquer les boutons' : 'Afficher les boutons'}
                     aria-label={showActions ? 'Masquer les boutons' : 'Afficher les boutons'}
                 >
-                    {showActions ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <MousePointerClick className="w-3.5 h-3.5" />
+                    {showActions ? <EyeOff className="w-4 h-4" /> : <MousePointerClick className="w-4 h-4" />}
                 </button>
             )}
             {hasKpi && (
@@ -86,8 +85,7 @@ export function PageVisibilityToggles({
                     title={showKpi ? 'Masquer les KPI' : 'Afficher les KPI'}
                     aria-label={showKpi ? 'Masquer les KPI' : 'Afficher les KPI'}
                 >
-                    {showKpi ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <LayoutGrid className="w-3.5 h-3.5" />
+                    {showKpi ? <EyeOff className="w-4 h-4" /> : <LayoutGrid className="w-4 h-4" />}
                 </button>
             )}
             {hasFilters && (
@@ -98,8 +96,7 @@ export function PageVisibilityToggles({
                     title={showFilters ? 'Masquer les filtres' : 'Afficher les filtres'}
                     aria-label={showFilters ? 'Masquer les filtres' : 'Afficher les filtres'}
                 >
-                    {showFilters ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <Search className="w-3.5 h-3.5" />
+                    {showFilters ? <EyeOff className="w-4 h-4" /> : <Search className="w-4 h-4" />}
                 </button>
             )}
         </div>
