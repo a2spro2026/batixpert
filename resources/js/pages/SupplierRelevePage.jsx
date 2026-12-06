@@ -103,21 +103,6 @@ function formatQty(value) {
     return n.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 }
 
-function Field({ label, children }) {
-    return (
-        <div className="min-w-0">
-            <label className="field-label field-label-compact">{label}</label>
-            {children}
-        </div>
-    );
-}
-
-const filterClass =
-    'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
-
-const dateFilterClass =
-    'w-full rounded-md border border-slate-200/70 dark:border-slate-600/70 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 px-2 py-1.5 text-[11px] outline-none focus:ring-1 focus:ring-brand-navy/20 focus:border-slate-300';
-
 function clientOptionName(option) {
     return typeof option === 'string' ? option : option?.name;
 }
@@ -130,37 +115,6 @@ function clientOptionId(option) {
 /** Chronologique par date d'opération — ordre API, sans bandes de mois ni regroupement client. */
 function rowsByOperationDate(rows) {
     return (rows || []).map((row) => ({ kind: 'row', row }));
-}
-
-function SummaryCard({ label, value, gradient, glow, icon: Icon, compact = false, format = 'money' }) {
-    const display = format === 'qty'
-        ? (Number(value) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 })
-        : (Number(value) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-    return (
-        <div
-            className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${gradient} text-white ${compact ? 'p-1.5 sm:p-2' : 'p-2 sm:p-2.5'}`}
-            style={{ boxShadow: `0 8px 22px -8px ${glow}` }}
-        >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-white/10 pointer-events-none" />
-            <div className="relative flex items-center justify-between gap-1">
-                <div className="min-w-0 flex-1">
-                    <p className={`font-semibold uppercase tracking-wider text-white/85 truncate ${compact ? 'text-[8px]' : 'text-[9px] sm:text-[10px]'}`}>{label}</p>
-                    <p
-                        className={`mt-0.5 font-bold tabular-nums leading-tight break-all ${
-                            compact ? 'text-[10px] sm:text-xs' : 'text-[11px] sm:text-sm md:text-base'
-                        }`}
-                        title={display}
-                    >
-                        {display}
-                    </p>
-                </div>
-                <div className={`rounded-lg bg-white/15 ring-1 ring-white/20 shrink-0 ${compact ? 'p-1' : 'p-1 sm:p-1.5'} max-[380px]:hidden`}>
-                    <Icon className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} strokeWidth={2} />
-                </div>
-            </div>
-        </div>
-    );
 }
 
 function StatusMark({ active, tone }) {
