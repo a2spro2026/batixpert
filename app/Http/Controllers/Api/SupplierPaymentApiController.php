@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ClientPayment;
 use App\Models\PurchaseOrder;
 use App\Models\SupplierPayment;
+use App\Support\PaymentSettlement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -163,9 +164,12 @@ class SupplierPaymentApiController extends Controller
             $remaining = $paymentAmount;
             $built = [];
 
+            // Statut selon le type : Esp/Vir/Vers → Payé ; Chq/Eff → Inst (à changer à la main)
+            $statut = $validated['statut'] ?? PaymentSettlement::defaultStatutForReglement($validated['reglement'] ?? null);
+
             foreach ($validated['allocations'] as $row) {
                 $order = $orders->get($row['purchase_order_id']);
-                $action = $row['action'] ?? 'Payé';
+                $action = $statut === 'Payé' ? 'Payé' : 'Inst';
                 $due = $order->computeSolde();
 
                 $explicit = array_key_exists('amount', $row) && $row['amount'] !== null && $row['amount'] !== ''
@@ -174,10 +178,8 @@ class SupplierPaymentApiController extends Controller
 
                 if ($explicit !== null) {
                     $applied = $explicit;
-                } elseif ($action === 'Payé') {
-                    $applied = round(min($due, $remaining), 2);
                 } else {
-                    $applied = 0;
+                    $applied = round(min($due, $remaining), 2);
                 }
 
                 if ($applied > 0) {
@@ -193,8 +195,6 @@ class SupplierPaymentApiController extends Controller
 
             $totalTtc = round($orders->sum(fn ($o) => (float) $o->total_ttc), 2);
             $soldeAvant = round($orders->sum(fn ($o) => $o->computeSolde()), 2);
-
-            $statut = $validated['statut'] ?? 'Inst';
 
             $payment = SupplierPayment::create([
                 'reference' => 'RF-PENDING',
@@ -225,22 +225,8 @@ class SupplierPaymentApiController extends Controller
                     'action' => $row['action'],
                 ]);
 
-                $row['order']->load(['paymentAllocations.payment']);
-                $newPaid = $row['order']->effectiveMontantPaye();
-                $orderTotal = round((float) $row['order']->total_ttc, 2);
-                $action = $row['action'] ?? 'Inst';
-
-                // Inst/Payé : calcul auto selon solde après règlement. Report/Imp/Dévalidé : choix manuel.
-                if (in_array($action, ['Payé', 'Inst', null, ''], true)) {
-                    $action = ($orderTotal > 0 && $newPaid + 0.009 >= $orderTotal) ? 'Payé' : 'Inst';
-                }
-
-                $row['order']->update([
-                    'montant_paye' => $newPaid,
-                    'payment_action' => $action,
-                ]);
-                $row['order']->montant_paye = $newPaid;
-                $row['order']->payment_action = $action;
+                // Le bon suit son règlement (un seul) ou agrège ses règlements (ventilation)
+                $row['order']->syncPaymentAction();
             }
 
             if ($importedIds->isNotEmpty()) {
@@ -281,6 +267,9 @@ class SupplierPaymentApiController extends Controller
         }
 
         $supplierPayment->update($validated);
+        if (array_key_exists('statut', $validated)) {
+            $this->syncPaymentOrders($supplierPayment);
+        }
 
         return response()->json([
             'message' => 'Règlement mis à jour',
@@ -295,6 +284,7 @@ class SupplierPaymentApiController extends Controller
         ]);
 
         $supplierPayment->update(['statut' => $validated['statut']]);
+        $this->syncPaymentOrders($supplierPayment);
 
         return response()->json([
             'message' => 'Statut mis à jour',
@@ -334,15 +324,10 @@ class SupplierPaymentApiController extends Controller
         DB::transaction(function () use ($supplierPayment) {
             $supplierPayment->load('allocations.purchaseOrder');
 
+            $orders = [];
             foreach ($supplierPayment->allocations as $allocation) {
-                $order = $allocation->purchaseOrder;
-                if ($order) {
-                    $newPaid = round(max((float) ($order->montant_paye ?? 0) - (float) $allocation->amount, 0), 2);
-                    $orderTotal = round((float) $order->total_ttc, 2);
-                    $order->update([
-                        'montant_paye' => $newPaid,
-                        'payment_action' => ($orderTotal > 0 && $newPaid + 0.009 >= $orderTotal) ? 'Payé' : 'Inst',
-                    ]);
+                if ($allocation->purchaseOrder) {
+                    $orders[$allocation->purchaseOrder->id] = $allocation->purchaseOrder;
                 }
                 $allocation->delete();
             }
@@ -351,9 +336,22 @@ class SupplierPaymentApiController extends Controller
                 ->update(['endosse_supplier_payment_id' => null]);
 
             $supplierPayment->delete();
+
+            foreach ($orders as $order) {
+                $order->syncPaymentAction();
+            }
         });
 
         return response()->json(['message' => 'Règlement supprimé']);
+    }
+
+    /** Statut du règlement changé : recalcule les bons concernés. */
+    private function syncPaymentOrders(SupplierPayment $supplierPayment): void
+    {
+        $supplierPayment->load('allocations.purchaseOrder');
+        foreach ($supplierPayment->allocations as $allocation) {
+            $allocation->purchaseOrder?->syncPaymentAction();
+        }
     }
 
     private function nextReference(): string

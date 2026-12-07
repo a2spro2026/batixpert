@@ -5,6 +5,7 @@ import {
     Banknote, Wallet, AlertCircle, Search, X, RefreshCw,
 } from 'lucide-react';
 import api from '../lib/api';
+import { namesMatch } from '../lib/nameMatch';
 import { openPrintPreview } from '../lib/printDocument';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
@@ -26,6 +27,12 @@ const ACTION_OPTIONS = [
     { value: 'Imp', label: 'Imp', activeClass: 'btn-action-imp' },
     { value: 'Dévalidé', label: 'Dévalidé', activeClass: 'btn-action-devalide' },
 ];
+
+/** Statut du bon (lecture seule) : il découle du/des règlement(s), modifiable depuis le tableau des règlements. */
+function OrderStatutBadge({ value }) {
+    const opt = ACTION_OPTIONS.find((o) => o.value === (value || 'Inst')) || ACTION_OPTIONS[0];
+    return <span className={opt.activeClass}>{opt.label}</span>;
+}
 
 const emptyForm = {
     payment_date: '',
@@ -207,7 +214,10 @@ export default function ReglementClientPage() {
     const [payments, setPayments] = useState([]);
     const [summary, setSummary] = useState({ total_reglement: 0, total_decaisse: 0, total_impaye: 0 });
     const [clients, setClients] = useState([]);
-    const [orders, setOrders] = useState([]);
+    const [suppliers, setSuppliers] = useState([]);
+    const [supplierFilter, setSupplierFilter] = useState('');
+    const [successMsg, setSuccessMsg] = useState('');
+    const [rawOrders, setOrders] = useState([]);
     const [selected, setSelected] = useState({});
     const [actions, setActions] = useState({});
     const [meta, setMeta] = useState({ next_ref: 'RC-0001', date_raw: '', tresoreries: [] });
@@ -218,6 +228,12 @@ export default function ReglementClientPage() {
     const [error, setError] = useState('');
     const [viewRow, setViewRow] = useState(null);
     const [focusedPaymentId, setFocusedPaymentId] = useState(null);
+
+    // Bons du client, filtrés par fournisseur si un fournisseur est sélectionné.
+    const orders = useMemo(
+        () => (supplierFilter ? rawOrders.filter((o) => namesMatch(o.fournisseur, supplierFilter)) : rawOrders),
+        [rawOrders, supplierFilter],
+    );
 
     const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
     const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
@@ -287,10 +303,17 @@ export default function ReglementClientPage() {
             .finally(() => setLoading(false));
     }, []);
 
+    const loadSuppliers = useCallback(() => {
+        api.get('/suppliers', { params: { all: 1 } })
+            .then((r) => setSuppliers(r.data.data ?? []))
+            .catch(() => setSuppliers([]));
+    }, []);
+
     useEffect(() => {
         loadMeta();
         loadClients();
-    }, [loadMeta, loadClients]);
+        loadSuppliers();
+    }, [loadMeta, loadClients, loadSuppliers]);
 
     useEffect(() => {
         if (view === 'list') loadPayments();
@@ -378,12 +401,13 @@ export default function ReglementClientPage() {
     }, [orders, selectedIds, montantReglement]);
 
     const selectedTotals = useMemo(() => {
-        const totalTtc = orders.length
+        const useRows = orders.length > 0 || Boolean(supplierFilter);
+        const totalTtc = useRows
             ? orders.reduce((s, o) => s + (Number(o.montant_bon) || 0), 0)
             : totals.total_ttc;
 
         // Solde TTC = somme des soldes affichés (après aperçu règlement)
-        const soldeTtc = orders.length
+        const soldeTtc = useRows
             ? Math.round(orders.reduce((s, o) => {
                 const preview = previewById[o.id];
                 return s + (preview ? Number(preview.solde) || 0 : Number(o.solde) || 0);
@@ -391,7 +415,7 @@ export default function ReglementClientPage() {
             : totals.solde_ttc;
 
         return { total_ttc: totalTtc, solde_ttc: soldeTtc };
-    }, [orders, totals, previewById]);
+    }, [orders, totals, previewById, supplierFilter]);
 
     const displayRow = (row) => {
         const preview = previewById[row.id];
@@ -408,6 +432,8 @@ export default function ReglementClientPage() {
         setForm({ ...emptyForm, payment_date: today, date_decaissement: today });
         setSelected({});
         setOrders([]);
+        setSupplierFilter('');
+        setSuccessMsg('');
         setError('');
         loadMeta();
         setView('form');
@@ -438,8 +464,28 @@ export default function ReglementClientPage() {
         setView('list');
         setEditingId(null);
         setError('');
+        setSuccessMsg('');
+        setSupplierFilter('');
         setSelected({});
         setOrders([]);
+        loadPayments();
+    };
+
+    /** Après validation d'un nouveau règlement : on reste dans le formulaire, prêt pour le suivant. */
+    const resetForNextPayment = (savedLabel) => {
+        const today = new Date().toISOString().slice(0, 10);
+        setForm((f) => ({
+            ...emptyForm,
+            payment_date: today,
+            date_decaissement: today,
+            client_id: f.client_id,
+        }));
+        setSelected({});
+        setActions({});
+        setError('');
+        setSuccessMsg(savedLabel ? `Règlement ${savedLabel} enregistré — vous pouvez en saisir un autre.` : 'Règlement enregistré — vous pouvez en saisir un autre.');
+        loadMeta();
+        loadOrders(form.client_id);
         loadPayments();
     };
 
@@ -542,6 +588,7 @@ export default function ReglementClientPage() {
                     setSaving(false);
                     return;
                 }
+                const savedRef = meta.next_ref;
                 await api.post('/client-payments', {
                     payment_date: form.payment_date,
                     client_id: form.client_id,
@@ -556,9 +603,11 @@ export default function ReglementClientPage() {
                     allocations: selectedIds.map((id) => ({
                         sales_order_id: id,
                         amount: previewById[id]?.allocation ?? 0,
-                        action: actions[id] || 'Payé',
                     })),
                 });
+                window.dispatchEvent(new Event('relances-changed'));
+                resetForNextPayment(savedRef);
+                return;
             }
             closeForm();
         } catch (err) {
@@ -780,6 +829,9 @@ export default function ReglementClientPage() {
                 {error && (
                     <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm border border-red-100 dark:border-red-800">{error}</div>
                 )}
+                {successMsg && !error && (
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 text-sm font-semibold border border-emerald-100 dark:border-emerald-800">{successMsg}</div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2.5">
                     <button type="submit" disabled={saving} className="btn-primary">
@@ -827,7 +879,7 @@ export default function ReglementClientPage() {
                 </div>
 
                 <div className="glass-card p-2.5 shadow-card border border-slate-200/60 dark:border-slate-700/60 min-w-0 lg:overflow-x-auto">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[100px_88px_minmax(140px,1.3fr)_72px_90px_minmax(110px,1fr)_minmax(110px,1fr)_95px_95px_100px_minmax(120px,1fr)] gap-x-2 gap-y-2.5 lg:gap-1.5 items-end lg:min-w-[1380px]">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[100px_88px_minmax(140px,1.3fr)_minmax(140px,1.2fr)_72px_90px_minmax(110px,1fr)_minmax(110px,1fr)_95px_95px_100px_minmax(120px,1fr)] gap-x-2 gap-y-2.5 lg:gap-1.5 items-end lg:min-w-[1520px]">
                         <Field label="Date">
                             <input type="date" required value={form.payment_date} onChange={(e) => set('payment_date', e.target.value)} className={inputClass} />
                         </Field>
@@ -835,9 +887,35 @@ export default function ReglementClientPage() {
                             <input type="text" readOnly value={meta.next_ref || 'RC-0001'} className={readOnlyClass} />
                         </Field>
                         <Field label="Nom Client" className="col-span-2 sm:col-span-1">
-                            <select required value={form.client_id} onChange={(e) => set('client_id', e.target.value)} className={inputClass} disabled={!!editingId}>
+                            <select
+                                required
+                                value={form.client_id}
+                                onChange={(e) => {
+                                    set('client_id', e.target.value);
+                                    setSupplierFilter('');
+                                    setSelected({});
+                                    setSuccessMsg('');
+                                }}
+                                className={inputClass}
+                                disabled={!!editingId}
+                            >
                                 <option value="">—</option>
                                 {clients.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                            </select>
+                        </Field>
+                        <Field label="Fournisseur" className="col-span-2 sm:col-span-1">
+                            <select
+                                value={supplierFilter}
+                                onChange={(e) => {
+                                    setSupplierFilter(e.target.value);
+                                    setSelected({});
+                                    setSuccessMsg('');
+                                }}
+                                className={inputClass}
+                                disabled={!!editingId || !form.client_id}
+                            >
+                                <option value="">Tous</option>
+                                {suppliers.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
                             </select>
                         </Field>
                         <Field label="Type Rég">
@@ -919,7 +997,7 @@ export default function ReglementClientPage() {
                         ) : !form.client_id ? (
                             <p className="px-4 py-10 text-center text-sm text-slate-400">Sélectionnez un client</p>
                         ) : !orders.length ? (
-                            <p className="px-4 py-10 text-center text-sm text-slate-400">Aucune commande pour ce client</p>
+                            <p className="px-4 py-10 text-center text-sm text-slate-400">{supplierFilter ? 'Aucun bon à encaisser pour ce fournisseur' : 'Aucune commande pour ce client'}</p>
                         ) : (
                             <div className="p-3 space-y-2.5">
                                 <label className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -957,16 +1035,7 @@ export default function ReglementClientPage() {
                                             ]}
                                             footer={(
                                                 <div className="flex flex-wrap gap-1">
-                                                    {ACTION_OPTIONS.map((opt) => (
-                                                        <button
-                                                            key={opt.value}
-                                                            type="button"
-                                                            onClick={() => setAction(row.id, opt.value)}
-                                                            className={(actions[row.id] || row.payment_action) === opt.value ? opt.activeClass : 'btn-action-idle'}
-                                                        >
-                                                            {opt.label}
-                                                        </button>
-                                                    ))}
+                                                    <OrderStatutBadge value={row.payment_action} />
                                                 </div>
                                             )}
                                         />
@@ -1031,19 +1100,7 @@ export default function ReglementClientPage() {
                                                     </td>
                                                     <td className="px-2 py-2">
                                                         <div className="flex flex-wrap items-center justify-center gap-1">
-                                                            {ACTION_OPTIONS.map((opt) => (
-                                                                <button
-                                                                    key={opt.value}
-                                                                    type="button"
-                                                                    onClick={() => setAction(row.id, opt.value)}
-                                                                    className={(actions[row.id] || row.payment_action) === opt.value
-                                                                        ? opt.activeClass
-                                                                        : 'btn-action-idle'
-                                                                    }
-                                                                >
-                                                                    {opt.label}
-                                                                </button>
-                                                            ))}
+                                                            <OrderStatutBadge value={row.payment_action} />
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -1051,7 +1108,7 @@ export default function ReglementClientPage() {
                                         })}
                                     </>
                                 ) : (
-                                    <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400">Aucune commande pour ce client</td></tr>
+                                    <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400">{supplierFilter ? 'Aucun bon à encaisser pour ce fournisseur' : 'Aucune commande pour ce client'}</td></tr>
                                 )}
                             </tbody>
                         </table>
