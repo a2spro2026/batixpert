@@ -2,7 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect('/app'));
+Route::get('/', fn () => view('landing'))->name('landing');
 Route::redirect('/login', '/app/login');
 
 Route::get('/app/{any?}', fn () => response()

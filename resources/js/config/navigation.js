@@ -19,6 +19,7 @@ import {
     // Client
     ContactRound,
     PhoneCall,
+    UserPlus,
     FileCheck,
     FileSignature,
     CircleDollarSign,
@@ -78,6 +79,7 @@ export const navigation = [
             { to: '/clients/balance', label: 'Balance', icon: Scale, perm: 'nav.clients.balance' },
             { to: '/clients/releve-compte', label: 'Relevé Compte', icon: ScrollText, perm: 'nav.clients.releve-compte' },
             { to: '/clients/relance', label: 'Relance', icon: PhoneCall, perm: 'nav.clients.relance' },
+            { to: '/clients/prospection', label: 'Prospection', icon: UserPlus, perm: 'nav.clients.prospection' },
         ],
     },
     {

@@ -9,7 +9,10 @@ import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard
 import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
 import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary, toolbarBtnSecondary } from '../components/TableChrome';
 import ExercicePills, { currentExercice } from '../components/ExercicePills';
+import PaginationBar from '../components/PaginationBar';
 import { namesMatch } from '../lib/nameMatch';
+
+const PER_PAGE = 50;
 
 const UNIT_OPTIONS = ['', 'Kg', 'U', 'Sac', 'ML', 'M²', 'M³', 'Tn', 'M'];
 const REGLEMENT_OPTIONS = ['', 'Esp', 'Chq', 'Eff', 'Vir', 'Vers'];
@@ -416,6 +419,16 @@ export default function BonVentesPage() {
         if (tableFilters.client_id && String(row.client_id) !== String(tableFilters.client_id)) return false;
         return true;
     }), [rows, tableFilters]);
+
+    // Pagination (50 bons par page) — les filtres et KPI restent calculés sur tous les bons
+    const [page, setPage] = useState(1);
+    const lastPage = Math.max(Math.ceil(filteredRows.length / PER_PAGE), 1);
+    const safePage = Math.min(page, lastPage);
+    const pagedRows = useMemo(
+        () => filteredRows.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE),
+        [filteredRows, safePage],
+    );
+    useEffect(() => { setPage(1); }, [tableFilters]);
 
     const hasTableFilters = Boolean(tableFilters.month || tableFilters.client_id);
 
@@ -996,6 +1009,16 @@ export default function BonVentesPage() {
             <TableChrome
                 title="Tableau des Bons de Vente"
                 count={filteredRows.length}
+                footer={(
+                    <PaginationBar
+                        page={safePage}
+                        lastPage={lastPage}
+                        total={filteredRows.length}
+                        perPage={PER_PAGE}
+                        onPage={setPage}
+                        label="bons"
+                    />
+                )}
                 tone="orange"
                 visibility={visibility}
                 actions={(
@@ -1061,7 +1084,7 @@ export default function BonVentesPage() {
                         loading={loading}
                         empty={hasTableFilters ? 'Aucun bon ne correspond aux filtres' : 'Aucun bon de vente enregistré'}
                     >
-                        {filteredRows.map((row) => (
+                        {pagedRows.map((row) => (
                             <MobileRecordCard
                                 key={row.id}
                                 title={row.reference}
@@ -1107,7 +1130,7 @@ export default function BonVentesPage() {
                                     ))}</tr>
                                 ))
                             ) : filteredRows.length ? (
-                                filteredRows.map((row) => (
+                                pagedRows.map((row) => (
                                     <tr
                                         key={row.id}
                                         className="hover:bg-orange-50/40 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"

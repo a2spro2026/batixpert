@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\ClientOrderApiController;
 use App\Http\Controllers\Api\ClientPaymentApiController;
 use App\Http\Controllers\Api\ClientReleveApiController;
 use App\Http\Controllers\Api\ClientRelanceApiController;
+use App\Http\Controllers\Api\ProspectApiController;
+use App\Http\Controllers\Api\PublicProspectController;
 use App\Http\Controllers\Api\ClientPortalApiController;
 use App\Http\Controllers\Api\PartnerApiController;
 use App\Http\Controllers\Api\ClientApiController;
@@ -39,6 +41,9 @@ use App\Http\Controllers\Api\UserAuthorizationApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
+
+// Site vitrine : formulaire « Contactez-nous » (public, limité anti-spam).
+Route::post('/public/prospects', [PublicProspectController::class, 'store'])->middleware('throttle:8,10');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -95,6 +100,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('supplier-analysis/surplus/{supplier_payment}', [SupplierAnalysisApiController::class, 'refund']);
     Route::get('profitability', [ProfitabilityApiController::class, 'index']);
     Route::get('client-releve', [ClientReleveApiController::class, 'index']);
+    Route::get('prospects', [ProspectApiController::class, 'index']);
+    Route::post('prospects/{prospect}/valider', [ProspectApiController::class, 'valider']);
+    Route::post('prospects/{prospect}/refuser', [ProspectApiController::class, 'refuser']);
+    Route::post('prospects/{prospect}/reactiver', [ProspectApiController::class, 'reactiver']);
     Route::get('client-relances/meta', [ClientRelanceApiController::class, 'meta']);
     Route::get('client-relances/notifications', [ClientRelanceApiController::class, 'notifications']);
     Route::apiResource('client-relances', ClientRelanceApiController::class)

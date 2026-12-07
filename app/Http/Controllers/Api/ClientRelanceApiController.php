@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\ClientPayment;
 use App\Models\ClientRelance;
+use App\Models\Prospect;
 use App\Models\PurchaseOrder;
 use App\Models\SupplierPayment;
 use Illuminate\Http\Request;
@@ -84,7 +85,7 @@ class ClientRelanceApiController extends Controller
         ]);
     }
 
-    public function notifications()
+    public function notifications(Request $request)
     {
         $today = now()->toDateString();
         $tomorrow = now()->addDay()->toDateString();
@@ -194,8 +195,28 @@ class ClientRelanceApiController extends Controller
             })
             ->filter();
 
-        $rows = $relances->concat($clientDues)->concat($supplierDues)->values();
-        $dueCount = $clientDues->count() + $supplierDues->count();
+        // Demandes d'inscription reçues depuis le site (non traitées) → tableau Prospection.
+        $prospects = collect();
+        if ($request->user()?->hasPermission('nav.clients.prospection')) {
+            $prospects = Prospect::query()
+                ->where('status', Prospect::STATUS_PENDING)
+                ->orderByDesc('created_at')
+                ->limit(30)
+                ->get()
+                ->map(fn (Prospect $p) => [
+                    'id' => 'prospect-'.$p->id,
+                    'type' => 'prospect',
+                    'client_name' => $p->name,
+                    'reference' => $p->code,
+                    'date_rappel' => optional($p->created_at)->format('d/m/Y'),
+                    'motif_label' => "Demande d'inscription · ".(Prospect::TYPE_SHORT[$p->type] ?? $p->type).($p->city ? ' · '.$p->city : ''),
+                    'etat' => 'nouveau',
+                    'path' => '/clients/prospection',
+                ]);
+        }
+
+        $rows = $prospects->concat($relances)->concat($clientDues)->concat($supplierDues)->values();
+        $dueCount = $clientDues->count() + $supplierDues->count() + $prospects->count();
 
         return response()->json([
             'data' => $rows,

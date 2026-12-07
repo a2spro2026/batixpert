@@ -29,6 +29,7 @@ const loaders = {
     ProfitabilityPage: () => import('../pages/ProfitabilityPage'),
     ClientRelevePage: () => import('../pages/ClientRelevePage'),
     ClientRelancePage: () => import('../pages/ClientRelancePage'),
+    ProspectionPage: () => import('../pages/ProspectionPage'),
     UsersPage: () => import('../pages/UsersPage'),
     PartnersPage: () => import('../pages/PartnersPage'),
     UserAuthorizationsPage: () => import('../pages/UserAuthorizationsPage'),
@@ -61,6 +62,7 @@ const ROUTE_LOADERS = {
     '/clients/balance': loaders.ClientBalancePage,
     '/clients/releve-compte': loaders.ClientRelevePage,
     '/clients/relance': loaders.ClientRelancePage,
+    '/clients/prospection': loaders.ProspectionPage,
     '/facturation/depot-a': loaders.FactureAchatsPage,
     '/facturation/depot-b': loaders.FactureAchatsPage,
     '/facturation/depot-c': loaders.FactureAchatsPage,
@@ -132,6 +134,7 @@ export const SupplierAnalysisPage = lazy(loaders.SupplierAnalysisPage);
 export const ProfitabilityPage = lazy(loaders.ProfitabilityPage);
 export const ClientRelevePage = lazy(loaders.ClientRelevePage);
 export const ClientRelancePage = lazy(loaders.ClientRelancePage);
+export const ProspectionPage = lazy(loaders.ProspectionPage);
 export const UsersPage = lazy(loaders.UsersPage);
 export const PartnersPage = lazy(loaders.PartnersPage);
 export const UserAuthorizationsPage = lazy(loaders.UserAuthorizationsPage);

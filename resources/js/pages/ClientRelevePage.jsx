@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     FileText, Printer, X, RefreshCw, Search, AlertTriangle, Ban, Clock,
@@ -10,6 +10,9 @@ import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard
 import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
 import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary, toolbarBtnSecondary, toolbarBtnGhost } from '../components/TableChrome';
 import ExercicePills, { currentExercice, monthOptionsForExercice } from '../components/ExercicePills';
+import PaginationBar from '../components/PaginationBar';
+
+const PER_PAGE = 50;
 
 const emptyFilters = {
     exercice: currentExercice(),
@@ -239,6 +242,16 @@ export default function ClientRelevePage() {
     const groupedRows = rowsByOperationDate(rows);
     const dataRows = groupedRows.filter((e) => e.kind === 'row');
 
+    // Pagination (50 opérations par page) — soldes et totaux restent ceux du relevé complet
+    const [page, setPage] = useState(1);
+    const lastPage = Math.max(Math.ceil(groupedRows.length / PER_PAGE), 1);
+    const safePage = Math.min(page, lastPage);
+    const pagedGroupedRows = useMemo(
+        () => groupedRows.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE),
+        [groupedRows, safePage],
+    );
+    useEffect(() => { setPage(1); }, [applied]);
+
     return (
         <div className="flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden gap-2.5 sm:gap-3">
             <div className="flex items-center justify-end shrink-0">
@@ -258,6 +271,16 @@ export default function ClientRelevePage() {
             <TableChrome
                 title="Relevé de compte"
                 count={dataRows.length}
+                footer={(
+                    <PaginationBar
+                        page={safePage}
+                        lastPage={lastPage}
+                        total={groupedRows.length}
+                        perPage={PER_PAGE}
+                        onPage={setPage}
+                        label="opérations"
+                    />
+                )}
                 tone="navy"
                 visibility={visibility}
                 className="flex min-h-0 min-w-0 flex-1 flex-col"
@@ -380,7 +403,7 @@ export default function ClientRelevePage() {
             >
                 <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain">
                     <MobileCardList loading={loading} empty="Aucune opération pour ces critères">
-                        {groupedRows.map((entry, idx) => {
+                        {pagedGroupedRows.map((entry, idx) => {
                             if (entry.kind === 'month') {
                                 return (
                                     <div
@@ -454,7 +477,7 @@ export default function ClientRelevePage() {
                                     </tr>
                                 ))
                             ) : dataRows.length ? (
-                                groupedRows.map((entry, idx) => {
+                                pagedGroupedRows.map((entry, idx) => {
                                     if (entry.kind === 'month') {
                                         return (
                                             <tr key={`month-${entry.key}-${idx}`} className="bg-brand-navy">

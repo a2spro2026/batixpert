@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../lib/api';
 
 function formatWhen(item) {
+    if (item.etat === 'nouveau') return 'Nouveau';
     if (item.etat === 'j_moins_1') return 'Demain';
     if (item.etat === 'aujourd_hui') return "Aujourd'hui";
     if (item.etat === 'en_retard') return `En retard · ${item.date_rappel}`;
@@ -18,6 +19,9 @@ function itemTitle(item) {
 }
 
 function itemSubtitle(item) {
+    if (item.type === 'prospect') {
+        return [item.motif_label, item.date_rappel ? `Reçue le ${item.date_rappel}` : null].filter(Boolean).join(' · ');
+    }
     if (item.type === 'reglement_client' || item.type === 'reglement_fournisseur') {
         const parts = [
             item.motif_label,
@@ -104,6 +108,10 @@ export default function NotificationsBell() {
                                 type="button"
                                 onClick={() => {
                                     setOpen(false);
+                                    if (item.type === 'prospect') {
+                                        navigate(item.path || '/clients/prospection');
+                                        return;
+                                    }
                                     if (item.type === 'reglement_client') {
                                         navigate(item.path || `/clients/reglements-vente?focus=${item.payment_id || ''}`);
                                         return;
@@ -119,7 +127,9 @@ export default function NotificationsBell() {
                                 <span className="flex items-center justify-between gap-2">
                                     <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 normal-case truncate">{itemTitle(item)}</span>
                                     <span className={`shrink-0 text-[10px] font-bold uppercase ${
-                                        item.etat === 'en_retard'
+                                        item.etat === 'nouveau'
+                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                            : item.etat === 'en_retard'
                                             ? 'text-red-600 dark:text-red-400'
                                             : item.etat === 'j_moins_1'
                                                 ? 'text-amber-600 dark:text-amber-300'
