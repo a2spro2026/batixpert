@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
     CheckCircle2, XCircle, Receipt, Scale, Plus, Eye, Pencil, Trash2, Printer,
@@ -10,6 +10,7 @@ import { openPrintPreview } from '../lib/printDocument';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
 import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary } from '../components/TableChrome';
+import PaginationBar from '../components/PaginationBar';
 
 const REGLEMENT_OPTIONS = ['', 'Esp', 'Chq', 'Eff', 'Vir', 'Vers'];
 const BANQUE_OPTIONS = ['', 'Attijariwafa', 'BMCE', 'Banque Populaire', 'CIH', 'SGMB', 'Crédit Agricole', 'CDM', 'Al Barid Bank', 'Autre'];
@@ -33,6 +34,8 @@ function OrderStatutBadge({ value }) {
     const opt = ACTION_OPTIONS.find((o) => o.value === (value || 'Inst')) || ACTION_OPTIONS[0];
     return <span className={opt.activeClass}>{opt.label}</span>;
 }
+
+const PER_PAGE = 50;
 
 const emptyForm = {
     payment_date: '',
@@ -317,6 +320,11 @@ export default function ReglementFournisseurPage() {
     const [filters, setFilters] = useState(emptyFilters);
     const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
     const [payments, setPayments] = useState([]);
+    const [page, setPage] = useState(1);
+    const [pageMeta, setPageMeta] = useState({ current_page: 1, last_page: 1, total: 0, per_page: PER_PAGE });
+    const [listLoaded, setListLoaded] = useState(false);
+    const focusPageRef = useRef(null);
+    const focusResolvedRef = useRef(null);
     const [summary, setSummary] = useState({ total_reglement: 0, total_decaisse: 0, total_impaye: 0 });
     const [suppliers, setSuppliers] = useState([]);
     const [rawOrders, setOrders] = useState([]);
@@ -368,12 +376,22 @@ export default function ReglementFournisseurPage() {
 
     const loadPayments = useCallback(() => {
         setLoadingList(true);
-        const params = {};
+        const params = { page, per_page: PER_PAGE };
         Object.entries(appliedFilters).forEach(([k, v]) => {
             if (v) params[k] = v;
         });
         api.get('/supplier-payments', { params })
             .then((r) => {
+                const m = r.data.meta ?? {};
+                const current = Number(m.current_page) || 1;
+                setPageMeta({
+                    current_page: current,
+                    last_page: Number(m.last_page) || 1,
+                    total: Number(m.total) || 0,
+                    per_page: Number(m.per_page) || PER_PAGE,
+                });
+                // Page supprimée / hors limites : le serveur renvoie la dernière page existante
+                if (current !== page) setPage(current);
                 setPayments(r.data.data ?? []);
                 setSummary({
                     total_reglement: Number(r.data.meta?.total_reglement) || 0,
@@ -385,8 +403,11 @@ export default function ReglementFournisseurPage() {
                 setPayments([]);
                 setSummary({ total_reglement: 0, total_decaisse: 0, total_impaye: 0 });
             })
-            .finally(() => setLoadingList(false));
-    }, [appliedFilters]);
+            .finally(() => {
+                setLoadingList(false);
+                setListLoaded(true);
+            });
+    }, [appliedFilters, page]);
 
     const loadOrders = useCallback((supplierId) => {
         if (!supplierId) {
@@ -439,19 +460,41 @@ export default function ReglementFournisseurPage() {
         if (hasFilters) {
             setFilters(emptyFilters);
             setAppliedFilters(emptyFilters);
+            setPage(1);
             return undefined;
         }
-        if (loadingList) return undefined;
+        if (loadingList || !listLoaded) return undefined;
+        // Une page différente a été demandée : attendre qu'elle soit chargée
+        if (focusPageRef.current && pageMeta.current_page !== focusPageRef.current) return undefined;
         if (!payments.some((p) => p.id === focusId)) {
+            // Le règlement est peut-être sur une autre page : demander au serveur laquelle
+            if (focusResolvedRef.current !== focusId) {
+                focusResolvedRef.current = focusId;
+                api.get('/supplier-payments', { params: { page: 1, per_page: PER_PAGE, focus_id: focusId } })
+                    .then((r) => {
+                        const target = Number(r.data.meta?.current_page) || 1;
+                        if (target !== pageMeta.current_page) {
+                            focusPageRef.current = target;
+                            setPage(target);
+                        } else {
+                            setSearchParams({}, { replace: true });
+                        }
+                    })
+                    .catch(() => setSearchParams({}, { replace: true }));
+                return undefined;
+            }
+            focusPageRef.current = null;
             setSearchParams({}, { replace: true });
             return undefined;
         }
+        focusPageRef.current = null;
         setFocusedPaymentId(focusId);
         const timer = window.setTimeout(() => {
             const nodes = Array.from(document.querySelectorAll(`[data-payment-id="${focusId}"]`));
             const el = nodes.find((node) => node.getClientRects().length > 0) || nodes[0];
             el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             el?.querySelector('select')?.focus?.();
+            focusResolvedRef.current = null;
             setSearchParams({}, { replace: true });
         }, 180);
         const clearFocus = window.setTimeout(() => setFocusedPaymentId(null), 8000);
@@ -459,7 +502,7 @@ export default function ReglementFournisseurPage() {
             window.clearTimeout(timer);
             window.clearTimeout(clearFocus);
         };
-    }, [focusId, view, loadingList, payments, appliedFilters, setSearchParams]);
+    }, [focusId, view, loadingList, listLoaded, payments, pageMeta, appliedFilters, setSearchParams]);
 
     useEffect(() => {
         if (view === 'form' && !editingId) {
@@ -750,6 +793,7 @@ export default function ReglementFournisseurPage() {
 
     const handleSearch = (e) => {
         e?.preventDefault?.();
+        setPage(1);
         setAppliedFilters({ ...filters });
     };
 
@@ -845,7 +889,17 @@ export default function ReglementFournisseurPage() {
 
                 <TableChrome
                     title="Tableau de consultation"
-                    count={payments.length}
+                    count={pageMeta.total}
+                    footer={(
+                        <PaginationBar
+                            page={pageMeta.current_page}
+                            lastPage={pageMeta.last_page}
+                            total={pageMeta.total}
+                            perPage={pageMeta.per_page}
+                            loading={loadingList}
+                            onPage={setPage}
+                        />
+                    )}
                     tone="blue"
                     visibility={visibility}
                     actions={(
@@ -885,6 +939,7 @@ export default function ReglementFournisseurPage() {
                                 disabled={loadingList}
                                 onClick={() => {
                                     setFilters(emptyFilters);
+                                    setPage(1);
                                     setAppliedFilters({ ...emptyFilters });
                                 }}
                                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white hover:bg-white/20 disabled:opacity-60"

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\PaginatesPaymentList;
 use App\Http\Controllers\Controller;
 use App\Models\ClientPayment;
 use App\Models\PurchaseOrder;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 class SupplierPaymentApiController extends Controller
 {
+    use PaginatesPaymentList;
+
     private const STATUTS = ['Inst', 'Payé', 'Report', 'Imp', 'Dévalidé'];
 
     public function index(Request $request)
@@ -43,7 +46,7 @@ class SupplierPaymentApiController extends Controller
             }
         }
 
-        $payments = $query->latest('payment_date')->latest('id')->get();
+        [$payments, $pagination] = $this->paginatedPayments($query, $request);
 
         $allForTotals = SupplierPayment::query();
         $totalReglement = round((float) (clone $allForTotals)->sum('montant'), 2);
@@ -52,11 +55,11 @@ class SupplierPaymentApiController extends Controller
 
         return response()->json([
             'data' => $payments->map(fn ($p) => $this->formatPayment($p))->values()->all(),
-            'meta' => [
+            'meta' => array_merge([
                 'total_reglement' => number_format($totalReglement, 2, '.', ''),
                 'total_decaisse' => number_format($totalDecaisse, 2, '.', ''),
                 'total_impaye' => number_format($totalImpaye, 2, '.', ''),
-            ],
+            ], $pagination ?? []),
         ]);
     }
 

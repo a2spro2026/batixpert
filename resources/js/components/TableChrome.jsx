@@ -77,6 +77,7 @@ export default function TableChrome({
     filters = null,
     kpis = null,
     children,
+    footer = null,
     className = '',
     bodyClassName = '',
 }) {
@@ -123,6 +124,7 @@ export default function TableChrome({
             <div className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white/40 dark:bg-transparent ${bodyClassName}`}>
                 {children}
             </div>
+            {footer ? <div className="shrink-0 border-t border-slate-200/70 dark:border-slate-700/60">{footer}</div> : null}
         </div>
     );
 }
