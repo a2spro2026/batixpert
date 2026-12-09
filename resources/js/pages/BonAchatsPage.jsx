@@ -373,13 +373,15 @@ export default function BonAchatsPage() {
         [filteredRows],
     );
 
-    // Reliquat KPI = somme des trop-perçus par bon (même logique que la colonne Reliquat).
+    // Reliquat = total règlements − total bons (ex. 142300 − 140000 = 2300).
     const reliquat = useMemo(() => {
         if (meta.reliquat != null && meta.reliquat !== '') {
             return Number(meta.reliquat) || 0;
         }
-        return Math.round(rows.reduce((sum, row) => sum + (Number(row.reliquat) || 0), 0) * 100) / 100;
-    }, [meta.reliquat, rows]);
+        const totalBons = rows.reduce((sum, row) => sum + (Number(row.subtotal ?? row.montant) || 0), 0);
+        const totalReg = Number(meta.total_reglements) || 0;
+        return Math.round((totalReg - totalBons) * 100) / 100;
+    }, [meta.reliquat, meta.total_reglements, rows]);
 
     const load = useCallback(() => {
         setLoading(true);
@@ -884,7 +886,7 @@ export default function BonAchatsPage() {
                             label="Reliquat"
                             value={formatMontantDisplay(reliquat)}
                             icon={Scale}
-                            tone={reliquat > 0 ? 'sky' : 'white'}
+                            tone={reliquat > 0 ? 'emerald' : (reliquat < 0 ? 'rose' : 'white')}
                         />
                     </>
                 )}

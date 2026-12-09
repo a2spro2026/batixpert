@@ -30,8 +30,9 @@ class PurchaseOrderApiController extends Controller
                         ->orWhereNotIn('statut', PaymentSettlement::NON_SETTLING_STATUTS);
                 })
                 ->sum('montant'), 2);
-            // Reliquat KPI = somme des reliquats par bon (trop-perçu), pas « total bons − total RF ».
-            $totalReliquat = round($orders->sum(fn ($o) => (float) $o['reliquat']), 2);
+            // Reliquat = total règlements effectifs − total bons (ex. 142300 − 140000 = 2300).
+            // Hors Imp / Dévalidé / Report. Positif = trop-perçu.
+            $totalReliquat = round($totalReglements - $totalMontant, 2);
             $totalSolde = round($orders->sum(fn ($o) => (float) $o['solde']), 2);
 
             return response()->json([

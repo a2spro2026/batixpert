@@ -1,1 +1,0 @@
-import{s as c}from"./main-QORiErs6.js";function n({action:s="saisir",children:e,fallback:a=null}){const r=c();return(s==="voir"?r.canView:s==="imprimer"?r.canImprimer:s==="supprimer"?r.canSupprimer:r.canSaisir)?e:a}export{n as A};
