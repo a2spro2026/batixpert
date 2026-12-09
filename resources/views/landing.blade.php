@@ -197,6 +197,76 @@
         .submit { width: 100%; margin-top: .4rem; padding: .95rem; }
         .submit[disabled] { opacity: .65; cursor: wait; }
 
+        /* ───── Panneau connexion (Espace pro) ───── */
+        #loginModal { background: rgba(6,12,32,.55); backdrop-filter: blur(10px); }
+        #loginDialog.login-panel {
+            width: min(400px, 100%);
+            padding: 0;
+            border-radius: 24px;
+            overflow: hidden;
+            background: linear-gradient(165deg, rgba(15,27,58,.96), rgba(10,18,42,.98));
+            border: 1px solid rgba(255,255,255,.14);
+            box-shadow: 0 40px 80px -24px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.12);
+            color: #fff;
+        }
+        #loginDialog .login-top {
+            padding: 1.55rem 1.55rem 1.15rem;
+            border-bottom: 1px solid rgba(255,255,255,.08);
+            background: linear-gradient(180deg, rgba(249,115,22,.12), transparent);
+        }
+        #loginDialog .login-top .badge {
+            display: inline-flex; align-items: center; gap: .45rem;
+            font-size: .7rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+            color: #fdba74; margin-bottom: .55rem;
+        }
+        #loginDialog .login-top .badge span {
+            width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+            background: linear-gradient(135deg, var(--orange), #fb923c); color: #fff; font-size: .75rem; letter-spacing: 0;
+        }
+        #loginDialog .login-top h3 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+        #loginDialog .login-body { padding: 1.35rem 1.55rem 1.55rem; }
+        #loginDialog .close {
+            top: .85rem; right: .85rem; background: rgba(255,255,255,.08); color: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.12);
+        }
+        #loginDialog .close:hover { background: rgba(255,255,255,.16); color: #fff; }
+        #loginDialog .field { margin-bottom: 1rem; }
+        #loginDialog .field label { color: rgba(226,232,240,.75); font-size: .72rem; letter-spacing: .08em; }
+        #loginDialog .field input,
+        #loginDialog .field select {
+            background: rgba(255,255,255,.06);
+            border: 1.5px solid rgba(255,255,255,.14);
+            color: #fff;
+            border-radius: 14px;
+            padding: .85rem 1rem;
+            font-size: .95rem;
+        }
+        #loginDialog .field select option { color: #0f172a; background: #fff; }
+        #loginDialog .field input::placeholder { color: rgba(148,163,184,.85); }
+        #loginDialog .field input:focus,
+        #loginDialog .field select:focus {
+            border-color: rgba(249,115,22,.85);
+            box-shadow: 0 0 0 3px rgba(249,115,22,.2);
+            background: rgba(255,255,255,.09);
+        }
+        #loginDialog .field.err input,
+        #loginDialog .field.err select { border-color: #f87171; }
+        #loginDialog .field .msg { color: #fda4af; }
+        #loginDialog .alert.error {
+            background: rgba(127,29,29,.35);
+            border-color: rgba(248,113,113,.35);
+            color: #fecaca;
+        }
+        #loginDialog .login-submit {
+            width: 100%; margin-top: .55rem; padding: .95rem 1rem;
+            border: 0; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 800; font-size: .95rem;
+            color: #fff;
+            background: linear-gradient(135deg, #fb923c, var(--orange) 55%, var(--orange-dark));
+            box-shadow: 0 12px 28px -12px rgba(249,115,22,.95), inset 0 1px 0 rgba(255,255,255,.35);
+            transition: transform .15s, box-shadow .15s;
+        }
+        #loginDialog .login-submit:hover { transform: translateY(-1px); box-shadow: 0 16px 32px -12px rgba(249,115,22,1); }
+        #loginDialog .login-submit[disabled] { opacity: .65; cursor: wait; transform: none; }
+
         @media (max-width: 860px) {
             nav.menu { display: none; }
             section { padding: 3.6rem 0; }
@@ -494,40 +564,42 @@
     </div>
 </div>
 
-{{-- Panneau de connexion Espace pro (même page, sans changer de fond) --}}
+{{-- Panneau de connexion Espace pro (même page, champs vides à l’ouverture) --}}
 <div class="modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-    <div class="dialog" id="loginDialog">
+    <div class="dialog login-panel" id="loginDialog">
         <button class="close" type="button" aria-label="Fermer" data-close-login>✕</button>
-        <div class="head-form">
-            <h3 id="loginTitle">Espace pro</h3>
-            <p class="sub">Connectez-vous pour accéder à votre espace sécurisé.</p>
+        <div class="login-top">
+            <div class="badge"><span>B</span> Accès sécurisé</div>
+            <h3 id="loginTitle">Connexion</h3>
         </div>
-        <form id="loginForm" novalidate autocomplete="off">
-            <div class="alert error" id="loginError"></div>
-            <div class="field" data-field="statut">
-                <label for="l-statut">Statut <i>*</i></label>
-                <select id="l-statut" name="statut">
-                    <option value="">— Choisir —</option>
-                    <option value="Gerant">Gérant</option>
-                    <option value="Assistant">Assistant(e)</option>
-                    <option value="Commercial">Commercial</option>
-                    <option value="Facturation">Facturation</option>
-                    <option value="Partenaire">Partenaire</option>
-                </select>
-                <div class="msg"></div>
-            </div>
-            <div class="field" data-field="login">
-                <label for="l-login">Login <i>*</i></label>
-                <input id="l-login" name="login" type="text" autocomplete="username" maxlength="150" placeholder="Votre identifiant">
-                <div class="msg"></div>
-            </div>
-            <div class="field" data-field="password">
-                <label for="l-password">Mot de passe <i>*</i></label>
-                <input id="l-password" name="password" type="password" autocomplete="current-password" maxlength="150" placeholder="Votre mot de passe">
-                <div class="msg"></div>
-            </div>
-            <button type="submit" class="btn btn-primary submit" id="loginSubmit">Se connecter</button>
-        </form>
+        <div class="login-body">
+            <form id="loginForm" novalidate autocomplete="off">
+                <div class="alert error" id="loginError"></div>
+                <div class="field" data-field="statut">
+                    <label for="l-statut">Statut</label>
+                    <select id="l-statut" name="statut">
+                        <option value="" selected>— Choisir —</option>
+                        <option value="Gerant">Gérant</option>
+                        <option value="Assistant">Assistant(e)</option>
+                        <option value="Commercial">Commercial</option>
+                        <option value="Facturation">Facturation</option>
+                        <option value="Partenaire">Partenaire</option>
+                    </select>
+                    <div class="msg"></div>
+                </div>
+                <div class="field" data-field="login">
+                    <label for="l-login">Login</label>
+                    <input id="l-login" name="login" type="text" value="" autocomplete="off" maxlength="150" placeholder="">
+                    <div class="msg"></div>
+                </div>
+                <div class="field" data-field="password">
+                    <label for="l-password">Mot de passe</label>
+                    <input id="l-password" name="password" type="password" value="" autocomplete="new-password" maxlength="150" placeholder="">
+                    <div class="msg"></div>
+                </div>
+                <button type="submit" class="login-submit" id="loginSubmit">Se connecter</button>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -604,6 +676,10 @@
         }
         lastFocus = document.activeElement;
         close();
+        loginForm.reset();
+        document.getElementById('l-login').value = '';
+        document.getElementById('l-password').value = '';
+        document.getElementById('l-statut').value = '';
         loginErr.style.display = 'none';
         loginErr.textContent = '';
         loginForm.querySelectorAll('.field.err').forEach(function (f) { f.classList.remove('err'); });
