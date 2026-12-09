@@ -224,7 +224,7 @@
             <a href="#pourquoi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Pourquoi nous</a>
         </nav>
         <div class="actions">
-            <a href="/app" class="btn btn-pro btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Espace pro</a>
+            <button type="button" class="btn btn-pro btn-sm" data-open-login><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Espace pro</button>
             <button class="btn btn-primary btn-cta btn-sm" data-open-contact><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></svg>Contactez-nous</button>
             <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span></button>
         </div>
@@ -235,7 +235,7 @@
     <a href="#marques">Marques</a>
     <a href="#chantiers">Chantiers</a>
     <a href="#pourquoi">Pourquoi nous</a>
-    <a href="/app">Espace pro</a>
+    <button type="button" class="btn btn-primary" data-open-login>Espace pro</button>
     <button class="btn btn-primary" data-open-contact>Contactez-nous</button>
 </div>
 
@@ -404,7 +404,7 @@
     <div class="wrap">
         <a href="/" class="brand">Bati<b>Xpert</b></a>
         <span>© {{ date('Y') }} BatiXpert — Matériaux de construction</span>
-        <span><a href="/app">Espace professionnel</a> · <a href="#" data-open-contact>Contactez-nous</a></span>
+        <span><a href="#" data-open-login>Espace professionnel</a> · <a href="#" data-open-contact>Contactez-nous</a></span>
     </div>
 </footer>
 
@@ -494,6 +494,43 @@
     </div>
 </div>
 
+{{-- Panneau de connexion Espace pro (même page, sans changer de fond) --}}
+<div class="modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="dialog" id="loginDialog">
+        <button class="close" type="button" aria-label="Fermer" data-close-login>✕</button>
+        <div class="head-form">
+            <h3 id="loginTitle">Espace pro</h3>
+            <p class="sub">Connectez-vous pour accéder à votre espace sécurisé.</p>
+        </div>
+        <form id="loginForm" novalidate autocomplete="off">
+            <div class="alert error" id="loginError"></div>
+            <div class="field" data-field="statut">
+                <label for="l-statut">Statut <i>*</i></label>
+                <select id="l-statut" name="statut">
+                    <option value="">— Choisir —</option>
+                    <option value="Gerant">Gérant</option>
+                    <option value="Assistant">Assistant(e)</option>
+                    <option value="Commercial">Commercial</option>
+                    <option value="Facturation">Facturation</option>
+                    <option value="Partenaire">Partenaire</option>
+                </select>
+                <div class="msg"></div>
+            </div>
+            <div class="field" data-field="login">
+                <label for="l-login">Login <i>*</i></label>
+                <input id="l-login" name="login" type="text" autocomplete="username" maxlength="150" placeholder="Votre identifiant">
+                <div class="msg"></div>
+            </div>
+            <div class="field" data-field="password">
+                <label for="l-password">Mot de passe <i>*</i></label>
+                <input id="l-password" name="password" type="password" autocomplete="current-password" maxlength="150" placeholder="Votre mot de passe">
+                <div class="msg"></div>
+            </div>
+            <button type="submit" class="btn btn-primary submit" id="loginSubmit">Se connecter</button>
+        </form>
+    </div>
+</div>
+
 <script>
 (function () {
     var bar = document.getElementById('topbar');
@@ -529,24 +566,128 @@
     var errBox = document.getElementById('formError');
     var btn = document.getElementById('submitBtn');
     var lastFocus = null;
+    var loginModal = document.getElementById('loginModal');
+    var loginForm = document.getElementById('loginForm');
+    var loginErr = document.getElementById('loginError');
+    var loginBtn = document.getElementById('loginSubmit');
+
+    function anyModalOpen() {
+        return modal.classList.contains('open') || loginModal.classList.contains('open');
+    }
+    function lockScroll(on) {
+        document.body.style.overflow = on || anyModalOpen() ? 'hidden' : '';
+    }
 
     function open(e) {
         if (e) e.preventDefault();
         lastFocus = document.activeElement;
+        closeLogin();
         dialog.classList.remove('done');
         modal.classList.add('open');
-        document.body.style.overflow = 'hidden';
+        lockScroll(true);
         setTimeout(function () { document.getElementById('f-name').focus(); }, 60);
     }
     function close() {
         modal.classList.remove('open');
-        document.body.style.overflow = '';
+        lockScroll(false);
         if (lastFocus) lastFocus.focus();
     }
     document.querySelectorAll('[data-open-contact]').forEach(function (el) { el.addEventListener('click', open); });
     document.querySelectorAll('[data-close-contact]').forEach(function (el) { el.addEventListener('click', close); });
     modal.addEventListener('mousedown', function (e) { if (e.target === modal) close(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('open')) close(); });
+
+    function openLogin(e) {
+        if (e) e.preventDefault();
+        if (sessionStorage.getItem('batixpert_token')) {
+            window.location.href = '/app';
+            return;
+        }
+        lastFocus = document.activeElement;
+        close();
+        loginErr.style.display = 'none';
+        loginErr.textContent = '';
+        loginForm.querySelectorAll('.field.err').forEach(function (f) { f.classList.remove('err'); });
+        loginModal.classList.add('open');
+        lockScroll(true);
+        setTimeout(function () { document.getElementById('l-statut').focus(); }, 60);
+    }
+    function closeLogin() {
+        loginModal.classList.remove('open');
+        lockScroll(false);
+        if (lastFocus) lastFocus.focus();
+    }
+    document.querySelectorAll('[data-open-login]').forEach(function (el) { el.addEventListener('click', openLogin); });
+    document.querySelectorAll('[data-close-login]').forEach(function (el) { el.addEventListener('click', closeLogin); });
+    loginModal.addEventListener('mousedown', function (e) { if (e.target === loginModal) closeLogin(); });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (loginModal.classList.contains('open')) closeLogin();
+        else if (modal.classList.contains('open')) close();
+    });
+
+    if (new URLSearchParams(window.location.search).get('login') === '1') {
+        history.replaceState({}, '', '/');
+        openLogin();
+    }
+
+    function setLoginFieldError(name, message) {
+        var wrap = loginForm.querySelector('[data-field="' + name + '"]');
+        if (!wrap) return;
+        wrap.classList.add('err');
+        wrap.querySelector('.msg').textContent = message;
+    }
+
+    loginForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        loginErr.style.display = 'none';
+        loginErr.textContent = '';
+        loginForm.querySelectorAll('.field.err').forEach(function (f) { f.classList.remove('err'); });
+
+        var fd = new FormData(loginForm);
+        var data = {
+            statut: fd.get('statut') || '',
+            login: (fd.get('login') || '').trim(),
+            password: fd.get('password') || ''
+        };
+        var ok = true;
+        if (!data.statut) { setLoginFieldError('statut', 'Veuillez sélectionner un statut.'); ok = false; }
+        if (!data.login) { setLoginFieldError('login', 'Veuillez saisir votre login.'); ok = false; }
+        if (!data.password) { setLoginFieldError('password', 'Veuillez saisir votre mot de passe.'); ok = false; }
+        if (!ok) return;
+
+        loginBtn.disabled = true;
+        loginBtn.textContent = 'Connexion…';
+        fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(data)
+        }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (json) { return { res: res, json: json }; });
+        }).then(function (r) {
+            if (r.res.ok && r.json.token) {
+                sessionStorage.setItem('batixpert_token', r.json.token);
+                sessionStorage.setItem('batixpert_user', JSON.stringify(r.json.user || {}));
+                sessionStorage.setItem('batixpert_statut', data.statut);
+                window.location.href = r.json.user && r.json.user.is_client_portal ? '/app/portal' : '/app';
+                return;
+            }
+            if (r.res.status === 422 && r.json.errors) {
+                Object.keys(r.json.errors).forEach(function (k) { setLoginFieldError(k, r.json.errors[k][0]); });
+                loginErr.textContent = r.json.message || 'Identifiants incorrects.';
+                loginErr.style.display = 'block';
+                return;
+            }
+            loginErr.textContent = (r.json && r.json.message) || 'Identifiants incorrects.';
+            loginErr.style.display = 'block';
+        }).catch(function () {
+            loginErr.textContent = 'Connexion impossible. Vérifiez votre réseau et réessayez.';
+            loginErr.style.display = 'block';
+        }).finally(function () {
+            loginBtn.disabled = false;
+            loginBtn.textContent = 'Se connecter';
+        });
+    });
 
     function setError(name, message) {
         var wrap = form.querySelector('[data-field="' + name + '"]');
