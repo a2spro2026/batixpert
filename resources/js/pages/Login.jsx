@@ -233,7 +233,7 @@ export default function Login() {
         setLoading(true);
         try {
             const logged = await login(credentials.login, credentials.password, statut);
-            navigate(logged?.is_client_portal ? '/portal' : '/');
+            navigate(logged?.is_client_portal ? '/portal' : '/app');
         } catch (err) {
             setError(
                 err.response?.data?.message
@@ -254,17 +254,13 @@ export default function Login() {
 
     return (
         <div className="relative min-h-[100dvh] flex flex-col overflow-x-hidden bg-slate-950">
-            {/* Arrière-plan verrouillé (fixe) : ne défile pas avec le contenu */}
+            {/* Même fond que la vitrine (hero chantier) — un seul arrière-plan pour le site */}
             <div
-                className="fixed inset-0 z-0 bg-cover bg-bottom bg-no-repeat lg:hidden"
-                style={{ backgroundImage: "url('/images/login-bg-pro-mobile.jpg')" }}
-            />
-            <div
-                className="fixed inset-0 z-0 bg-cover bg-right bg-no-repeat hidden lg:block"
-                style={{ backgroundImage: "url('/images/login-bg-pro-desktop.jpg')" }}
+                className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+                style={{ backgroundImage: "url('/images/landing/hero.jpg')" }}
             />
             {/* Voiles de lisibilité */}
-            <div className="fixed inset-0 z-0 bg-gradient-to-b from-slate-950/70 via-slate-950/20 to-slate-950/60 lg:bg-gradient-to-r lg:from-slate-950/80 lg:via-slate-950/25 lg:to-slate-950/10" />
+            <div className="fixed inset-0 z-0 bg-gradient-to-b from-slate-950/75 via-slate-950/45 to-slate-950/70 lg:bg-gradient-to-r lg:from-slate-950/85 lg:via-slate-950/40 lg:to-slate-950/25" />
             <div className="fixed -top-32 -left-32 w-[28rem] h-[28rem] z-0 rounded-full bg-brand-orange/10 blur-3xl pointer-events-none" />
             <div className="fixed -bottom-40 -right-20 w-[30rem] h-[30rem] z-0 rounded-full bg-blue-600/10 blur-3xl pointer-events-none" />
 
