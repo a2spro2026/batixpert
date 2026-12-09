@@ -273,6 +273,16 @@ class ClientPaymentApiController extends Controller
         DB::transaction(function () use ($clientPayment, $validated) {
             $clientPayment->update($validated);
 
+            // Si le montant du chèque change et qu'il n'y a qu'une ventilation, on la suit (surplus inclus).
+            if (array_key_exists('montant', $validated)) {
+                $clientPayment->load('allocations.saleOrder');
+                if ($clientPayment->allocations->count() === 1) {
+                    $alloc = $clientPayment->allocations->first();
+                    $alloc->update(['amount' => round((float) $validated['montant'], 2)]);
+                    $alloc->saleOrder?->syncPaymentAction();
+                }
+            }
+
             if (array_key_exists('statut', $validated)) {
                 $this->propagateStatut($clientPayment, $validated['statut']);
             }

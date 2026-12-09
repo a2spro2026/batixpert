@@ -172,12 +172,20 @@ function ActionBtn({ title, onClick, icon: Icon, color = 'slate' }) {
     );
 }
 
-function PaymentsTable({ payments }) {
+function PaymentsTable({ payments, solde = 0, reliquat = 0 }) {
     if (!payments?.length) return null;
+    const totalPaye = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     return (
         <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-            <div className="px-3 py-2 bg-emerald-50 dark:bg-emerald-900/20 border-b border-slate-200 dark:border-slate-700">
+            <div className="px-3 py-2 bg-emerald-50 dark:bg-emerald-900/20 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">Règlements</p>
+                <p className="text-[11px] font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">
+                    Total payé : {formatMontantDisplay(totalPaye)}
+                    <span className="mx-2 text-emerald-700/40">·</span>
+                    Solde : {formatMontantDisplay(solde)}
+                    <span className="mx-2 text-emerald-700/40">·</span>
+                    Reliquat : <span className={Number(reliquat) > 0 ? 'text-sky-700 dark:text-sky-300' : ''}>{formatMontantDisplay(reliquat)}</span>
+                </p>
             </div>
             <div className="min-w-0 overflow-x-auto">
                 <table className="w-full text-sm min-w-[720px]">
@@ -285,7 +293,7 @@ function ViewModal({ row, onClose }) {
                         </div>
                     </div>
 
-                    <PaymentsTable payments={row.payments} />
+                    <PaymentsTable payments={row.payments} solde={row.solde} reliquat={row.reliquat} />
                 </div>
 
                 <div className="flex gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 shrink-0">

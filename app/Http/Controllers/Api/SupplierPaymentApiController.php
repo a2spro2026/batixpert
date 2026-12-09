@@ -275,6 +275,17 @@ class SupplierPaymentApiController extends Controller
         }
 
         $supplierPayment->update($validated);
+
+        // Si le montant du chèque change et qu'il n'y a qu'une ventilation, on la suit (surplus inclus).
+        if (array_key_exists('montant', $validated)) {
+            $supplierPayment->load('allocations.purchaseOrder');
+            if ($supplierPayment->allocations->count() === 1) {
+                $alloc = $supplierPayment->allocations->first();
+                $alloc->update(['amount' => round((float) $validated['montant'], 2)]);
+                $alloc->purchaseOrder?->syncPaymentAction();
+            }
+        }
+
         if (array_key_exists('statut', $validated)) {
             $this->syncPaymentOrders($supplierPayment);
         }
