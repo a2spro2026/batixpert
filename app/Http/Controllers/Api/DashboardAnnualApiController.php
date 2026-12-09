@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Charge;
 use App\Models\Client;
+use App\Models\ClientOrder;
+use App\Models\ClientPayment;
 use App\Models\PurchaseOrder;
 use App\Models\SaleOrder;
 use App\Models\Supplier;
+use App\Models\SupplierPayment;
 use App\Support\PaymentSettlement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -72,6 +75,10 @@ class DashboardAnnualApiController extends Controller
         $prevVentes = $this->salesTotal($prevYear, $prevMois);
         $prevMarge = $prevVentes - $prevAchats;
         $prevSurplus = (float) $prevAnalysis['surplus']['total'];
+        $soldeFrns = (float) ($analysis['kpi']['reste_a_payer'] ?? 0);
+        $prevSoldeFrns = (float) ($prevAnalysis['kpi']['reste_a_payer'] ?? 0);
+        $soldeClt = $this->clientSoldeTotal($year, $mois);
+        $prevSoldeClt = $this->clientSoldeTotal($prevYear, $prevMois);
 
         $delta = fn (float $now, float $before): ?float => abs($before) > 0.009
             ? round(($now - $before) / abs($before) * 100, 1)
@@ -83,6 +90,8 @@ class DashboardAnnualApiController extends Controller
             : $year.'-12-31';
         $cumulAchats = $this->purchasesCumul($upTo);
         $cumulVentes = $this->salesCumul($upTo);
+        $cumulSoldeFrns = $this->supplierSoldeCumul($upTo);
+        $cumulSoldeClt = $this->clientSoldeCumul($upTo);
 
         $card = fn (float $now, float $before, ?float $cumul = null): array => [
             'value' => round($now, 2),
@@ -104,6 +113,8 @@ class DashboardAnnualApiController extends Controller
                 'cards' => [
                     'achats' => $card($achats, $prevAchats, $cumulAchats),
                     'ventes' => $card($ventes, $prevVentes, $cumulVentes),
+                    'solde_frns' => $card($soldeFrns, $prevSoldeFrns, $cumulSoldeFrns),
+                    'solde_clt' => $card($soldeClt, $prevSoldeClt, $cumulSoldeClt),
                     'marge' => $card($marge, $prevMarge, $cumulVentes - $cumulAchats),
                     'surplus' => $card($surplusTotal, $prevSurplus),
                 ],
@@ -213,6 +224,63 @@ class DashboardAnnualApiController extends Controller
             ->whereDate('order_date', '<=', $upTo)
             ->selectRaw('SUM('.self::SALE_AMOUNT_SQL.') as total')
             ->value('total');
+    }
+
+    /** Solde clients période = max(0, ventes − règlements clients). */
+    private function clientSoldeTotal(int $year, ?string $mois): float
+    {
+        [$from, $to] = $this->range($year, $mois);
+        $ventes = (float) SaleOrder::query()
+            ->where($this->notCancelled())
+            ->whereBetween('order_date', [$from, $to])
+            ->selectRaw('SUM('.self::SALE_AMOUNT_SQL.') as total')
+            ->value('total');
+        $bons = (float) ClientOrder::query()
+            ->where($this->notCancelled())
+            ->whereBetween('order_date', [$from, $to])
+            ->sum('total_ttc');
+        $paid = (float) ClientPayment::query()
+            ->whereBetween('payment_date', [$from, $to])
+            ->sum('montant');
+
+        return round(max($ventes + $bons - $paid, 0), 2);
+    }
+
+    /** Solde clients cumulé jusqu'à une date. */
+    private function clientSoldeCumul(string $upTo): float
+    {
+        $ventes = (float) SaleOrder::query()
+            ->where($this->notCancelled())
+            ->whereDate('order_date', '<=', $upTo)
+            ->selectRaw('SUM('.self::SALE_AMOUNT_SQL.') as total')
+            ->value('total');
+        $bons = (float) ClientOrder::query()
+            ->where($this->notCancelled())
+            ->whereDate('order_date', '<=', $upTo)
+            ->sum('total_ttc');
+        $paid = (float) ClientPayment::query()
+            ->whereDate('payment_date', '<=', $upTo)
+            ->sum('montant');
+
+        return round(max($ventes + $bons - $paid, 0), 2);
+    }
+
+    /** Solde fournisseurs cumulé (achats − règlements hors Imp/Dévalidé/Report) jusqu'à une date. */
+    private function supplierSoldeCumul(string $upTo): float
+    {
+        $achats = (float) PurchaseOrder::query()
+            ->where($this->notCancelled())
+            ->whereDate('order_date', '<=', $upTo)
+            ->sum('total_ttc');
+        $paid = (float) SupplierPayment::query()
+            ->whereDate('payment_date', '<=', $upTo)
+            ->where(function ($q) {
+                $q->whereNull('statut')
+                    ->orWhereNotIn('statut', PaymentSettlement::NON_SETTLING_STATUTS);
+            })
+            ->sum('montant');
+
+        return round(max($achats - $paid, 0), 2);
     }
 
     private function chargesTotal(int $year, ?string $mois): float

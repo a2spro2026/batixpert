@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Activity, ArrowRightLeft, BadgeCheck, Banknote, BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Info,
-    Landmark, Package, PieChart, PiggyBank, Receipt, RefreshCw, Scale, ShoppingCart, TrendingDown, TrendingUp, Truck,
+    Landmark, Package, PieChart, PiggyBank, Receipt, RefreshCw, ShoppingCart, TrendingDown, TrendingUp, Truck,
     TriangleAlert, Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -50,6 +50,7 @@ const REPARTITION_META = {
 const emptyData = {
     cards: {
         achats: { value: 0, delta_pct: null }, ventes: { value: 0, delta_pct: null },
+        solde_frns: { value: 0, delta_pct: null }, solde_clt: { value: 0, delta_pct: null },
         marge: { value: 0, delta_pct: null }, surplus: { value: 0, delta_pct: null },
     },
     monthly: [],
@@ -71,6 +72,7 @@ const CARD_TONES = {
     violet: 'bg-gradient-to-br from-violet-100 via-violet-50 to-white border-violet-200 text-violet-700 dark:from-violet-900/50 dark:via-violet-950/50 dark:to-slate-900 dark:border-violet-800/60 dark:text-violet-300',
     orange: 'bg-gradient-to-br from-orange-100 via-orange-50 to-white border-orange-200 text-orange-700 dark:from-orange-900/50 dark:via-orange-950/50 dark:to-slate-900 dark:border-orange-800/60 dark:text-orange-300',
     red: 'bg-gradient-to-br from-red-100 via-red-50 to-white border-red-200 text-red-700 dark:from-red-900/50 dark:via-red-950/50 dark:to-slate-900 dark:border-red-800/60 dark:text-red-300',
+    yellow: 'bg-gradient-to-br from-yellow-100 via-amber-50 to-white border-yellow-300 text-yellow-700 dark:from-yellow-900/40 dark:via-amber-950/50 dark:to-slate-900 dark:border-yellow-700/60 dark:text-yellow-300',
     sky: 'bg-gradient-to-br from-sky-100 via-sky-50 to-white border-sky-200 text-sky-700 dark:from-sky-900/50 dark:via-sky-950/50 dark:to-slate-900 dark:border-sky-800/60 dark:text-sky-300',
 };
 
@@ -402,30 +404,57 @@ export default function AnnualDashboard({ children }) {
 
             {error ? <p className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 px-4 py-3 text-sm text-red-600 dark:text-red-300">{error}</p> : null}
 
-            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${canInteraction ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
-                <BigCard label="Achats TTC" value={cards.achats.value} deltaPct={cards.achats.delta_pct} prevLabel={prevLabel} tone="blue" icon={ShoppingCart} cumul={cards.achats.cumul} />
-                <BigCard label="Ventes TTC" value={cards.ventes.value} deltaPct={cards.ventes.delta_pct} prevLabel={prevLabel} tone="green" icon={TrendingUp} cumul={cards.ventes.cumul} />
+            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 ${canInteraction ? 'xl:grid-cols-6' : 'xl:grid-cols-5'}`}>
                 <BigCard
-                    label="Marge brute TTC"
-                    sub="(Ventes − Achats)"
-                    value={cards.marge.value}
-                    deltaPct={cards.marge.delta_pct}
+                    label="Achats TTC"
+                    value={cards.achats.value}
+                    deltaPct={cards.achats.delta_pct}
                     prevLabel={prevLabel}
-                    tone={cards.marge.value < 0 ? 'red' : 'violet'}
-                    icon={Scale}
-                    cumul={cards.marge.cumul}
-                    help="Marge brute = Ventes TTC − Achats TTC sur la période. Elle ne tient pas compte des charges : le résultat net = ventes − achats − charges."
+                    tone="red"
+                    icon={ShoppingCart}
+                    cumul={cards.achats.cumul}
                 />
                 <BigCard
-                    label="Reliquat (surplus) TTC"
-                    sub="(Total payé en trop)"
+                    label="Ventes TTC"
+                    value={cards.ventes.value}
+                    deltaPct={cards.ventes.delta_pct}
+                    prevLabel={prevLabel}
+                    tone="green"
+                    icon={TrendingUp}
+                    cumul={cards.ventes.cumul}
+                />
+                <BigCard
+                    label="Solde Frns"
+                    sub="Reste à payer"
+                    value={cards.solde_frns?.value ?? 0}
+                    deltaPct={cards.solde_frns?.delta_pct}
+                    prevLabel={prevLabel}
+                    tone="yellow"
+                    icon={Truck}
+                    cumul={cards.solde_frns?.cumul}
+                    help="Solde fournisseurs = achats TTC − règlements (hors Imp / Dévalidé / Report) sur la période."
+                />
+                <BigCard
+                    label="Solde Clt"
+                    sub="Reste à encaisser"
+                    value={cards.solde_clt?.value ?? 0}
+                    deltaPct={cards.solde_clt?.delta_pct}
+                    prevLabel={prevLabel}
+                    tone="violet"
+                    icon={Users}
+                    cumul={cards.solde_clt?.cumul}
+                    help="Solde clients = ventes TTC − règlements clients sur la période."
+                />
+                <BigCard
+                    label="Reliquat"
+                    sub="Surplus payé"
                     value={cards.surplus.value}
                     deltaPct={cards.surplus.delta_pct}
                     prevLabel={prevLabel}
-                    tone="orange"
+                    tone="blue"
                     icon={Coins}
                     goodWhenUp={false}
-                    help="Reliquat = montant payé en trop à un fournisseur (règlements Payé / En instance moins les montants affectés aux bons). C'est un crédit chez le fournisseur, pas une perte. Reste à récupérer = reliquat − reçu."
+                    help="Reliquat = montant payé en trop à un fournisseur (règlements Payé / En instance moins les montants affectés aux bons)."
                 />
                 {canInteraction ? (
                     <BigCard
@@ -434,12 +463,12 @@ export default function AnnualDashboard({ children }) {
                         value={interaction.visits}
                         deltaPct={null}
                         prevLabel={prevLabel}
-                        tone="sky"
+                        tone="orange"
                         icon={Activity}
                         unit=""
                         showDelta
                         to="/interaction/frequentation"
-                        help="Nombre de visites du site public sur la période (exercice ou mois sélectionné). Les sessions staff sont exclues."
+                        help="Nombre de visites du site public sur la période. Les comptes ERP ne sont pas comptés."
                     />
                 ) : null}
             </div>
