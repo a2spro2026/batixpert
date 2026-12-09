@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
+use App\Support\PaymentSettlement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,14 @@ class PurchaseOrderApiController extends Controller
         if ($request->boolean('all')) {
             $orders = $query->get()->map(fn ($o) => $this->formatOrder($o));
             $totalMontant = round($orders->sum(fn ($o) => (float) $o['montant']), 2);
-            $totalReglements = round((float) \App\Models\SupplierPayment::sum('montant'), 2);
+            // Hors Imp / Dévalidé / Report — comme le payé effectif des bons et l'état reliquat.
+            $totalReglements = round((float) SupplierPayment::query()
+                ->where(function ($q) {
+                    $q->whereNull('statut')
+                        ->orWhere('statut', '')
+                        ->orWhereNotIn('statut', PaymentSettlement::NON_SETTLING_STATUTS);
+                })
+                ->sum('montant'), 2);
 
             return response()->json([
                 'data' => $orders,
