@@ -77,17 +77,18 @@ const CARD_TONES = {
 };
 
 /** goodWhenUp=false : une hausse est défavorable (ex. surplus payé en trop). */
-function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true, cumul, help, unit = 'DH', to = null, showDelta = true }) {
+function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true, cumul, help, unit = 'DH', cumulUnit = 'DH', to = null, showDelta = true, showCumul = true }) {
     const hasDelta = deltaPct !== null && deltaPct !== undefined;
     const good = hasDelta ? (deltaPct >= 0) === goodWhenUp : true;
     const Arrow = deltaPct >= 0 ? TrendingUp : TrendingDown;
+    const hasCumul = cumul !== null && cumul !== undefined;
     const body = (
-        <div className={`min-w-0 rounded-2xl border px-4 py-3 shadow-sm ${CARD_TONES[tone]} ${to ? 'hover:ring-2 hover:ring-sky-400/40 transition-shadow' : ''}`}>
-            <div className="flex items-start gap-3">
+        <div className={`min-w-0 h-full rounded-2xl border px-4 py-3 shadow-sm flex flex-col ${CARD_TONES[tone]} ${to ? 'hover:ring-2 hover:ring-sky-400/40 transition-shadow' : ''}`}>
+            <div className="flex items-start gap-3 flex-1">
                 <span className="shrink-0 rounded-xl bg-white/70 dark:bg-slate-900/50 p-2.5 shadow-sm">
                     <Icon className="w-6 h-6" strokeWidth={2} />
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 flex flex-col">
                     <p className="flex items-center gap-1 text-[13px] font-bold leading-tight text-slate-800 dark:text-slate-100">
                         {label}
                         {help ? (
@@ -101,7 +102,7 @@ function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goo
                             </span>
                         ) : null}
                     </p>
-                    {sub ? <p className="text-[10px] font-medium leading-tight text-slate-500 dark:text-slate-400">{sub}</p> : null}
+                    {sub ? <p className="text-[10px] font-medium leading-tight text-slate-500 dark:text-slate-400">{sub}</p> : <p className="text-[10px] font-medium leading-tight text-transparent select-none">—</p>}
                     <p className="mt-1 text-xl sm:text-2xl font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white truncate">
                         {money0(value)}{unit ? <> <span className="text-sm font-bold">{unit}</span></> : null}
                     </p>
@@ -114,12 +115,16 @@ function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goo
                             {hasDelta ? signedPct(deltaPct) : '—'} <span className="font-semibold text-slate-500 dark:text-slate-400">vs {prevLabel}</span>
                         </p>
                     ) : null}
-                    {cumul !== null && cumul !== undefined ? (
+                    {showCumul ? (
                         <p
-                            className="mt-1.5 border-t border-red-300/60 dark:border-red-800/60 pt-1.5 text-[12.5px] font-bold text-red-600 dark:text-red-400 tabular-nums"
-                            title="Cumul depuis le début (tous exercices confondus) jusqu'à la fin de la période : même total que les cartes du relevé."
+                            className="mt-auto pt-1.5 border-t border-red-300/60 dark:border-red-800/60 text-[12.5px] font-bold text-red-600 dark:text-red-400 tabular-nums"
+                            title="Cumul depuis le début jusqu'à la fin de la période."
                         >
-                            Cumul depuis le début : <span className="font-extrabold">{money0(cumul)} DH</span>
+                            Cumul depuis le début :{' '}
+                            <span className="font-extrabold">
+                                {hasCumul ? money0(cumul) : '—'}
+                                {hasCumul && cumulUnit ? ` ${cumulUnit}` : ''}
+                            </span>
                         </p>
                     ) : null}
                 </div>
@@ -276,6 +281,7 @@ const emptyInteraction = {
     contact_clicks: 0,
     espace_pro_clicks: 0,
     prospects: 0,
+    cumul_visits: 0,
 };
 
 export default function AnnualDashboard({ children }) {
@@ -297,19 +303,27 @@ export default function AnnualDashboard({ children }) {
         const params = { exercice: filters.exercice };
         if (filters.mois) params.mois = filters.mois;
         const range = siteStatsRange(filters.exercice, filters.mois);
+        const cumulRange = { from: '2024-01-01', to: range.to };
         const annualReq = api.get('/dashboard/annual', { params });
         const siteReq = canInteraction
             ? api.get('/site-stats', { params: range }).catch(() => null)
             : Promise.resolve(null);
+        const siteCumulReq = canInteraction
+            ? api.get('/site-stats', { params: cumulRange }).catch(() => null)
+            : Promise.resolve(null);
 
-        Promise.all([annualReq, siteReq])
-            .then(([annualRes, siteRes]) => {
+        Promise.all([annualReq, siteReq, siteCumulReq])
+            .then(([annualRes, siteRes, siteCumulRes]) => {
                 if (token !== requestRef.current) return;
                 setData({ ...emptyData, ...(annualRes.data.data ?? {}) });
                 setMeta(annualRes.data.meta ?? {});
-                setInteraction(siteRes?.data?.meta?.totals
-                    ? { ...emptyInteraction, ...siteRes.data.meta.totals }
-                    : emptyInteraction);
+                const totals = siteRes?.data?.meta?.totals || {};
+                const cumulVisits = Number(siteCumulRes?.data?.meta?.totals?.visits) || 0;
+                setInteraction({
+                    ...emptyInteraction,
+                    ...totals,
+                    cumul_visits: cumulVisits,
+                });
             })
             .catch(() => {
                 if (token !== requestRef.current) return;
@@ -466,6 +480,8 @@ export default function AnnualDashboard({ children }) {
                         tone="orange"
                         icon={Activity}
                         unit=""
+                        cumul={interaction.cumul_visits}
+                        cumulUnit="visites"
                         showDelta
                         to="/interaction/frequentation"
                         help="Nombre de visites du site public sur la période. Les comptes ERP ne sont pas comptés."
