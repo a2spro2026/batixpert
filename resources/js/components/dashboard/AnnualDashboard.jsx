@@ -291,10 +291,59 @@ export default function AnnualDashboard({ children }) {
     const [data, setData] = useState(emptyData);
     const [meta, setMeta] = useState({});
     const [interaction, setInteraction] = useState(emptyInteraction);
+    const [suppliers, setSuppliers] = useState([]);
+    const [reliquatSupplierId, setReliquatSupplierId] = useState('');
+    const [reliquatBySupplier, setReliquatBySupplier] = useState(null);
+    const [reliquatLoading, setReliquatLoading] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const requestRef = useRef(0);
+    const reliquatReqRef = useRef(0);
     const months = useMemo(() => monthOptionsForExercice(filters.exercice), [filters.exercice]);
+
+    useEffect(() => {
+        api.get('/suppliers', { params: { all: 1 } })
+            .then((r) => setSuppliers(r.data.data ?? []))
+            .catch(() => setSuppliers([]));
+    }, []);
+
+    useEffect(() => {
+        if (!reliquatSupplierId) {
+            setReliquatBySupplier(null);
+            setReliquatLoading(false);
+            return undefined;
+        }
+        const token = ++reliquatReqRef.current;
+        setReliquatLoading(true);
+        const params = {
+            exercice: filters.exercice,
+            supplier_id: reliquatSupplierId,
+            skip_alertes: 1,
+        };
+        if (filters.mois) params.mois = filters.mois;
+        api.get('/supplier-analysis', { params })
+            .then((r) => {
+                if (token !== reliquatReqRef.current) return;
+                const s = r.data.data?.surplus ?? {};
+                const total = Number(s.total) || 0;
+                const recu = Number(s.recu) || 0;
+                setReliquatBySupplier({
+                    total,
+                    recu,
+                    reste: Math.max(total - recu, 0),
+                    credit: Number(s.credit) || 0,
+                    attendu: Number(s.attendu) || 0,
+                });
+            })
+            .catch(() => {
+                if (token !== reliquatReqRef.current) return;
+                setReliquatBySupplier({ total: 0, recu: 0, reste: 0, credit: 0, attendu: 0 });
+            })
+            .finally(() => {
+                if (token === reliquatReqRef.current) setReliquatLoading(false);
+            });
+        return undefined;
+    }, [reliquatSupplierId, filters.exercice, filters.mois]);
 
     const load = useCallback(() => {
         const token = ++requestRef.current;
@@ -343,7 +392,8 @@ export default function AnnualDashboard({ children }) {
         : `Exercice ${filters.exercice}`;
     const prevLabel = String(meta.exercice_precedent || Number(filters.exercice) - 1);
 
-    const { cards, monthly, indicateurs: ind, reliquat, resume, top } = data;
+    const { cards, monthly, indicateurs: ind, resume, top } = data;
+    const reliquat = reliquatBySupplier || data.reliquat || emptyData.reliquat;
     const bottom = data.bottom || {};
     const labels = monthly.map((m) => m.label);
     // Les mois sans aucun bon après le dernier mois renseigné ne sont pas tracés
@@ -617,8 +667,24 @@ export default function AnnualDashboard({ children }) {
                     </p>
                 </Panel>
 
-                <Panel title="Analyse du Reliquat (surplus) TTC" icon={PiggyBank}>
-                    <div className="space-y-2">
+                <Panel
+                    title="Analyse du Reliquat (surplus) TTC"
+                    icon={PiggyBank}
+                    right={(
+                        <select
+                            value={reliquatSupplierId}
+                            onChange={(e) => setReliquatSupplierId(e.target.value)}
+                            className="max-w-[11rem] sm:max-w-[14rem] rounded-lg border border-white/25 bg-white/15 text-white text-[11px] font-semibold px-2 py-1 outline-none focus:ring-2 focus:ring-white/30"
+                            title="Filtrer par fournisseur"
+                        >
+                            <option value="" className="text-slate-900">Tous les fournisseurs</option>
+                            {suppliers.map((s) => (
+                                <option key={s.id} value={s.id} className="text-slate-900">{s.name}</option>
+                            ))}
+                        </select>
+                    )}
+                >
+                    <div className={`space-y-2 transition-opacity ${reliquatLoading ? 'opacity-60' : ''}`}>
                         <div className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-100 via-violet-50 to-white dark:from-violet-900/50 dark:via-violet-950/50 dark:to-slate-900 dark:border-violet-800/60 px-3 py-2 shadow-sm">
                             <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><Coins className="w-3.5 h-3.5 text-violet-600" />Total Reliquat (surplus)</p>
                             <p className="text-lg font-extrabold tabular-nums text-violet-700 dark:text-violet-300">{money0(reliquat.total)} DH</p>
@@ -638,7 +704,9 @@ export default function AnnualDashboard({ children }) {
                         </div>
                         {can('nav.fournisseurs.analyse-financiere') ? (
                             <Link
-                                to="/fournisseurs/analyse-financiere"
+                                to={reliquatSupplierId
+                                    ? `/fournisseurs/analyse-financiere?supplier_id=${reliquatSupplierId}`
+                                    : '/fournisseurs/analyse-financiere'}
                                 className="block text-center text-[11px] font-bold text-brand-navy dark:text-blue-300 hover:underline pt-0.5"
                             >
                                 Suivi des remboursements →
