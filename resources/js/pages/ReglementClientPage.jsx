@@ -422,18 +422,22 @@ export default function ReglementClientPage() {
 
         // Répartition sur les lignes cochées : Montant Payé = déjà payé + règlement saisi
         // Solde = Montant Bon − Montant Payé (ex. solde 50000 − 15000 = 35000)
+        // Répartition : on remplit les soldes d'abord ; le surplus (reliquat) va sur le dernier bon coché.
         let remaining = montantReglement;
-        orders.filter((o) => selectedIds.includes(o.id)).forEach((o) => {
+        const selected = orders.filter((o) => selectedIds.includes(o.id));
+        selected.forEach((o, idx) => {
             const bon = Number(o.montant_bon) || 0;
             const paid = Number(o.montant_paye) || 0;
             const due = Math.max(bon - paid, 0);
             if (remaining <= 0) return;
 
-            const applied = Math.round(Math.min(due > 0 ? due : remaining, remaining) * 100) / 100;
+            const isLast = idx === selected.length - 1;
+            const applied = Math.round((isLast ? remaining : Math.min(due > 0 ? due : remaining, remaining)) * 100) / 100;
             const newPaid = Math.round((paid + applied) * 100) / 100;
             map[o.id] = {
                 montant_paye: newPaid,
-                solde: Math.round((bon - newPaid) * 100) / 100,
+                solde: Math.round(Math.max(bon - newPaid, 0) * 100) / 100,
+                reliquat: Math.round(Math.max(newPaid - bon, 0) * 100) / 100,
                 allocation: applied,
                 preview: true,
             };

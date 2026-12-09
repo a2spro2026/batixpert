@@ -412,6 +412,7 @@ class PurchaseOrderApiController extends Controller
         $montantBon = round((float) $order->total_ttc, 2);
         $montantPaye = $order->effectiveMontantPaye();
         $solde = $order->computeSolde();
+        $reliquat = round(max($montantPaye - $montantBon, 0), 2);
 
         return [
             'id' => $order->id,
@@ -430,6 +431,7 @@ class PurchaseOrderApiController extends Controller
             'montant' => number_format((float) $order->total_ttc, 2, '.', ''),
             'montant_paye' => number_format($montantPaye, 2, '.', ''),
             'solde' => number_format($solde, 2, '.', ''),
+            'reliquat' => number_format($reliquat, 2, '.', ''),
             'reglement' => $order->reglement,
             'echeance' => $order->echeance,
             'city' => $order->city,

@@ -170,7 +170,10 @@ class SupplierPaymentApiController extends Controller
             // Statut selon le type : Esp/Vir/Vers → Payé ; Chq/Eff → Inst (à changer à la main)
             $statut = $validated['statut'] ?? PaymentSettlement::defaultStatutForReglement($validated['reglement'] ?? null);
 
-            foreach ($validated['allocations'] as $row) {
+            $allocationRows = array_values($validated['allocations']);
+            $allocCount = count($allocationRows);
+
+            foreach ($allocationRows as $index => $row) {
                 $order = $orders->get($row['purchase_order_id']);
                 $action = $statut === 'Payé' ? 'Payé' : 'Inst';
                 $due = $order->computeSolde();
@@ -179,10 +182,12 @@ class SupplierPaymentApiController extends Controller
                     ? round((float) $row['amount'], 2)
                     : null;
 
+                // Dernier bon : reçoit le reliquat / surplus (montant réel du règlement, sans plafonner au solde).
+                $isLast = $index === $allocCount - 1;
                 if ($explicit !== null) {
                     $applied = $explicit;
                 } else {
-                    $applied = round(min($due, $remaining), 2);
+                    $applied = $isLast ? $remaining : round(min($due, $remaining), 2);
                 }
 
                 if ($applied > 0) {

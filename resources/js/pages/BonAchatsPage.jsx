@@ -148,6 +148,7 @@ th{background:#f8fafc;font-weight:700}.badge{background:#fff7ed;color:#ea580c;pa
 <tbody>${itemsRows}</tbody>
 </table>
 <p style="text-align:right;font-weight:700;margin-top:12px">Total : ${formatMontant(row.subtotal ?? row.montant)}</p>
+<p style="text-align:right;margin-top:4px">Solde : ${formatMontant(row.solde ?? 0)} · Reliquat : ${formatMontant(row.reliquat ?? 0)}</p>
 ${paymentsPrintHtml(row.payments)}
 </body></html>`;
 }
@@ -908,6 +909,11 @@ export default function BonAchatsPage() {
                                         value: formatMontantDisplay(row.solde ?? 0),
                                         className: `font-bold ${Number(row.solde) <= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`,
                                     },
+                                    {
+                                        label: 'Reliquat',
+                                        value: formatMontantDisplay(row.reliquat ?? 0),
+                                        className: `font-bold ${Number(row.reliquat) > 0 ? 'text-sky-700 dark:text-sky-300' : 'text-slate-500'}`,
+                                    },
                                     { label: 'Qté', value: orderTotalQuantity(row).toLocaleString('fr-FR', { maximumFractionDigits: 3 }) },
                                     { label: 'N° Frns · Échéance', value: [row.bc_number, row.echeance].filter(Boolean).join(' · ') || '—' },
                                 ]}
@@ -925,7 +931,7 @@ export default function BonAchatsPage() {
                     <table className="w-full text-sm min-w-[1100px]">
                         <thead className="sticky top-0 z-10">
                             <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
-                                {['Date', 'N° B-A', 'Fournisseur', 'N° Frns', 'Client Livré', 'Ville', 'Qté totale', 'Total', 'Solde', 'Échéance', 'Actions'].map((h) => (
+                                {['Date', 'N° B-A', 'Fournisseur', 'N° Frns', 'Client Livré', 'Ville', 'Qté totale', 'Total', 'Solde', 'Reliquat', 'Échéance', 'Actions'].map((h) => (
                                     <th key={h} className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap text-center">{h}</th>
                                 ))}
                             </tr>
@@ -933,7 +939,7 @@ export default function BonAchatsPage() {
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                             {loading ? (
                                 [...Array(3)].map((_, i) => (
-                                    <tr key={i}>{[...Array(11)].map((__, j) => (
+                                    <tr key={i}>{[...Array(12)].map((__, j) => (
                                         <td key={j} className="px-4 py-3 text-center"><div className="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto max-w-[80px]" /></td>
                                     ))}</tr>
                                 ))
@@ -958,6 +964,9 @@ export default function BonAchatsPage() {
                                         <td className={`px-4 py-2.5 text-center font-semibold tabular-nums ${Number(row.solde) <= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
                                             {formatMontantDisplay(row.solde ?? 0)}
                                         </td>
+                                        <td className={`px-4 py-2.5 text-center font-semibold tabular-nums ${Number(row.reliquat) > 0 ? 'text-sky-700 dark:text-sky-300' : 'text-slate-500 dark:text-slate-400'}`}>
+                                            {formatMontantDisplay(row.reliquat ?? 0)}
+                                        </td>
                                         <td className="px-4 py-2.5 text-center">
                                             <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
                                                 {row.echeance || '—'}
@@ -979,7 +988,7 @@ export default function BonAchatsPage() {
                                     </tr>
                                 ))
                             ) : (
-                                <tr><td colSpan={11} className="px-4 py-12 text-center text-slate-400">{hasTableFilters ? 'Aucun bon ne correspond aux filtres' : 'Aucun bon d&apos;achat enregistré'}</td></tr>
+                                <tr><td colSpan={12} className="px-4 py-12 text-center text-slate-400">{hasTableFilters ? 'Aucun bon ne correspond aux filtres' : 'Aucun bon d&apos;achat enregistré'}</td></tr>
                             )}
                         </tbody>
                     </table>
