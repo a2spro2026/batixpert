@@ -22,7 +22,7 @@ class PurchaseOrderApiController extends Controller
         if ($request->boolean('all')) {
             $orders = $query->get()->map(fn ($o) => $this->formatOrder($o));
             $totalMontant = round($orders->sum(fn ($o) => (float) $o['montant']), 2);
-            // Hors Imp / Dévalidé / Report — comme le payé effectif des bons et l'état reliquat.
+            // Hors Imp / Dévalidé / Report — montant des chèques effectifs.
             $totalReglements = round((float) SupplierPayment::query()
                 ->where(function ($q) {
                     $q->whereNull('statut')
@@ -30,6 +30,9 @@ class PurchaseOrderApiController extends Controller
                         ->orWhereNotIn('statut', PaymentSettlement::NON_SETTLING_STATUTS);
                 })
                 ->sum('montant'), 2);
+            // Reliquat KPI = somme des reliquats par bon (trop-perçu), pas « total bons − total RF ».
+            $totalReliquat = round($orders->sum(fn ($o) => (float) $o['reliquat']), 2);
+            $totalSolde = round($orders->sum(fn ($o) => (float) $o['solde']), 2);
 
             return response()->json([
                 'data' => $orders,
@@ -39,7 +42,8 @@ class PurchaseOrderApiController extends Controller
                     'date' => now()->format('d/m/Y'),
                     'total_montant' => number_format($totalMontant, 2, '.', ''),
                     'total_reglements' => number_format($totalReglements, 2, '.', ''),
-                    'reliquat' => number_format(round($totalMontant - $totalReglements, 2), 2, '.', ''),
+                    'total_solde' => number_format($totalSolde, 2, '.', ''),
+                    'reliquat' => number_format($totalReliquat, 2, '.', ''),
                 ],
             ]);
         }
