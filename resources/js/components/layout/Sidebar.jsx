@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, LogOut, Plus } from 'lucide-react';
+import { BarChart3, ChevronDown, LogOut, Plus } from 'lucide-react';
 import { navigation } from '../../config/navigation';
 import { useAuth } from '../../contexts/AuthContext';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
@@ -377,6 +377,10 @@ export default function Sidebar({ mobile, onClose }) {
     const pageTitle = getPageTitle(pathname);
     const visibleNav = navigation
         .map((item) => {
+            // Tableau de bord : reste un bouton fixe en haut (enfants gérés à part).
+            if (item.id === 'dashboard') {
+                return can(item.perm) || can('nav.interaction.frequentation') ? item : null;
+            }
             if (item.children) {
                 const children = item.children.filter((c) => can(c.perm));
                 if (!children.length) return null;
@@ -413,8 +417,21 @@ export default function Sidebar({ mobile, onClose }) {
                     <SidebarBrand pageTitle={pageTitle} />
                 </div>
                 {dashboardItem && (
-                    <div className="px-3 pb-3">
-                        <DashboardLink item={dashboardItem} onClose={onClose} />
+                    <div className="px-3 pb-3 space-y-1.5">
+                        <DashboardLink
+                            item={{ to: dashboardItem.to || '/', label: dashboardItem.label, icon: dashboardItem.icon }}
+                            onClose={onClose}
+                        />
+                        {can('nav.interaction.frequentation') && (
+                            <DashboardLink
+                                item={{
+                                    to: '/interaction/frequentation',
+                                    label: 'Fréquentation',
+                                    icon: BarChart3,
+                                }}
+                                onClose={onClose}
+                            />
+                        )}
                     </div>
                 )}
             </div>

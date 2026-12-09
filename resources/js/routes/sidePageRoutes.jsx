@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { Suspense } from 'react';
-import { BonAchatsPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ProspectionPage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './lazyPages';
+import { BonAchatsPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ProspectionPage, InteractionFrequentationPage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './lazyPages';
 import { guard } from '../components/RequirePerm';
 
 const employeeCols = [
@@ -36,6 +36,7 @@ export function SidePageRoutes() {
             <Route path="/clients/releve-compte" element={guard('nav.clients.releve-compte', <ClientRelevePage />)} />
             <Route path="/clients/relance" element={guard('nav.clients.relance', <ClientRelancePage />)} />
             <Route path="/clients/prospection" element={guard('nav.clients.prospection', <ProspectionPage />)} />
+            <Route path="/interaction/frequentation" element={guard('nav.interaction.frequentation', <InteractionFrequentationPage />)} />
             <Route path="/facturation/depot-a" element={guard('nav.facturation.depot-a', <FactureAchatsPage depotFilter="depot_a" pageTitle="Ste A. BOUYAHYA" />)} />
             <Route path="/facturation/depot-b" element={guard('nav.facturation.depot-b', <FactureAchatsPage depotFilter="depot_b" pageTitle="Ste Fatari et Associes" />)} />
             <Route path="/facturation/depot-c" element={guard('nav.facturation.depot-c', <FactureAchatsPage depotFilter="depot_c" pageTitle="Ste Aabach Lilbinae" />)} />

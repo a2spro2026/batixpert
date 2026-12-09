@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    ArrowRightLeft, BadgeCheck, Banknote, BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Info,
+    Activity, ArrowRightLeft, BadgeCheck, Banknote, BarChart3, CalendarClock, CircleCheck, CircleX, Coins, Crown, Gauge, Info,
     Landmark, Package, PieChart, PiggyBank, Receipt, RefreshCw, Scale, ShoppingCart, TrendingDown, TrendingUp, Truck,
     TriangleAlert, Users,
 } from 'lucide-react';
@@ -13,6 +13,29 @@ import {
 } from '../analysis/AnalysisParts';
 
 const COLORS = { achats: '#2563eb', ventes: '#16a34a', surplus: '#f97316' };
+const INTERACTION_COLORS = {
+    visits: '#0ea5e9',
+    contact: '#f97316',
+    espace_pro: '#8b5cf6',
+    prospects: '#10b981',
+};
+
+function siteStatsRange(exercice, mois) {
+    if (mois) {
+        const [y, m] = String(mois).split('-').map(Number);
+        const last = new Date(y, m, 0).getDate();
+        return {
+            from: `${mois}-01`,
+            to: `${mois}-${String(last).padStart(2, '0')}`,
+        };
+    }
+    const y = Number(exercice) || new Date().getFullYear();
+    const now = new Date();
+    const to = y === now.getFullYear()
+        ? `${y}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        : `${y}-12-31`;
+    return { from: `${y}-01-01`, to };
+}
 const SUPPLIER_LINE_COLORS = ['#2563eb', '#f97316', '#16a34a'];
 
 const REPARTITION_META = {
@@ -48,15 +71,16 @@ const CARD_TONES = {
     violet: 'bg-gradient-to-br from-violet-100 via-violet-50 to-white border-violet-200 text-violet-700 dark:from-violet-900/50 dark:via-violet-950/50 dark:to-slate-900 dark:border-violet-800/60 dark:text-violet-300',
     orange: 'bg-gradient-to-br from-orange-100 via-orange-50 to-white border-orange-200 text-orange-700 dark:from-orange-900/50 dark:via-orange-950/50 dark:to-slate-900 dark:border-orange-800/60 dark:text-orange-300',
     red: 'bg-gradient-to-br from-red-100 via-red-50 to-white border-red-200 text-red-700 dark:from-red-900/50 dark:via-red-950/50 dark:to-slate-900 dark:border-red-800/60 dark:text-red-300',
+    sky: 'bg-gradient-to-br from-sky-100 via-sky-50 to-white border-sky-200 text-sky-700 dark:from-sky-900/50 dark:via-sky-950/50 dark:to-slate-900 dark:border-sky-800/60 dark:text-sky-300',
 };
 
 /** goodWhenUp=false : une hausse est défavorable (ex. surplus payé en trop). */
-function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true, cumul, help }) {
+function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goodWhenUp = true, cumul, help, unit = 'DH', to = null, showDelta = true }) {
     const hasDelta = deltaPct !== null && deltaPct !== undefined;
     const good = hasDelta ? (deltaPct >= 0) === goodWhenUp : true;
     const Arrow = deltaPct >= 0 ? TrendingUp : TrendingDown;
-    return (
-        <div className={`min-w-0 rounded-2xl border px-4 py-3 shadow-sm ${CARD_TONES[tone]}`}>
+    const body = (
+        <div className={`min-w-0 rounded-2xl border px-4 py-3 shadow-sm ${CARD_TONES[tone]} ${to ? 'hover:ring-2 hover:ring-sky-400/40 transition-shadow' : ''}`}>
             <div className="flex items-start gap-3">
                 <span className="shrink-0 rounded-xl bg-white/70 dark:bg-slate-900/50 p-2.5 shadow-sm">
                     <Icon className="w-6 h-6" strokeWidth={2} />
@@ -77,15 +101,17 @@ function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goo
                     </p>
                     {sub ? <p className="text-[10px] font-medium leading-tight text-slate-500 dark:text-slate-400">{sub}</p> : null}
                     <p className="mt-1 text-xl sm:text-2xl font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white truncate">
-                        {money0(value)} <span className="text-sm font-bold">DH</span>
+                        {money0(value)}{unit ? <> <span className="text-sm font-bold">{unit}</span></> : null}
                     </p>
-                    <p className={`mt-0.5 text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
-                        !hasDelta ? 'text-slate-400' : good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-                    }`}
-                    >
-                        {hasDelta ? <Arrow className="w-3.5 h-3.5" /> : null}
-                        {hasDelta ? signedPct(deltaPct) : '—'} <span className="font-semibold text-slate-500 dark:text-slate-400">vs {prevLabel}</span>
-                    </p>
+                    {showDelta ? (
+                        <p className={`mt-0.5 text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
+                            !hasDelta ? 'text-slate-400' : good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                        }`}
+                        >
+                            {hasDelta ? <Arrow className="w-3.5 h-3.5" /> : null}
+                            {hasDelta ? signedPct(deltaPct) : '—'} <span className="font-semibold text-slate-500 dark:text-slate-400">vs {prevLabel}</span>
+                        </p>
+                    ) : null}
                     {cumul !== null && cumul !== undefined ? (
                         <p
                             className="mt-1.5 border-t border-red-300/60 dark:border-red-800/60 pt-1.5 text-[12.5px] font-bold text-red-600 dark:text-red-400 tabular-nums"
@@ -97,6 +123,26 @@ function BigCard({ label, sub, value, deltaPct, prevLabel, tone, icon: Icon, goo
                 </div>
             </div>
         </div>
+    );
+    if (to) {
+        return <Link to={to} className="block min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-2xl">{body}</Link>;
+    }
+    return body;
+}
+
+function CountLegend({ items }) {
+    return (
+        <ul className="w-full space-y-0.5 text-[11px] min-w-0">
+            {items.map((r) => (
+                <li key={r.key} className="flex items-center justify-between gap-1.5 border-b border-slate-100 dark:border-slate-800 py-0.5 min-w-0">
+                    <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="inline-block w-2 h-2 rounded-sm shrink-0" style={{ background: r.color }} />
+                        <span className="truncate font-semibold text-slate-700 dark:text-slate-200">{r.label}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums font-bold text-slate-800 dark:text-white">{money0(r.value)}</span>
+                </li>
+            ))}
+        </ul>
     );
 }
 
@@ -222,11 +268,21 @@ function ActivityTile({ icon, caption, tone, row, kind, empty }) {
     );
 }
 
+const emptyInteraction = {
+    visits: 0,
+    pageviews: 0,
+    contact_clicks: 0,
+    espace_pro_clicks: 0,
+    prospects: 0,
+};
+
 export default function AnnualDashboard({ children }) {
     const { can } = useAuth();
+    const canInteraction = can('nav.interaction.frequentation');
     const [filters, setFilters] = useState({ exercice: currentExercice(), mois: '' });
     const [data, setData] = useState(emptyData);
     const [meta, setMeta] = useState({});
+    const [interaction, setInteraction] = useState(emptyInteraction);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const requestRef = useRef(0);
@@ -238,21 +294,31 @@ export default function AnnualDashboard({ children }) {
         setError('');
         const params = { exercice: filters.exercice };
         if (filters.mois) params.mois = filters.mois;
-        api.get('/dashboard/annual', { params })
-            .then((r) => {
+        const range = siteStatsRange(filters.exercice, filters.mois);
+        const annualReq = api.get('/dashboard/annual', { params });
+        const siteReq = canInteraction
+            ? api.get('/site-stats', { params: range }).catch(() => null)
+            : Promise.resolve(null);
+
+        Promise.all([annualReq, siteReq])
+            .then(([annualRes, siteRes]) => {
                 if (token !== requestRef.current) return;
-                setData({ ...emptyData, ...(r.data.data ?? {}) });
-                setMeta(r.data.meta ?? {});
+                setData({ ...emptyData, ...(annualRes.data.data ?? {}) });
+                setMeta(annualRes.data.meta ?? {});
+                setInteraction(siteRes?.data?.meta?.totals
+                    ? { ...emptyInteraction, ...siteRes.data.meta.totals }
+                    : emptyInteraction);
             })
             .catch(() => {
                 if (token !== requestRef.current) return;
                 setData(emptyData);
+                setInteraction(emptyInteraction);
                 setError('Impossible de charger le tableau de bord.');
             })
             .finally(() => {
                 if (token === requestRef.current) setLoading(false);
             });
-    }, [filters]);
+    }, [filters, canInteraction]);
 
     useEffect(() => { load(); }, [load]);
 
@@ -275,6 +341,14 @@ export default function AnnualDashboard({ children }) {
         label: REPARTITION_META[r.key]?.label || r.label,
         color: REPARTITION_META[r.key]?.color || '#94a3b8',
     }));
+
+    const interactionItems = [
+        { key: 'visits', label: 'Visites', value: interaction.visits, color: INTERACTION_COLORS.visits },
+        { key: 'contact', label: 'Contactez-nous', value: interaction.contact_clicks, color: INTERACTION_COLORS.contact },
+        { key: 'espace_pro', label: 'Espace pro', value: interaction.espace_pro_clicks, color: INTERACTION_COLORS.espace_pro },
+        { key: 'prospects', label: 'Demandes', value: interaction.prospects, color: INTERACTION_COLORS.prospects },
+    ];
+    const interactionTotal = interactionItems.reduce((s, i) => s + (Number(i.value) || 0), 0);
 
     const solde = data.solde_fournisseurs || { labels: [], series: [] };
 
@@ -328,7 +402,7 @@ export default function AnnualDashboard({ children }) {
 
             {error ? <p className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 px-4 py-3 text-sm text-red-600 dark:text-red-300">{error}</p> : null}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${canInteraction ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
                 <BigCard label="Achats TTC" value={cards.achats.value} deltaPct={cards.achats.delta_pct} prevLabel={prevLabel} tone="blue" icon={ShoppingCart} cumul={cards.achats.cumul} />
                 <BigCard label="Ventes TTC" value={cards.ventes.value} deltaPct={cards.ventes.delta_pct} prevLabel={prevLabel} tone="green" icon={TrendingUp} cumul={cards.ventes.cumul} />
                 <BigCard
@@ -353,6 +427,21 @@ export default function AnnualDashboard({ children }) {
                     goodWhenUp={false}
                     help="Reliquat = montant payé en trop à un fournisseur (règlements Payé / En instance moins les montants affectés aux bons). C'est un crédit chez le fournisseur, pas une perte. Reste à récupérer = reliquat − reçu."
                 />
+                {canInteraction ? (
+                    <BigCard
+                        label="Interaction"
+                        sub="Visites du site"
+                        value={interaction.visits}
+                        deltaPct={null}
+                        prevLabel={prevLabel}
+                        tone="sky"
+                        icon={Activity}
+                        unit=""
+                        showDelta
+                        to="/interaction/frequentation"
+                        help="Nombre de visites du site public sur la période (exercice ou mois sélectionné). Les sessions staff sont exclues."
+                    />
+                ) : null}
             </div>
             </div>
 
@@ -382,7 +471,31 @@ export default function AnnualDashboard({ children }) {
                 </Panel>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            <div
+                className={`grid grid-cols-1 xl:grid-cols-2 gap-4 ${
+                    canInteraction
+                        ? '2xl:grid-cols-[minmax(0,0.65fr)_minmax(0,0.95fr)_minmax(0,1.2fr)_minmax(0,1.2fr)]'
+                        : '2xl:grid-cols-3'
+                }`}
+            >
+                {canInteraction ? (
+                    <Panel title="Interaction" icon={Activity}>
+                        <div className="flex flex-col items-center gap-2">
+                            <DonutChart
+                                items={interactionItems.map((r) => ({ label: r.label, value: r.value, color: r.color }))}
+                                centerTop="Visites"
+                                centerBottom={money0(interaction.visits)}
+                                height={130}
+                            />
+                            <CountLegend items={interactionItems} />
+                        </div>
+                        <p className="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400 text-center">
+                            Site · {periodLabel}
+                            {interactionTotal === 0 && !loading ? ' — aucune donnée' : ''}
+                        </p>
+                    </Panel>
+                ) : null}
+
                 <Panel title="Répartition des Règlements (TTC)" icon={PieChart}>
                     <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,170px)_1fr] gap-3 items-center">
                         <DonutChart

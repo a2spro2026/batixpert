@@ -13,6 +13,10 @@ class AuthorizationMenu
                 'id' => 'dashboard',
                 'label' => 'Tableau de Bord',
                 'perm' => 'nav.dashboard',
+                'children' => [
+                    ['label' => 'Tableau de Bord', 'perm' => 'nav.dashboard'],
+                    ['label' => 'Fréquentation', 'perm' => 'nav.interaction.frequentation'],
+                ],
             ],
             [
                 'id' => 'fournisseurs',

@@ -711,7 +711,7 @@ export default function ReglementClientPage() {
                         </button>
                     )}
                     filters={(
-                        <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2">
+                        <form onSubmit={handleSearch} className="flex flex-nowrap items-center gap-1.5">
                             <select value={filters.statut} onChange={(e) => setFilter('statut', e.target.value)} className={`${tableFilterClass} w-28`} title="Statut">
                                 <option value="" className="text-slate-900">Statut</option>
                                 {STATUT_OPTIONS.map((s) => <option key={s.value} value={s.value} className="text-slate-900">{s.label}</option>)}

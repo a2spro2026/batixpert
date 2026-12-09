@@ -913,7 +913,7 @@ export default function ReglementFournisseurPage() {
                         </button>
                     )}
                     filters={(
-                        <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2">
+                        <form onSubmit={handleSearch} className="flex flex-nowrap items-center gap-1.5">
                             <select value={filters.statut} onChange={(e) => setFilter('statut', e.target.value)} className={`${tableFilterClass} w-28`} title="Statut">
                                 <option value="" className="text-slate-900">Statut</option>
                                 {STATUT_OPTIONS.map((s) => <option key={s.value} value={s.value} className="text-slate-900">{s.label}</option>)}
@@ -934,7 +934,7 @@ export default function ReglementFournisseurPage() {
                                 {months.map((m) => <option key={m.value} value={m.value} className="text-slate-900">{m.label}</option>)}
                             </select>
                             <button type="submit" className={toolbarBtnPrimary}>
-                                <Search className="w-4 h-4" />
+                                <Search className="w-3.5 h-3.5" />
                                 Rechercher
                             </button>
                             <button
@@ -1095,49 +1095,49 @@ export default function ReglementFournisseurPage() {
                     <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 text-sm font-semibold border border-emerald-100 dark:border-emerald-800">{successMsg}</div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                    <button type="submit" disabled={saving} className="btn-primary">
-                        <CheckCircle2 className="w-4 h-4" />
-                        {saving ? 'Validation...' : 'Valider'}
-                    </button>
-                    <button type="button" onClick={closeForm} className="btn-danger">
-                        <XCircle className="w-4 h-4" />
-                        Fermer
-                    </button>
-                    {!editingId && (
-                        <button type="button" onClick={openImportModal} className="btn-secondary">
-                            <Download className="w-4 h-4" />
-                            Importer Régl
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button type="submit" disabled={saving} className="btn-primary">
+                            <CheckCircle2 className="w-4 h-4" />
+                            {saving ? 'Validation...' : 'Valider'}
                         </button>
-                    )}
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 ml-1">
-                        {editingId ? `Modifier ${meta.next_ref}` : 'Nouveau Règlement'}
-                    </span>
+                        <button type="button" onClick={closeForm} className="btn-danger">
+                            <XCircle className="w-4 h-4" />
+                            Fermer
+                        </button>
+                        {!editingId && (
+                            <button type="button" onClick={openImportModal} className="btn-secondary">
+                                <Download className="w-4 h-4" />
+                                Importer Régl
+                            </button>
+                        )}
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            {editingId ? `Modifier ${meta.next_ref}` : 'Nouveau Règlement'}
+                        </span>
+                    </div>
 
-                    <div className="w-full sm:w-auto sm:ml-auto grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-                        <div className="relative overflow-hidden min-w-0 sm:min-w-[150px] rounded-xl sm:rounded-2xl bg-gradient-to-br from-red-500 via-rose-600 to-red-800 shadow-lg shadow-red-500/25 border border-white/10">
-                            <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                            <div className="relative flex items-center gap-3 px-2.5 py-2 sm:px-4 sm:py-3">
-                                <div className="hidden sm:block p-2 rounded-xl bg-white/20 backdrop-blur-sm text-white shrink-0">
-                                    <Receipt className="w-4 h-4" strokeWidth={2.2} />
+                    <div className="grid grid-cols-2 gap-2 sm:w-auto sm:min-w-[17rem]">
+                        <div className="relative overflow-hidden min-w-0 rounded-xl bg-gradient-to-br from-red-500 via-rose-600 to-red-800 shadow-md shadow-red-500/20 border border-white/10">
+                            <div className="relative flex items-center gap-2 px-2.5 py-2">
+                                <div className="hidden sm:flex p-1.5 rounded-lg bg-white/20 text-white shrink-0">
+                                    <Receipt className="w-3.5 h-3.5" strokeWidth={2.2} />
                                 </div>
                                 <div className="text-right min-w-0 flex-1">
-                                    <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-[0.14em] text-white/80">Total TTC</p>
-                                    <p className="text-xs sm:text-lg font-bold tabular-nums leading-tight truncate text-white tracking-tight">
+                                    <p className="text-[9px] font-bold uppercase tracking-wider text-white/80">Total TTC</p>
+                                    <p className="text-sm font-bold tabular-nums leading-tight truncate text-white">
                                         {formatMontant(selectedTotals.total_ttc)}
                                     </p>
                                 </div>
                             </div>
                         </div>
-                        <div className="relative overflow-hidden min-w-0 sm:min-w-[150px] rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 shadow-lg shadow-amber-500/30 border border-white/10">
-                            <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-white/15 blur-xl pointer-events-none" />
-                            <div className="relative flex items-center gap-3 px-2.5 py-2 sm:px-4 sm:py-3">
-                                <div className="hidden sm:block p-2 rounded-xl bg-white/25 backdrop-blur-sm text-amber-950 shrink-0">
-                                    <Scale className="w-4 h-4" strokeWidth={2.2} />
+                        <div className="relative overflow-hidden min-w-0 rounded-xl bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 shadow-md shadow-amber-500/25 border border-white/10">
+                            <div className="relative flex items-center gap-2 px-2.5 py-2">
+                                <div className="hidden sm:flex p-1.5 rounded-lg bg-white/25 text-amber-950 shrink-0">
+                                    <Scale className="w-3.5 h-3.5" strokeWidth={2.2} />
                                 </div>
                                 <div className="text-right min-w-0 flex-1">
-                                    <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-[0.14em] text-amber-950/70">Solde TTC</p>
-                                    <p className="text-xs sm:text-lg font-bold tabular-nums leading-tight truncate text-amber-950 tracking-tight">
+                                    <p className="text-[9px] font-bold uppercase tracking-wider text-amber-950/70">Solde TTC</p>
+                                    <p className="text-sm font-bold tabular-nums leading-tight truncate text-amber-950">
                                         {formatMontant(selectedTotals.solde_ttc)}
                                     </p>
                                 </div>

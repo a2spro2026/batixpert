@@ -42,6 +42,7 @@ import {
     TrendingUp,
     FileText,
     Warehouse,
+    BarChart3,
 } from 'lucide-react';
 
 export const navigation = [
@@ -51,6 +52,11 @@ export const navigation = [
         icon: LayoutDashboard,
         perm: 'nav.dashboard',
         to: '/',
+        // Enfants pour Autorisations ; Fréquentation est aussi affichée sous le bouton Tableau de bord.
+        children: [
+            { to: '/', label: 'Tableau de Bord', icon: LayoutDashboard, perm: 'nav.dashboard' },
+            { to: '/interaction/frequentation', label: 'Fréquentation', icon: BarChart3, perm: 'nav.interaction.frequentation' },
+        ],
     },
     {
         id: 'fournisseurs',

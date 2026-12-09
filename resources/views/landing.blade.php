@@ -605,6 +605,58 @@
 
 <script>
 (function () {
+    // Compteurs Interaction (visite 1× / onglet / jour ; page vue à chaque chargement).
+    // Compte pro : jamais compté (flag persistant bx_staff + token session).
+    function isStaffBrowser() {
+        try {
+            if (localStorage.getItem('bx_staff') === '1') return true;
+            if (sessionStorage.getItem('batixpert_token')) {
+                // Session ERP ouverte dans cet onglet = staff (sauf portail client).
+                try {
+                    var u = JSON.parse(sessionStorage.getItem('batixpert_user') || 'null');
+                    if (u && u.is_client_portal) return false;
+                } catch (e2) {}
+                return true;
+            }
+            return false;
+        } catch (e) { return false; }
+    }
+    function track(event) {
+        if (isStaffBrowser()) return;
+        try {
+            var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+            var token = null;
+            try { token = sessionStorage.getItem('batixpert_token'); } catch (e3) {}
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            fetch('/api/public/site-stats', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ event: event }),
+                keepalive: true
+            }).catch(function () {});
+        } catch (e) {}
+    }
+    // Si une session pro est ouverte, figer le flag pour les prochaines visites.
+    try {
+        if (sessionStorage.getItem('batixpert_token')) {
+            var su = JSON.parse(sessionStorage.getItem('batixpert_user') || 'null');
+            if (!(su && su.is_client_portal)) {
+                localStorage.setItem('bx_staff', '1');
+            }
+        }
+    } catch (e0) {}
+
+    if (!isStaffBrowser()) {
+        track('pageview');
+        try {
+            var visitKey = 'bx_visit_' + new Date().toISOString().slice(0, 10);
+            if (!sessionStorage.getItem(visitKey)) {
+                sessionStorage.setItem(visitKey, '1');
+                track('visit');
+            }
+        } catch (e) { track('visit'); }
+    }
+
     var bar = document.getElementById('topbar');
     var burger = document.getElementById('burger');
     var mmenu = document.getElementById('mobileMenu');
@@ -652,6 +704,7 @@
 
     function open(e) {
         if (e) e.preventDefault();
+        track('contact');
         lastFocus = document.activeElement;
         closeLogin();
         dialog.classList.remove('done');
@@ -670,6 +723,7 @@
 
     function openLogin(e) {
         if (e) e.preventDefault();
+        track('espace_pro');
         if (sessionStorage.getItem('batixpert_token')) {
             window.location.href = '/app';
             return;
@@ -745,6 +799,9 @@
                 sessionStorage.setItem('batixpert_token', r.json.token);
                 sessionStorage.setItem('batixpert_user', JSON.stringify(r.json.user || {}));
                 sessionStorage.setItem('batixpert_statut', data.statut);
+                if (!(r.json.user && r.json.user.is_client_portal)) {
+                    try { localStorage.setItem('bx_staff', '1'); } catch (e) {}
+                }
                 window.location.href = r.json.user && r.json.user.is_client_portal ? '/app/portal' : '/app';
                 return;
             }

@@ -42,9 +42,13 @@ export function AuthProvider({ children }) {
                     const merged = mergeUserWithStatut(r.data);
                     setUser(merged);
                     authStorage.set('batixpert_user', JSON.stringify(merged));
+                    if (!merged?.is_client_portal) {
+                        try { localStorage.setItem('bx_staff', '1'); } catch {}
+                    }
                 })
                 .catch(() => {
                     authStorage.clear();
+                    // bx_staff reste : ce navigateur a déjà été identifié comme pro.
                     setUser(null);
                 })
                 .finally(() => setLoading(false));
@@ -58,6 +62,10 @@ export function AuthProvider({ children }) {
         authStorage.set('batixpert_token', data.token);
         authStorage.set('batixpert_user', JSON.stringify(data.user));
         if (statut) authStorage.set('batixpert_statut', statut);
+        // Compte pro : ne pas compter les visites / clics sur le site vitrine.
+        if (!data.user?.is_client_portal) {
+            try { localStorage.setItem('bx_staff', '1'); } catch {}
+        }
         setUser(data.user);
         return data.user;
     };
@@ -66,6 +74,8 @@ export function AuthProvider({ children }) {
         try { await api.post('/logout'); } catch {}
         invalidateApiCache();
         authStorage.clear();
+        // On conserve bx_staff : le compte pro ne doit jamais être compté
+        // comme visiteur du site, même après déconnexion sur ce navigateur.
         setUser(null);
     };
 
