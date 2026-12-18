@@ -20,7 +20,27 @@ export function writeGateFlag(key, on) {
     }
 }
 
-/** Après déconnexion : réaffiche le splash, pas le panneau login. */
+export function tryNativeClose() {
+    try {
+        window.close();
+    } catch {
+        /* ignore */
+    }
+}
+
+/**
+ * Ferme l’app (retour bureau en PWA standalone si le système le permet).
+ * Fallback : écran « À bientôt » sur /app/.
+ */
+export function exitAppCompletely() {
+    writeGateFlag(SPLASH_KEY, true);
+    writeGateFlag(EXIT_KEY, true);
+    writeGateFlag(WELCOME_KEY, false);
+    tryNativeClose();
+    window.location.replace('/app/');
+}
+
+/** Après déconnexion soft : réaffiche le splash (sans quitter). */
 export function returnToAppSplash() {
     writeGateFlag(SPLASH_KEY, false);
     writeGateFlag(EXIT_KEY, false);

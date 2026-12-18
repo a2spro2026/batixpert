@@ -1,13 +1,5 @@
 import { useRef, useState } from 'react';
-import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, readGateFlag, writeGateFlag } from '../lib/appGate';
-
-function tryNativeClose() {
-    try {
-        window.close();
-    } catch {
-        /* ignore */
-    }
-}
+import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, readGateFlag, tryNativeClose, writeGateFlag } from '../lib/appGate';
 
 /**
  * Splash d'ouverture ERP (/app).

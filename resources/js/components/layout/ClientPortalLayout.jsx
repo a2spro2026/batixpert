@@ -5,7 +5,7 @@ import { PageFallback, prefetchRoute } from '../../routes/lazyPages';
 import { ClipboardList, Banknote, Scale, ScrollText, LogOut, Moon, Sun, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { returnToAppSplash } from '../../lib/appGate';
+import { exitAppCompletely } from '../../lib/appGate';
 import WelcomeGreeting from '../WelcomeGreeting';
 
 const tabs = [
@@ -76,7 +76,7 @@ export default function ClientPortalLayout() {
 
     const handleLogout = async () => {
         await logout();
-        returnToAppSplash();
+        exitAppCompletely();
     };
 
     return (

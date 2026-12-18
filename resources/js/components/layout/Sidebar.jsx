@@ -8,7 +8,7 @@ import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { SidebarBrand } from '../Logo';
 import { getPageTitle } from '../../lib/pageMeta';
 import { prefetchRoute } from '../../routes/lazyPages';
-import { returnToAppSplash } from '../../lib/appGate';
+import { exitAppCompletely } from '../../lib/appGate';
 
 const DEFAULT_OPEN_SECTIONS = new Set(['fournisseurs', 'clients']);
 
@@ -395,7 +395,7 @@ export default function Sidebar({ mobile, onClose }) {
     const handleLogout = async () => {
         await logout();
         onClose?.();
-        returnToAppSplash();
+        exitAppCompletely();
     };
 
     return (
