@@ -11,7 +11,8 @@ import {
 
 /**
  * Splash d'ouverture ERP (/app).
- * Fermer / exit → window.close() synchrone (comme avant), sans about:blank ni reload.
+ * Fermer / Se déconnecter → close au geste, écran exit (pas de retour Connect/Fermer).
+ * Si l’app est rouverte avec un vieux flag exit → splash utilisable.
  */
 export default function AppSplash({ children }) {
     const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
@@ -19,8 +20,10 @@ export default function AppSplash({ children }) {
     const [fading, setFading] = useState(false);
     const [showActions, setShowActions] = useState(false);
     const closed = useRef(false);
+    const exitThisSession = useRef(false);
 
     const enterExitMode = () => {
+        exitThisSession.current = true;
         writeGateFlag(SPLASH_KEY, true);
         writeGateFlag(EXIT_KEY, true);
         writeGateFlag(WELCOME_KEY, false);
@@ -28,37 +31,23 @@ export default function AppSplash({ children }) {
         setFading(true);
         setExited(true);
         setVisible(false);
-        window.setTimeout(tryNativeClose, 50);
-        window.setTimeout(tryNativeClose, 200);
-        // Si le système refuse la fermeture : ne pas rester bloqué sur écran bleu.
-        window.setTimeout(() => {
-            try {
-                if (document.visibilityState === 'hidden') return;
-            } catch {
-                /* ignore */
-            }
-            writeGateFlag(EXIT_KEY, false);
-            writeGateFlag(SPLASH_KEY, false);
-            setExited(false);
-            setVisible(true);
-            setShowActions(true);
-            setFading(false);
-            closed.current = false;
-        }, 700);
+        window.setTimeout(tryNativeClose, 40);
+        window.setTimeout(tryNativeClose, 160);
+        window.setTimeout(tryNativeClose, 400);
     };
 
     useEffect(() => {
         const onExit = () => enterExitMode();
         window.addEventListener(EXIT_EVENT, onExit);
         return () => window.removeEventListener(EXIT_EVENT, onExit);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Session déjà en mode exit (ex. déconnexion précédente) : retry close, sinon splash.
+    // Reliquat EXIT_KEY d’une session précédente : retenter close, sinon splash.
     useEffect(() => {
         if (!readGateFlag(EXIT_KEY)) return undefined;
         tryNativeClose();
         const t = window.setTimeout(() => {
+            if (exitThisSession.current) return;
             try {
                 if (document.visibilityState === 'hidden') return;
             } catch {
@@ -71,9 +60,20 @@ export default function AppSplash({ children }) {
             setShowActions(true);
             setFading(false);
             closed.current = false;
-        }, 700);
+        }, 600);
         return () => window.clearTimeout(t);
     }, []);
+
+    useEffect(() => {
+        if (!exited || !exitThisSession.current) return undefined;
+        tryNativeClose();
+        const a = window.setTimeout(tryNativeClose, 80);
+        const b = window.setTimeout(tryNativeClose, 250);
+        return () => {
+            window.clearTimeout(a);
+            window.clearTimeout(b);
+        };
+    }, [exited]);
 
     const revealActions = () => {
         if (closed.current || showActions) return;
@@ -91,7 +91,6 @@ export default function AppSplash({ children }) {
         window.setTimeout(() => {
             setVisible(false);
             setExited(false);
-            // PWA : login in-app. Navigateur : panneau Espace pro sur la vitrine.
             let standalone = false;
             try {
                 standalone =
@@ -108,11 +107,22 @@ export default function AppSplash({ children }) {
         e.stopPropagation();
         if (closed.current) return;
         closed.current = true;
+        tryNativeClose();
         enterExitMode();
     };
 
     if (exited) {
-        return <div className="fixed inset-0 z-[9999] bg-[#0a1024]" aria-hidden />;
+        return (
+            <div
+                className="fixed inset-0 z-[9999] bg-[#0a1024]"
+                role="presentation"
+                aria-label="Fermeture"
+                onClick={() => {
+                    tryNativeClose();
+                    window.setTimeout(tryNativeClose, 60);
+                }}
+            />
+        );
     }
 
     if (visible) {

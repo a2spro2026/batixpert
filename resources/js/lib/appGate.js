@@ -21,9 +21,18 @@ export function writeGateFlag(key, on) {
     }
 }
 
-/** Fermeture native — à appeler synchrone au clic. */
+/**
+ * Fermeture native — à appeler synchrone au clic utilisateur.
+ * open('' ,'_self')+close aide Chrome Android PWA ; pas de about:blank.
+ */
 export function tryNativeClose() {
     try {
+        window.close();
+    } catch {
+        /* ignore */
+    }
+    try {
+        window.open('', '_self');
         window.close();
     } catch {
         /* ignore */
@@ -31,9 +40,8 @@ export function tryNativeClose() {
 }
 
 /**
- * Fermer / Se déconnecter.
- * Pas de reload, pas de about:blank (ça laissait un écran bleu bloqué).
- * Signale à AppSplash d’afficher le mode exit + window.close().
+ * Se déconnecter / sortie ERP.
+ * Signale AppSplash (écran exit + close) — sans reload vers splash Connect/Fermer.
  */
 export function exitAppCompletely() {
     writeGateFlag(SPLASH_KEY, true);
