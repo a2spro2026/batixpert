@@ -10,6 +10,7 @@ import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { PageAccessContext, buildPageAccess } from '../../hooks/usePageAccess';
 import api from '../../lib/api';
+import WelcomeGreeting from '../WelcomeGreeting';
 
 const DashboardSection = lazy(() => import('../dashboard/DashboardSection'));
 
@@ -91,6 +92,7 @@ export default function Layout() {
 
     return (
         <div className="h-[100dvh] overflow-hidden overscroll-none bg-slate-50 dark:bg-slate-950 flex">
+            <WelcomeGreeting />
             {sidebarOpen && (
                 <>
                     <Sidebar />

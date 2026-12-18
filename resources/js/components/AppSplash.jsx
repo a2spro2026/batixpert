@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { EXIT_KEY, SPLASH_KEY, readGateFlag, writeGateFlag } from '../lib/appGate';
+import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, readGateFlag, writeGateFlag } from '../lib/appGate';
 
 function tryNativeClose() {
     try {
@@ -24,6 +24,7 @@ export default function AppSplash({ children }) {
         if (closed.current) return;
         closed.current = true;
         writeGateFlag(EXIT_KEY, false);
+        writeGateFlag(WELCOME_KEY, false);
         writeGateFlag(SPLASH_KEY, true);
         setFading(true);
         window.setTimeout(() => {
