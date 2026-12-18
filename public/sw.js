@@ -1,5 +1,5 @@
 /* BatiXpert PWA — cache léger (shell / icônes / splash). API en réseau. */
-const CACHE = 'batixpert-static-v3';
+const CACHE = 'batixpert-static-v4';
 const PRECACHE = [
     '/manifest.json',
     '/favicon.ico',

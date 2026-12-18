@@ -5,60 +5,46 @@ import {
     SPLASH_KEY,
     WELCOME_KEY,
     isStandalonePwa,
-    leaveAppNow,
-    readGateFlag,
     tryNativeClose,
     writeGateFlag,
+    readGateFlag,
 } from '../lib/appGate';
 
 /**
  * Splash d'ouverture ERP (/app).
- * Fermer → leaveAppNow() au geste (close + intent HOME Android).
+ * Fermer = window.close() au geste, SANS écran noir.
+ * Si Android refuse la fermeture → les boutons restent (pas d’écran vide).
  */
 export default function AppSplash({ children }) {
     const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
-    const [exited, setExited] = useState(() => readGateFlag(EXIT_KEY));
     const [fading, setFading] = useState(false);
     const [showActions, setShowActions] = useState(false);
     const closed = useRef(false);
-    const exitThisSession = useRef(false);
 
-    const enterExitMode = () => {
-        exitThisSession.current = true;
-        writeGateFlag(SPLASH_KEY, true);
-        writeGateFlag(EXIT_KEY, true);
-        writeGateFlag(WELCOME_KEY, false);
-        setFading(true);
-        setExited(true);
-        setVisible(false);
-    };
-
+    // Se déconnecter depuis l’ERP : tenter close ; sinon réafficher splash.
     useEffect(() => {
-        const onExit = () => enterExitMode();
+        const onExit = () => {
+            tryNativeClose();
+            writeGateFlag(EXIT_KEY, false);
+            writeGateFlag(SPLASH_KEY, false);
+            writeGateFlag(WELCOME_KEY, false);
+            setFading(false);
+            setVisible(true);
+            setShowActions(true);
+            closed.current = false;
+            window.setTimeout(tryNativeClose, 30);
+        };
         window.addEventListener(EXIT_EVENT, onExit);
         return () => window.removeEventListener(EXIT_EVENT, onExit);
     }, []);
 
-    // Vieux flag exit (réouverture app) → splash utilisable.
+    // Nettoyage éventuel d’un vieux flag exit → splash utilisable.
     useEffect(() => {
-        if (!readGateFlag(EXIT_KEY)) return undefined;
-        tryNativeClose();
-        const t = window.setTimeout(() => {
-            if (exitThisSession.current) return;
-            try {
-                if (document.visibilityState === 'hidden') return;
-            } catch {
-                /* ignore */
-            }
-            writeGateFlag(EXIT_KEY, false);
-            writeGateFlag(SPLASH_KEY, false);
-            setExited(false);
-            setVisible(true);
-            setShowActions(true);
-            setFading(false);
-            closed.current = false;
-        }, 500);
-        return () => window.clearTimeout(t);
+        if (!readGateFlag(EXIT_KEY)) return;
+        writeGateFlag(EXIT_KEY, false);
+        writeGateFlag(SPLASH_KEY, false);
+        setVisible(true);
+        setShowActions(true);
     }, []);
 
     const revealActions = () => {
@@ -76,40 +62,33 @@ export default function AppSplash({ children }) {
         setFading(true);
         window.setTimeout(() => {
             setVisible(false);
-            setExited(false);
             window.location.assign(isStandalonePwa() ? '/app/login' : '/?login=1');
-        }, 320);
-    };
-
-    const onClosePointer = (e) => {
-        e.stopPropagation();
-        // pointerdown = geste utilisateur encore « frais » sur Android
-        leaveAppNow();
+        }, 280);
     };
 
     const onClose = (e) => {
         e.stopPropagation();
         e.preventDefault();
-        if (closed.current) return;
+        // Close IMMÉDIAT au geste — rien d’autre avant.
+        tryNativeClose();
+        writeGateFlag(SPLASH_KEY, true);
+        writeGateFlag(EXIT_KEY, false);
+        writeGateFlag(WELCOME_KEY, false);
+        // Léger fade, mais si on est encore là → réafficher les boutons (pas d’écran vide).
+        setFading(true);
         closed.current = true;
-        leaveAppNow();
-        enterExitMode();
+        window.setTimeout(() => {
+            tryNativeClose();
+            try {
+                if (document.visibilityState === 'hidden') return;
+            } catch {
+                /* ignore */
+            }
+            setFading(false);
+            setShowActions(true);
+            closed.current = false;
+        }, 350);
     };
-
-    if (exited) {
-        return (
-            <div
-                className="fixed inset-0 z-[9999] bg-[#0a1024]"
-                role="presentation"
-                aria-label="Fermeture"
-                onPointerDown={(e) => {
-                    e.preventDefault();
-                    leaveAppNow();
-                }}
-                onClick={() => leaveAppNow()}
-            />
-        );
-    }
 
     if (visible) {
         return (
@@ -174,7 +153,6 @@ export default function AppSplash({ children }) {
                         </button>
                         <button
                             type="button"
-                            onPointerDown={onClosePointer}
                             onClick={onClose}
                             tabIndex={showActions ? 0 : -1}
                             className="w-full rounded-xl border border-white/40 bg-slate-950/70 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-slate-900/80 active:scale-[0.98]"

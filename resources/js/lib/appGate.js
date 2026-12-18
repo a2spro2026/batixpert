@@ -32,7 +32,11 @@ export function isStandalonePwa() {
     }
 }
 
-/** Simple window.close — synchrone au geste. */
+/**
+ * Fermeture native uniquement — synchrone au clic.
+ * Pas d’intent Android, pas de about:blank, pas de open('' ,'_self')
+ * (ces hacks laissaient un écran vide sans bureau).
+ */
 export function tryNativeClose() {
     try {
         window.close();
@@ -41,46 +45,18 @@ export function tryNativeClose() {
     }
 }
 
-/**
- * Quitter l’app tout de suite (Fermer / Se déconnecter).
- * À appeler en synchrone dans le handler du clic / pointerdown.
- *
- * 1) window.close() (PWA Chrome)
- * 2) Android standalone : intent HOME → écran d’accueil
- *    (Chrome refuse souvent close() après navigation dans l’ERP)
- */
+/** Alias : même chose (fermeture pure). */
 export function leaveAppNow() {
     tryNativeClose();
-
-    if (!isStandalonePwa()) return;
-
-    const ua = navigator.userAgent || '';
-    if (!/Android/i.test(ua)) return;
-
-    // Intent Android : revenir au lanceur (home), sans about:blank.
-    const intent =
-        'intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.HOME;end';
-    try {
-        const a = document.createElement('a');
-        a.setAttribute('href', intent);
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-    } catch {
-        /* ignore */
-    }
-    try {
-        window.location.replace(intent);
-    } catch {
-        /* ignore */
-    }
 }
 
-/** Signale l’UI d’exit + close (après leaveAppNow sur le geste). */
+/**
+ * Après Se déconnecter : purge + événement.
+ * Pas d’écran noir bloquant — AppSplash décide (close ou splash).
+ */
 export function exitAppCompletely() {
-    writeGateFlag(SPLASH_KEY, true);
-    writeGateFlag(EXIT_KEY, true);
+    writeGateFlag(SPLASH_KEY, false);
+    writeGateFlag(EXIT_KEY, false);
     writeGateFlag(WELCOME_KEY, false);
     tryNativeClose();
     try {
@@ -100,7 +76,6 @@ export function clearAuthSessionLocal() {
     }
 }
 
-/** Après déconnexion soft : réaffiche le splash (sans quitter). */
 export function returnToAppSplash() {
     writeGateFlag(SPLASH_KEY, false);
     writeGateFlag(EXIT_KEY, false);
