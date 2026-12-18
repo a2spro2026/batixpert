@@ -6,6 +6,7 @@ import { downloadPdf, openPrintPreview } from '../lib/printDocument';
 import { useAuth } from '../contexts/AuthContext';
 import { useWorkspaceOptional } from '../contexts/WorkspaceContext';
 import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import TableChrome, { tableFilterClass, toolbarBtnPrimary, toolbarBtnSecondary, toolbarBtnGhost } from '../components/TableChrome';
 
 const emptyFilters = {
@@ -447,7 +448,70 @@ export default function SupplierReliquatPage() {
                     </>
                 )}
             >
-                <div className="flex-1 min-h-0 overflow-auto">
+                <div className="lg:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+                    {!loading && rows.length > 0 && (
+                        <div className="mx-2.5 mt-2.5 mb-1 rounded-2xl border border-orange-200/70 dark:border-orange-800/50 bg-orange-50/80 dark:bg-orange-950/20 px-3 py-2.5">
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-orange-700 dark:text-orange-300">Totaux</p>
+                                <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                    Tout
+                                    <input
+                                        type="checkbox"
+                                        checked={allChecked}
+                                        disabled={loading || rows.length === 0}
+                                        onChange={toggleAll}
+                                        className="w-4 h-4 accent-orange-500 cursor-pointer"
+                                    />
+                                </label>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5">
+                                <div className="rounded-xl bg-white/80 dark:bg-slate-900/60 px-2 py-1.5 text-center">
+                                    <p className="text-[9px] font-bold uppercase text-slate-400">BA</p>
+                                    <p className="text-[12px] font-bold tabular-nums text-red-600 dark:text-red-400">{formatMontant(totals.total_montant_bon)}</p>
+                                </div>
+                                <div className="rounded-xl bg-white/80 dark:bg-slate-900/60 px-2 py-1.5 text-center">
+                                    <p className="text-[9px] font-bold uppercase text-slate-400">Rég</p>
+                                    <p className="text-[12px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{formatMontant(totals.total_reg)}</p>
+                                </div>
+                                <div className="rounded-xl bg-white/80 dark:bg-slate-900/60 px-2 py-1.5 text-center">
+                                    <p className="text-[9px] font-bold uppercase text-slate-400">Reliquat</p>
+                                    <p className="text-[12px] font-extrabold tabular-nums text-orange-500 dark:text-orange-400">{formatMontant(totals.total_reliquat)}</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    <MobileCardList loading={loading} empty="Aucun reliquat pour ces critères">
+                        {rows.map((row) => (
+                            <MobileRecordCard
+                                key={rowKey(row)}
+                                title={row.fournisseur || '—'}
+                                subtitle={row.client || '—'}
+                                onOpen={() => openReleveDetail(row)}
+                                metrics={[
+                                    { label: 'Total BA', value: formatMontant(row.total_ba), className: 'text-red-600 dark:text-red-400' },
+                                    { label: 'Total Rég', value: formatMontant(row.total_reg), className: 'text-emerald-600 dark:text-emerald-400' },
+                                    { label: 'Reliquat', value: formatMontant(row.reliquat), className: 'text-orange-500 dark:text-orange-400' },
+                                ]}
+                                fields={[
+                                    { label: 'ID Frns', value: row.supplier_id ?? '—' },
+                                    { label: 'ID Client', value: row.client_id ?? '—', full: true },
+                                ]}
+                                footer={(
+                                    <label className="flex items-center justify-between gap-3" onClick={(e) => e.stopPropagation()}>
+                                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Impression</span>
+                                        <input
+                                            type="checkbox"
+                                            checked={selected.has(rowKey(row))}
+                                            onChange={() => toggleRow(row)}
+                                            className="w-5 h-5 accent-orange-500 cursor-pointer"
+                                        />
+                                    </label>
+                                )}
+                            />
+                        ))}
+                    </MobileCardList>
+                </div>
+                <div className="hidden lg:block flex-1 min-h-0 overflow-auto">
                     <table className="w-full text-sm min-w-[900px]">
                         <thead className="sticky top-0 z-10">
                             <tr className="bg-slate-100 dark:bg-slate-800 border-b-2 border-slate-300 dark:border-slate-600">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BarChart3, ChevronDown, LogOut, Plus } from 'lucide-react';
 import { navigation } from '../../config/navigation';
@@ -8,6 +8,7 @@ import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { SidebarBrand } from '../Logo';
 import { getPageTitle } from '../../lib/pageMeta';
 import { prefetchRoute } from '../../routes/lazyPages';
+import { returnToAppSplash } from '../../lib/appGate';
 
 const DEFAULT_OPEN_SECTIONS = new Set(['fournisseurs', 'clients']);
 
@@ -372,7 +373,6 @@ function NavGroup({ group, onClose, index, can }) {
 
 export default function Sidebar({ mobile, onClose }) {
     const { can, logout } = useAuth();
-    const navigate = useNavigate();
     const { pathname } = useLocation();
     const pageTitle = getPageTitle(pathname);
     const visibleNav = navigation
@@ -395,7 +395,7 @@ export default function Sidebar({ mobile, onClose }) {
     const handleLogout = async () => {
         await logout();
         onClose?.();
-        navigate('/login');
+        returnToAppSplash();
     };
 
     return (

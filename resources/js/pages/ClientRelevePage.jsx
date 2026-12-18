@@ -408,19 +408,20 @@ export default function ClientRelevePage() {
                                 return (
                                     <div
                                         key={`month-${entry.key}-${idx}`}
-                                        className="px-3 py-2 rounded-lg bg-brand-navy text-white text-[11px] font-bold uppercase tracking-wide"
+                                        className="px-3 py-2 rounded-xl bg-gradient-to-r from-brand-navy via-blue-800 to-blue-900 text-white text-[11px] font-bold uppercase tracking-wide shadow-sm"
                                     >
                                         {entry.label}
                                     </div>
                                 );
                             }
                             const row = entry.row;
-                            const flags = [
-                                row.paye ? 'Payé' : null,
-                                row.devalide ? 'Dévalidé' : null,
-                                row.impaye ? 'Impayé' : null,
-                                row.reporte ? 'Reporté' : null,
-                            ].filter(Boolean).join(' · ');
+                            const statusChips = [
+                                row.paye ? { label: 'Payé', tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' } : null,
+                                row.devalide ? { label: 'Dévalidé', tone: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300' } : null,
+                                row.impaye ? { label: 'Impayé', tone: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' } : null,
+                                row.reporte ? { label: 'Reporté', tone: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' } : null,
+                            ].filter(Boolean);
+                            const meta = [row.ville_liv, row.type_reg, row.numero_reg].filter(Boolean).join(' · ');
                             return (
                                 <MobileRecordCard
                                     key={`${row.operation}-${row.numero_bn}-${idx}`}
@@ -435,19 +436,31 @@ export default function ClientRelevePage() {
                                             {row.operation || '—'}
                                         </span>
                                     )}
+                                    metrics={[
+                                        { label: 'Débit', value: formatMontant(row.debit), className: 'text-rose-700 dark:text-rose-400' },
+                                        { label: 'Crédit', value: formatMontant(row.credit), className: 'text-emerald-700 dark:text-emerald-400' },
+                                        {
+                                            label: 'Solde',
+                                            value: (Number(row.solde) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                                            className: 'text-brand-navy dark:text-orange-400',
+                                        },
+                                    ]}
                                     fields={[
                                         { label: 'Date', value: row.date || '—' },
-                                        { label: 'Ville liv.', value: row.ville_liv || '—' },
                                         { label: 'Qté', value: formatQty(row.qte) },
-                                        { label: 'Débit', value: formatMontant(row.debit), className: 'font-semibold text-rose-700 dark:text-rose-400', wrap: true },
-                                        { label: 'Crédit', value: formatMontant(row.credit), className: 'font-semibold text-emerald-700 dark:text-emerald-400', wrap: true },
-                                        { label: 'Solde', value: (Number(row.solde) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), className: 'font-bold text-brand-navy dark:text-orange-400', wrap: true },
-                                        { label: 'Type rég.', value: row.type_reg || '—' },
-                                        { label: 'N° rég.', value: row.numero_reg || '—' },
-                                        { label: 'Nom tiré', value: row.nom_tire || '—', wrap: true },
-                                        { label: 'Date encaiss.', value: row.date_encaiss || '—' },
-                                        ...(flags ? [{ label: 'Statut', value: flags, wrap: true }] : []),
+                                        { label: 'Encaiss.', value: row.date_encaiss || '—' },
+                                        ...(meta ? [{ label: 'Livraison · Rég.', value: meta, full: true, wrap: true }] : []),
+                                        ...(row.nom_tire ? [{ label: 'Nom tiré', value: row.nom_tire, full: true, wrap: true }] : []),
                                     ]}
+                                    footer={statusChips.length ? (
+                                        <div className="flex flex-wrap gap-1">
+                                            {statusChips.map((chip) => (
+                                                <span key={chip.label} className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${chip.tone}`}>
+                                                    {chip.label}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    ) : null}
                                 />
                             );
                         })}

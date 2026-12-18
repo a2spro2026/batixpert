@@ -4,6 +4,7 @@ import { Printer, RefreshCw, Search, Scale, Wallet, Receipt, X } from 'lucide-re
 import api from '../lib/api';
 import { printBalance } from '../lib/printBalance';
 import { ReliquatCell } from './clients/clientAmountUtils';
+import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
 import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnGhost } from '../components/TableChrome';
 
@@ -63,54 +64,84 @@ function ClientDetailModal({ open, supplierName, rows, loading, onClose }) {
                 </div>
 
                 <div className="overflow-auto min-h-0 flex-1">
-                    <table className="w-full text-sm min-w-[760px]">
-                        <thead className="sticky top-0 z-10">
-                            <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                                {detailColumns.map((h) => (
-                                    <th
-                                        key={h}
-                                        className="px-4 py-3 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300 whitespace-nowrap text-center"
-                                    >
-                                        {h}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {loading ? (
-                                [...Array(4)].map((_, i) => (
-                                    <tr key={i}>
-                                        {detailColumns.map((__, j) => (
-                                            <td key={j} className="px-4 py-3 text-center">
-                                                <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto max-w-[80px]" />
-                                            </td>
-                                        ))}
-                                    </tr>
-                                ))
-                            ) : rows.length ? (
-                                rows.map((row, idx) => (
-                                    <tr key={`${row.client}-${idx}`} className="hover:bg-orange-50/40 dark:hover:bg-slate-800/40">
-                                        <td className="px-4 py-2.5 text-center font-medium text-slate-800 dark:text-white">{row.fournisseur || '—'}</td>
-                                        <td className="px-4 py-2.5 text-center text-slate-700 dark:text-slate-200">{row.client || '—'}</td>
-                                        <td className="px-4 py-2.5 text-center font-semibold tabular-nums text-brand-navy dark:text-orange-400">{formatMontant(row.montant)}</td>
-                                        <td className="px-4 py-2.5 text-center tabular-nums text-emerald-700 dark:text-emerald-300">{formatMontant(row.montant_paye)}</td>
-                                        <td className="px-4 py-2.5 text-center">
-                                            <SoldeFournisseurCell value={row.solde} />
-                                        </td>
-                                        <td className="px-4 py-2.5 text-center">
-                                            <ReliquatCell value={row.reliquat} />
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan={detailColumns.length} className="px-4 py-12 text-center text-slate-400">
-                                        Aucun bon d&apos;achat pour ce fournisseur
-                                    </td>
+                    <div className="lg:hidden">
+                        <MobileCardList loading={loading} empty="Aucun bon d'achat pour ce fournisseur">
+                            {rows.map((row, idx) => (
+                                <MobileRecordCard
+                                    key={`${row.client}-${idx}`}
+                                    title={row.client || '—'}
+                                    subtitle={row.fournisseur || supplierName || '—'}
+                                    metrics={[
+                                        { label: 'Montant', value: formatMontant(row.montant), className: 'text-brand-navy dark:text-orange-400' },
+                                        { label: 'Payé', value: formatMontant(row.montant_paye), className: 'text-emerald-700 dark:text-emerald-300' },
+                                        {
+                                            label: 'Solde',
+                                            value: Number(row.solde) > 0 ? formatMontant(row.solde) : '—',
+                                            className: Number(row.solde) > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400',
+                                        },
+                                    ]}
+                                    fields={[
+                                        {
+                                            label: 'Reliquat',
+                                            value: Number(row.reliquat) > 0 ? formatMontant(row.reliquat) : '—',
+                                            className: Number(row.reliquat) > 0 ? 'font-bold text-amber-600 dark:text-yellow-400' : 'text-slate-400',
+                                            full: true,
+                                        },
+                                    ]}
+                                />
+                            ))}
+                        </MobileCardList>
+                    </div>
+                    <div className="hidden lg:block min-w-0 overflow-x-auto">
+                        <table className="w-full text-sm min-w-[760px]">
+                            <thead className="sticky top-0 z-10">
+                                <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                                    {detailColumns.map((h) => (
+                                        <th
+                                            key={h}
+                                            className="px-4 py-3 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300 whitespace-nowrap text-center"
+                                        >
+                                            {h}
+                                        </th>
+                                    ))}
                                 </tr>
-                            )}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {loading ? (
+                                    [...Array(4)].map((_, i) => (
+                                        <tr key={i}>
+                                            {detailColumns.map((__, j) => (
+                                                <td key={j} className="px-4 py-3 text-center">
+                                                    <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto max-w-[80px]" />
+                                                </td>
+                                            ))}
+                                        </tr>
+                                    ))
+                                ) : rows.length ? (
+                                    rows.map((row, idx) => (
+                                        <tr key={`${row.client}-${idx}`} className="hover:bg-orange-50/40 dark:hover:bg-slate-800/40">
+                                            <td className="px-4 py-2.5 text-center font-medium text-slate-800 dark:text-white">{row.fournisseur || '—'}</td>
+                                            <td className="px-4 py-2.5 text-center text-slate-700 dark:text-slate-200">{row.client || '—'}</td>
+                                            <td className="px-4 py-2.5 text-center font-semibold tabular-nums text-brand-navy dark:text-orange-400">{formatMontant(row.montant)}</td>
+                                            <td className="px-4 py-2.5 text-center tabular-nums text-emerald-700 dark:text-emerald-300">{formatMontant(row.montant_paye)}</td>
+                                            <td className="px-4 py-2.5 text-center">
+                                                <SoldeFournisseurCell value={row.solde} />
+                                            </td>
+                                            <td className="px-4 py-2.5 text-center">
+                                                <ReliquatCell value={row.reliquat} />
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan={detailColumns.length} className="px-4 py-12 text-center text-slate-400">
+                                            Aucun bon d&apos;achat pour ce fournisseur
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div className="flex justify-end px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 shrink-0">
@@ -313,7 +344,36 @@ export default function SupplierBalancePage() {
                     </>
                 )}
             >
-                <div className="min-w-0 overflow-x-auto">
+                <div className="lg:hidden">
+                    <MobileCardList loading={loading} empty="Aucune donnée pour ces critères">
+                        {rows.map((row) => (
+                            <MobileRecordCard
+                                key={row.id}
+                                title={row.fournisseur || '—'}
+                                badge={<span className="text-[11px] font-medium text-slate-500 tabular-nums">{row.date || '—'}</span>}
+                                onOpen={() => openClientDetail(row)}
+                                metrics={[
+                                    { label: 'Achats', value: formatMontant(row.total_achats), className: 'text-brand-navy dark:text-orange-400' },
+                                    { label: 'Payé', value: formatMontant(row.montant_paye), className: 'text-emerald-700 dark:text-emerald-300' },
+                                    {
+                                        label: 'Solde',
+                                        value: Number(row.solde) > 0 ? formatMontant(row.solde) : '—',
+                                        className: Number(row.solde) > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400',
+                                    },
+                                ]}
+                                fields={[
+                                    {
+                                        label: 'Reliquat',
+                                        value: Number(row.reliquat) > 0 ? formatMontant(row.reliquat) : '—',
+                                        className: Number(row.reliquat) > 0 ? 'font-bold text-amber-600 dark:text-yellow-400' : 'text-slate-400',
+                                        full: true,
+                                    },
+                                ]}
+                            />
+                        ))}
+                    </MobileCardList>
+                </div>
+                <div className="hidden lg:block min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[800px]">
                         <thead>
                             <tr className="bg-gradient-to-r from-slate-100 via-slate-200/90 to-slate-100 dark:from-slate-800 dark:via-slate-700/80 dark:to-slate-800 border-b-2 border-slate-300 dark:border-slate-600">

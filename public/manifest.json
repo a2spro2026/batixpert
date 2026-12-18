@@ -1,15 +1,18 @@
 {
+    "id": "/app",
     "name": "BatiXpert",
     "short_name": "BatiXpert",
     "description": "BatiXpert — Pilotez en toute Sécurité",
-    "start_url": "/app",
+    "start_url": "/app/",
     "scope": "/",
     "display": "standalone",
+    "display_override": ["standalone", "minimal-ui"],
     "orientation": "any",
     "background_color": "#0F1B3A",
     "theme_color": "#0F1B3A",
     "lang": "fr",
     "categories": ["business", "productivity"],
+    "prefer_related_applications": false,
     "icons": [
         {
             "src": "/icons/icon-192.png",

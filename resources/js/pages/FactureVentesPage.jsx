@@ -3,6 +3,7 @@ import { Plus, X, RefreshCw, Receipt, Trash2, Package, Pencil, Banknote, Printer
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
 import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
+import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
 
 const PAY_METHODS = [
@@ -742,7 +743,46 @@ export default function FactureVentesPage() {
                         </>
                     )}
                 >
-                    <div className="overflow-x-auto">
+                    <div className="lg:hidden">
+                        <MobileCardList loading={loading} empty="Aucune facture de vente">
+                            {rows.map((row) => {
+                                const paid = row.status === 'payee' || (Number(row.solde) || 0) <= 0.009;
+                                return (
+                                    <MobileRecordCard
+                                        key={row.id}
+                                        className={paid ? 'border-emerald-300/70 dark:border-emerald-700/60' : ''}
+                                        title={row.reference || '—'}
+                                        subtitle={row.client_name || '—'}
+                                        badge={(
+                                            <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                                                paid
+                                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                                    : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                            }`}>
+                                                {paid ? 'Payée' : 'Ouverte'}
+                                            </span>
+                                        )}
+                                        metrics={[
+                                            { label: 'TTC', value: formatMontant(row.total_ttc), className: paid ? 'text-emerald-700 dark:text-emerald-300' : 'text-brand-navy dark:text-orange-400' },
+                                            { label: 'Compte', value: row.depot_label || '—', className: 'text-slate-700 dark:text-slate-200' },
+                                            { label: 'Type', value: row.invoice_type || '—', className: 'text-slate-700 dark:text-slate-200' },
+                                        ]}
+                                        fields={[
+                                            { label: 'Date', value: row.invoice_date || '—' },
+                                            { label: 'ICE', value: row.ice || '—', full: true },
+                                        ]}
+                                        actions={[
+                                            ...(visibility.canSaisir ? [{ label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => openEdit(row) }] : []),
+                                            ...(visibility.canSaisir && !paid ? [{ label: 'Payer', icon: Banknote, color: 'emerald', onClick: () => openPay(row) }] : []),
+                                            ...(visibility.canImprimer ? [{ label: 'Imprimer', icon: Printer, color: 'slate', onClick: () => setPrintRow(row) }] : []),
+                                            ...(visibility.canSupprimer ? [{ label: 'Supprimer', icon: Trash2, color: 'red', onClick: () => handleDelete(row) }] : []),
+                                        ]}
+                                    />
+                                );
+                            })}
+                        </MobileCardList>
+                    </div>
+                    <div className="hidden lg:block overflow-x-auto">
                         <table className="w-full text-sm min-w-[900px]">
                             <thead>
                                 <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">

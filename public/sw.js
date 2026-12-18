@@ -1,5 +1,5 @@
 /* BatiXpert PWA — cache léger (shell / icônes / splash). API en réseau. */
-const CACHE = 'batixpert-static-v1';
+const CACHE = 'batixpert-static-v2';
 const PRECACHE = [
     '/manifest.json',
     '/favicon.ico',
@@ -9,6 +9,7 @@ const PRECACHE = [
     '/icons/icon-512-maskable.png',
     '/icons/apple-touch-icon.png',
     '/icons/splash-still.jpg',
+    '/icons/splash-bg-chantier.jpg',
     '/icons/batixpert-app-open.mp4',
 ];
 
@@ -79,7 +80,7 @@ self.addEventListener('fetch', (event) => {
     // Navigation SPA : réseau, repli éventuel cache document
     if (req.mode === 'navigate') {
         event.respondWith(
-            fetch(req).catch(() => caches.match('/app') || caches.match(req)),
+            fetch(req).catch(() => caches.match('/app/') || caches.match('/app') || caches.match(req)),
         );
     }
 });

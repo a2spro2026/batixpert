@@ -5,6 +5,7 @@ import {
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
 import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
+import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import TableChrome, { TableKpiChip, toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
 import AccessGate from '../components/AccessGate';
 
@@ -650,7 +651,40 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                     </>
                 )}
             >
-                <div className="min-w-0 overflow-x-auto">
+                <div className="lg:hidden">
+                    <MobileCardList loading={loading} empty="Aucune facture enregistrée">
+                        {rows.map((row) => (
+                            <MobileRecordCard
+                                key={row.id}
+                                title={row.reference || '—'}
+                                subtitle={row.fournisseur || '—'}
+                                badge={<span className="text-[11px] font-medium text-slate-500 tabular-nums">{row.invoice_date || '—'}</span>}
+                                onOpen={() => setViewRow(row)}
+                                metrics={[
+                                    { label: 'HT', value: formatMontant(row.total_ht), className: 'text-slate-800 dark:text-white' },
+                                    { label: 'TVA', value: formatMontant(row.tva), className: 'text-slate-600 dark:text-slate-300' },
+                                    { label: 'TTC', value: formatMontant(row.total_ttc), className: 'text-brand-navy dark:text-orange-400' },
+                                ]}
+                                fields={[
+                                    { label: 'Destination', value: row.depot_label || '—' },
+                                    { label: 'Paiement', value: row.payment_mode || '—' },
+                                    { label: 'Photo', value: row.photo_url ? 'Oui' : '—' },
+                                ]}
+                                actions={[
+                                    { label: 'Voir', icon: Eye, color: 'blue', onClick: () => setViewRow(row) },
+                                    ...(row.photo_url ? [{ label: 'Photo', icon: Image, color: 'orange', onClick: () => setPhotoRow(row) }] : []),
+                                    ...(visibility.canSaisir ? [{ label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => openEdit(row) }] : []),
+                                    ...(visibility.canImprimer ? [
+                                        { label: 'Imprimer', icon: Printer, color: 'slate', onClick: () => openPrintable(row) },
+                                        { label: 'PDF', icon: FileText, color: 'orange', onClick: () => openPrintable(row) },
+                                    ] : []),
+                                    ...(visibility.canSupprimer ? [{ label: 'Supprimer', icon: Trash2, color: 'red', onClick: () => handleDelete(row) }] : []),
+                                ]}
+                            />
+                        ))}
+                    </MobileCardList>
+                </div>
+                <div className="hidden lg:block min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[1000px]">
                         <thead>
                             <tr className="bg-gradient-to-r from-slate-100 via-slate-200/90 to-slate-100 dark:from-slate-800 dark:via-slate-700/80 dark:to-slate-800 border-b-2 border-slate-300 dark:border-slate-600">

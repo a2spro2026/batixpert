@@ -4,6 +4,7 @@ import { Printer, RefreshCw, Search, Scale, Wallet, Receipt } from 'lucide-react
 import api from '../../lib/api';
 import { printBalance } from '../../lib/printBalance';
 import { ReliquatCell } from './clientAmountUtils';
+import MobileRecordCard, { MobileCardList } from '../../components/MobileRecordCard';
 import { PageVisibilityToggles, usePageVisibility } from '../../components/PageVisibility';
 import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnGhost } from '../../components/TableChrome';
 
@@ -201,7 +202,35 @@ export default function ClientBalancePage() {
                     </>
                 )}
             >
-                <div className="min-w-0 overflow-x-auto">
+                <div className="lg:hidden">
+                    <MobileCardList loading={loading} empty="Aucune donnée pour ces critères">
+                        {rows.map((row) => (
+                            <MobileRecordCard
+                                key={row.id}
+                                title={row.client || '—'}
+                                badge={<span className="text-[11px] font-medium text-slate-500 tabular-nums">{row.date || '—'}</span>}
+                                metrics={[
+                                    { label: 'Ventes', value: formatMontant(row.total_ventes), className: 'text-brand-navy dark:text-orange-400' },
+                                    { label: 'Payé', value: formatMontant(row.montant_paye), className: 'text-emerald-700 dark:text-emerald-300' },
+                                    {
+                                        label: 'Solde',
+                                        value: Number(row.solde) > 0 ? formatMontant(row.solde) : '—',
+                                        className: Number(row.solde) > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400',
+                                    },
+                                ]}
+                                fields={[
+                                    {
+                                        label: 'Reliquat',
+                                        value: Number(row.reliquat) > 0 ? formatMontant(row.reliquat) : '—',
+                                        className: Number(row.reliquat) > 0 ? 'font-bold text-amber-600 dark:text-yellow-400' : 'text-slate-400',
+                                        full: true,
+                                    },
+                                ]}
+                            />
+                        ))}
+                    </MobileCardList>
+                </div>
+                <div className="hidden lg:block min-w-0 overflow-x-auto">
                     <table className="w-full text-sm min-w-[800px]">
                         <thead>
                             <tr className="bg-gradient-to-r from-slate-100 via-slate-200/90 to-slate-100 dark:from-slate-800 dark:via-slate-700/80 dark:to-slate-800 border-b-2 border-slate-300 dark:border-slate-600">

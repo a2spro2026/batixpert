@@ -8,9 +8,17 @@
     <meta name="description" content="BatiXpert : fer à béton, ciment, agrégats, briques, fil d'attache et pointes… Matériaux de construction de qualité, marques reconnues, livraison sur chantier.">
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    <link rel="manifest" href="/manifest.json">
+    {{-- Pas de manifest ici : l’install PWA se fait depuis /app (sinon l’icône ouvre la vitrine). --}}
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+    <script>
+        (function () {
+            var standalone = window.matchMedia('(display-mode: standalone)').matches
+                || window.navigator.standalone === true;
+            if (standalone) {
+                location.replace('/app/');
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap">
     <style>
         :root {

@@ -777,11 +777,13 @@ export default function ReglementClientPage() {
                                         subtitle={row.client || '—'}
                                         badge={<span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{row.payment_date}</span>}
                                         onOpen={() => setViewRow(row)}
+                                        metrics={[
+                                            { label: 'Montant', value: formatMontant(row.montant), className: 'text-brand-navy dark:text-blue-300' },
+                                            { label: 'Type', value: row.reglement || '—', className: 'text-slate-700 dark:text-slate-200' },
+                                            { label: 'Décaiss.', value: row.date_decaissement || '—', className: 'text-slate-700 dark:text-slate-200' },
+                                        ]}
                                         fields={[
-                                            { label: 'Montant', value: formatMontant(row.montant), className: 'font-bold text-brand-navy dark:text-blue-300' },
-                                            { label: 'Type', value: row.reglement || '—' },
                                             { label: 'N° · Bnq', value: [row.numero, row.banque].filter(Boolean).join(' · ') || '—' },
-                                            { label: 'Date décaiss', value: row.date_decaissement || '—' },
                                             { label: 'Nom de tiré', value: row.nom_tire || '—' },
                                             {
                                                 label: 'Trésorerie',
@@ -893,15 +895,15 @@ export default function ReglementClientPage() {
                 )}
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <button type="submit" disabled={saving} className="btn-primary">
+                    <button type="submit" disabled={saving} className="btn-primary flex-1 sm:flex-none justify-center">
                         <CheckCircle2 className="w-4 h-4" />
                         {saving ? 'Validation...' : 'Valider'}
                     </button>
-                    <button type="button" onClick={closeForm} className="btn-danger">
+                    <button type="button" onClick={closeForm} className="btn-danger flex-1 sm:flex-none justify-center">
                         <XCircle className="w-4 h-4" />
                         Fermer
                     </button>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 ml-1">
+                    <span className="w-full sm:w-auto text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         {editingId ? `Modifier ${meta.next_ref}` : 'Nouveau Règlement'}
                     </span>
 
@@ -1086,11 +1088,13 @@ export default function ReglementClientPage() {
                                                 </span>
                                             )}
                                             onOpen={() => toggleSelect(row.id)}
+                                            metrics={[
+                                                { label: 'Bon', value: formatMontant(row.montant_bon), className: 'text-brand-navy dark:text-orange-400' },
+                                                { label: 'Payé', value: formatMontant(shown.montant_paye), className: 'text-emerald-600 dark:text-emerald-400' },
+                                                { label: 'Solde', value: formatMontant(shown.solde), className: Number(shown.solde) !== 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400' },
+                                            ]}
                                             fields={[
-                                                { label: 'Date', value: row.order_date },
-                                                { label: 'Montant bon', value: formatMontant(row.montant_bon), className: 'font-bold text-brand-navy dark:text-orange-400' },
-                                                { label: 'Payé', value: formatMontant(shown.montant_paye), className: 'font-semibold text-emerald-600 dark:text-emerald-400' },
-                                                { label: 'Solde', value: formatMontant(shown.solde), className: Number(shown.solde) !== 0 ? 'font-semibold text-red-600 dark:text-red-400' : '' },
+                                                { label: 'Date', value: row.order_date, full: true },
                                             ]}
                                             footer={(
                                                 <div className="flex flex-wrap gap-1">
