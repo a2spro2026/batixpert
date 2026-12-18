@@ -9,6 +9,7 @@ import Login from './pages/Login';
 import { firstAllowedPath } from './lib/access';
 import { guard } from './components/RequirePerm';
 import ClientPortalLayout from './components/layout/ClientPortalLayout';
+import AppSplash from './components/AppSplash';
 
 function AuthSpinner() {
     return (
@@ -159,11 +160,15 @@ export default function App() {
     return (
         <ThemeProvider>
             <AuthProvider>
-                <BrowserRouter basename="/app">
-                    <WorkspaceProvider>
-                        <AppRoutes />
-                    </WorkspaceProvider>
-                </BrowserRouter>
+                <AppSplash>
+                    <BrowserRouter basename="/app">
+                        <WorkspaceProvider>
+                            <Suspense fallback={<PageFallback />}>
+                                <AppRoutes />
+                            </Suspense>
+                        </WorkspaceProvider>
+                    </BrowserRouter>
+                </AppSplash>
             </AuthProvider>
         </ThemeProvider>
     );

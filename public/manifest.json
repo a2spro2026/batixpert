@@ -1,21 +1,39 @@
 {
-    "name": "BatiXpert ERP",
+    "name": "BatiXpert",
     "short_name": "BatiXpert",
-    "description": "Construisons l'avenir avec une gestion intelligente",
+    "description": "BatiXpert — Pilotez en toute Sécurité",
     "start_url": "/app",
+    "scope": "/",
     "display": "standalone",
-    "background_color": "#1E3A8A",
-    "theme_color": "#1E3A8A",
+    "orientation": "any",
+    "background_color": "#0F1B3A",
+    "theme_color": "#0F1B3A",
+    "lang": "fr",
+    "categories": ["business", "productivity"],
     "icons": [
         {
             "src": "/icons/icon-192.png",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "/icons/icon-512.png",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-192-maskable.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "/icons/icon-512-maskable.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
         }
     ]
 }

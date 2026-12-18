@@ -3,10 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#1E3A8A">
+    <meta name="theme-color" content="#0F1B3A">
     <title>BatiXpert — Matériaux de construction, livrés sur vos chantiers</title>
     <meta name="description" content="BatiXpert : fer à béton, ciment, agrégats, briques, fil d'attache et pointes… Matériaux de construction de qualité, marques reconnues, livraison sur chantier.">
-    <link rel="icon" href="/favicon.ico">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.json">
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap">
     <style>
