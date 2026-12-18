@@ -11,16 +11,22 @@ function tryNativeClose() {
 
 /**
  * Splash d'ouverture ERP (/app).
- * Tant que le splash / écran de sortie est affiché, on ne monte pas le routeur.
- * Boutons ancrés en bas (safe-area) pour rester visibles dès l'ouverture PWA.
+ * Marque seule au départ ; Se connecter / Fermer apparaissent au premier tap.
  */
 export default function AppSplash({ children }) {
     const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
     const [exited, setExited] = useState(() => readGateFlag(EXIT_KEY));
     const [fading, setFading] = useState(false);
+    const [showActions, setShowActions] = useState(false);
     const closed = useRef(false);
 
-    const dismissToLogin = () => {
+    const revealActions = () => {
+        if (closed.current || showActions) return;
+        setShowActions(true);
+    };
+
+    const dismissToLogin = (e) => {
+        e.stopPropagation();
         if (closed.current) return;
         closed.current = true;
         writeGateFlag(EXIT_KEY, false);
@@ -36,7 +42,8 @@ export default function AppSplash({ children }) {
         }, 320);
     };
 
-    const onClose = () => {
+    const onClose = (e) => {
+        e.stopPropagation();
         if (closed.current) return;
         closed.current = true;
         writeGateFlag(SPLASH_KEY, true);
@@ -80,6 +87,10 @@ export default function AppSplash({ children }) {
                 }`}
                 role="dialog"
                 aria-label="Ouverture BatiXpert"
+                onClick={revealActions}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') revealActions();
+                }}
                 style={{
                     height: '100dvh',
                     minHeight: '100svh',
@@ -94,10 +105,9 @@ export default function AppSplash({ children }) {
                 />
                 <div className="absolute inset-0 bg-[#0f1b3a]/40" aria-hidden />
 
-                {/* Zone marque — centrée au-dessus des CTAs */}
                 <div
                     className="absolute inset-x-0 top-0 z-10 flex flex-col items-center justify-center px-6"
-                    style={{ bottom: 'min(42vh, 13.5rem)' }}
+                    style={{ bottom: showActions ? 'min(42vh, 13.5rem)' : '4.5rem' }}
                 >
                     <img
                         src="/icons/icon-192.png"
@@ -117,15 +127,22 @@ export default function AppSplash({ children }) {
                     </div>
                 </div>
 
-                {/* CTAs ancrés en bas (safe-area) — visibles dès l’ouverture PWA */}
                 <div
                     className="absolute inset-x-0 bottom-0 z-20 px-6 pt-2"
                     style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
                 >
-                    <div className="mx-auto flex w-full max-w-[320px] flex-col gap-2.5">
+                    <div
+                        className={`mx-auto flex w-full max-w-[320px] flex-col gap-2.5 transition-all duration-300 ${
+                            showActions
+                                ? 'translate-y-0 opacity-100'
+                                : 'pointer-events-none translate-y-3 opacity-0'
+                        }`}
+                        aria-hidden={!showActions}
+                    >
                         <button
                             type="button"
                             onClick={dismissToLogin}
+                            tabIndex={showActions ? 0 : -1}
                             className="w-full rounded-xl bg-orange-500 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-orange-950/50 transition hover:bg-orange-400 active:scale-[0.98]"
                         >
                             Se connecter
@@ -133,6 +150,7 @@ export default function AppSplash({ children }) {
                         <button
                             type="button"
                             onClick={onClose}
+                            tabIndex={showActions ? 0 : -1}
                             className="w-full rounded-xl border border-white/40 bg-slate-950/70 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-slate-900/80 active:scale-[0.98]"
                         >
                             Fermer
