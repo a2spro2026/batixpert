@@ -5,7 +5,7 @@ import { PageFallback, prefetchRoute } from '../../routes/lazyPages';
 import { ClipboardList, Banknote, Scale, ScrollText, LogOut, Moon, Sun, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { exitAppCompletely, tryNativeClose } from '../../lib/appGate';
+import { clearAuthSessionLocal, exitAppCompletely, leaveAppNow } from '../../lib/appGate';
 import WelcomeGreeting from '../WelcomeGreeting';
 
 const tabs = [
@@ -75,14 +75,8 @@ export default function ClientPortalLayout() {
     };
 
     const handleLogout = () => {
-        tryNativeClose();
-        try {
-            sessionStorage.removeItem('batixpert_token');
-            sessionStorage.removeItem('batixpert_user');
-            sessionStorage.removeItem('batixpert_statut');
-        } catch {
-            /* ignore */
-        }
+        leaveAppNow();
+        clearAuthSessionLocal();
         exitAppCompletely();
         void logout().catch(() => {});
     };
@@ -120,6 +114,7 @@ export default function ClientPortalLayout() {
                         </button>
                         <button
                             type="button"
+                            onPointerDown={leaveAppNow}
                             onClick={handleLogout}
                             className="p-2 rounded-xl text-red-600 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40"
                             title="Se déconnecter"

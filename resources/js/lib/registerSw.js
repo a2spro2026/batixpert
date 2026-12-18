@@ -1,4 +1,4 @@
-/** Enregistre le service worker PWA (HTTPS ou localhost). */
+/** Enregistre le service worker PWA (HTTPS ou localhost) et force la prise en compte. */
 export function registerServiceWorker() {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
         return;
@@ -12,8 +12,20 @@ export function registerServiceWorker() {
     if (!secure) return;
 
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-            /* silencieux : PWA optionnelle */
-        });
+        navigator.serviceWorker
+            .register('/sw.js', { scope: '/' })
+            .then((reg) => {
+                try {
+                    reg.update();
+                } catch {
+                    /* ignore */
+                }
+                if (reg.waiting) {
+                    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                }
+            })
+            .catch(() => {
+                /* silencieux : PWA optionnelle */
+            });
     });
 }

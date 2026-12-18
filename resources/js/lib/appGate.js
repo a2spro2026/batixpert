@@ -21,18 +21,20 @@ export function writeGateFlag(key, on) {
     }
 }
 
-/**
- * Fermeture native — à appeler synchrone au clic utilisateur.
- * open('' ,'_self')+close aide Chrome Android PWA ; pas de about:blank.
- */
+export function isStandalonePwa() {
+    try {
+        return (
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.navigator.standalone === true
+        );
+    } catch {
+        return false;
+    }
+}
+
+/** Simple window.close — synchrone au geste. */
 export function tryNativeClose() {
     try {
-        window.close();
-    } catch {
-        /* ignore */
-    }
-    try {
-        window.open('', '_self');
         window.close();
     } catch {
         /* ignore */
@@ -40,9 +42,42 @@ export function tryNativeClose() {
 }
 
 /**
- * Se déconnecter / sortie ERP.
- * Signale AppSplash (écran exit + close) — sans reload vers splash Connect/Fermer.
+ * Quitter l’app tout de suite (Fermer / Se déconnecter).
+ * À appeler en synchrone dans le handler du clic / pointerdown.
+ *
+ * 1) window.close() (PWA Chrome)
+ * 2) Android standalone : intent HOME → écran d’accueil
+ *    (Chrome refuse souvent close() après navigation dans l’ERP)
  */
+export function leaveAppNow() {
+    tryNativeClose();
+
+    if (!isStandalonePwa()) return;
+
+    const ua = navigator.userAgent || '';
+    if (!/Android/i.test(ua)) return;
+
+    // Intent Android : revenir au lanceur (home), sans about:blank.
+    const intent =
+        'intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.HOME;end';
+    try {
+        const a = document.createElement('a');
+        a.setAttribute('href', intent);
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    } catch {
+        /* ignore */
+    }
+    try {
+        window.location.replace(intent);
+    } catch {
+        /* ignore */
+    }
+}
+
+/** Signale l’UI d’exit + close (après leaveAppNow sur le geste). */
 export function exitAppCompletely() {
     writeGateFlag(SPLASH_KEY, true);
     writeGateFlag(EXIT_KEY, true);
@@ -53,7 +88,16 @@ export function exitAppCompletely() {
     } catch {
         /* ignore */
     }
-    tryNativeClose();
+}
+
+export function clearAuthSessionLocal() {
+    try {
+        sessionStorage.removeItem('batixpert_token');
+        sessionStorage.removeItem('batixpert_user');
+        sessionStorage.removeItem('batixpert_statut');
+    } catch {
+        /* ignore */
+    }
 }
 
 /** Après déconnexion soft : réaffiche le splash (sans quitter). */

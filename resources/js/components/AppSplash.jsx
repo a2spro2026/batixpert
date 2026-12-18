@@ -4,6 +4,8 @@ import {
     EXIT_KEY,
     SPLASH_KEY,
     WELCOME_KEY,
+    isStandalonePwa,
+    leaveAppNow,
     readGateFlag,
     tryNativeClose,
     writeGateFlag,
@@ -11,8 +13,7 @@ import {
 
 /**
  * Splash d'ouverture ERP (/app).
- * Fermer / Se déconnecter → close au geste, écran exit (pas de retour Connect/Fermer).
- * Si l’app est rouverte avec un vieux flag exit → splash utilisable.
+ * Fermer → leaveAppNow() au geste (close + intent HOME Android).
  */
 export default function AppSplash({ children }) {
     const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
@@ -27,13 +28,9 @@ export default function AppSplash({ children }) {
         writeGateFlag(SPLASH_KEY, true);
         writeGateFlag(EXIT_KEY, true);
         writeGateFlag(WELCOME_KEY, false);
-        tryNativeClose();
         setFading(true);
         setExited(true);
         setVisible(false);
-        window.setTimeout(tryNativeClose, 40);
-        window.setTimeout(tryNativeClose, 160);
-        window.setTimeout(tryNativeClose, 400);
     };
 
     useEffect(() => {
@@ -42,7 +39,7 @@ export default function AppSplash({ children }) {
         return () => window.removeEventListener(EXIT_EVENT, onExit);
     }, []);
 
-    // Reliquat EXIT_KEY d’une session précédente : retenter close, sinon splash.
+    // Vieux flag exit (réouverture app) → splash utilisable.
     useEffect(() => {
         if (!readGateFlag(EXIT_KEY)) return undefined;
         tryNativeClose();
@@ -60,20 +57,9 @@ export default function AppSplash({ children }) {
             setShowActions(true);
             setFading(false);
             closed.current = false;
-        }, 600);
+        }, 500);
         return () => window.clearTimeout(t);
     }, []);
-
-    useEffect(() => {
-        if (!exited || !exitThisSession.current) return undefined;
-        tryNativeClose();
-        const a = window.setTimeout(tryNativeClose, 80);
-        const b = window.setTimeout(tryNativeClose, 250);
-        return () => {
-            window.clearTimeout(a);
-            window.clearTimeout(b);
-        };
-    }, [exited]);
 
     const revealActions = () => {
         if (closed.current || showActions) return;
@@ -91,23 +77,22 @@ export default function AppSplash({ children }) {
         window.setTimeout(() => {
             setVisible(false);
             setExited(false);
-            let standalone = false;
-            try {
-                standalone =
-                    window.matchMedia('(display-mode: standalone)').matches ||
-                    window.navigator.standalone === true;
-            } catch {
-                /* ignore */
-            }
-            window.location.assign(standalone ? '/app/login' : '/?login=1');
+            window.location.assign(isStandalonePwa() ? '/app/login' : '/?login=1');
         }, 320);
+    };
+
+    const onClosePointer = (e) => {
+        e.stopPropagation();
+        // pointerdown = geste utilisateur encore « frais » sur Android
+        leaveAppNow();
     };
 
     const onClose = (e) => {
         e.stopPropagation();
+        e.preventDefault();
         if (closed.current) return;
         closed.current = true;
-        tryNativeClose();
+        leaveAppNow();
         enterExitMode();
     };
 
@@ -117,10 +102,11 @@ export default function AppSplash({ children }) {
                 className="fixed inset-0 z-[9999] bg-[#0a1024]"
                 role="presentation"
                 aria-label="Fermeture"
-                onClick={() => {
-                    tryNativeClose();
-                    window.setTimeout(tryNativeClose, 60);
+                onPointerDown={(e) => {
+                    e.preventDefault();
+                    leaveAppNow();
                 }}
+                onClick={() => leaveAppNow()}
             />
         );
     }
@@ -188,6 +174,7 @@ export default function AppSplash({ children }) {
                         </button>
                         <button
                             type="button"
+                            onPointerDown={onClosePointer}
                             onClick={onClose}
                             tabIndex={showActions ? 0 : -1}
                             className="w-full rounded-xl border border-white/40 bg-slate-950/70 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-slate-900/80 active:scale-[0.98]"

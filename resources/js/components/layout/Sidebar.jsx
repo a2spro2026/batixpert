@@ -8,7 +8,7 @@ import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { SidebarBrand } from '../Logo';
 import { getPageTitle } from '../../lib/pageMeta';
 import { prefetchRoute } from '../../routes/lazyPages';
-import { exitAppCompletely, tryNativeClose } from '../../lib/appGate';
+import { clearAuthSessionLocal, exitAppCompletely, leaveAppNow } from '../../lib/appGate';
 
 const DEFAULT_OPEN_SECTIONS = new Set(['fournisseurs', 'clients']);
 
@@ -393,15 +393,9 @@ export default function Sidebar({ mobile, onClose }) {
     const menuGroups = visibleNav.filter((item) => item.id !== 'dashboard');
 
     const handleLogout = () => {
-        // Close au geste, purge session tout de suite (évite que la vitrine croie être connectée).
-        tryNativeClose();
-        try {
-            sessionStorage.removeItem('batixpert_token');
-            sessionStorage.removeItem('batixpert_user');
-            sessionStorage.removeItem('batixpert_statut');
-        } catch {
-            /* ignore */
-        }
+        // Quitter AU GESTE (close + home Android), puis purge session.
+        leaveAppNow();
+        clearAuthSessionLocal();
         exitAppCompletely();
         onClose?.();
         void logout().catch(() => {});
@@ -458,6 +452,7 @@ export default function Sidebar({ mobile, onClose }) {
             <div className="relative shrink-0 p-4 border-t border-slate-700/60 bg-slate-950/55 backdrop-blur-md z-10">
                 <motion.button
                     type="button"
+                    onPointerDown={leaveAppNow}
                     onClick={handleLogout}
                     whileHover={{ x: 2 }}
                     whileTap={{ scale: 0.98 }}

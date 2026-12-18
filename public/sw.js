@@ -1,5 +1,5 @@
 /* BatiXpert PWA — cache léger (shell / icônes / splash). API en réseau. */
-const CACHE = 'batixpert-static-v2';
+const CACHE = 'batixpert-static-v3';
 const PRECACHE = [
     '/manifest.json',
     '/favicon.ico',
@@ -43,7 +43,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
 
-    // API / Vite HMR / build hashed : réseau d'abord
+    // API / Vite HMR / build hashed : réseau (pas de cache SW)
     if (
         url.pathname.startsWith('/api/') ||
         url.pathname.startsWith('/build/') ||
@@ -53,12 +53,17 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // sw.js : toujours réseau pour forcer les mises à jour
+    if (url.pathname === '/sw.js') {
+        event.respondWith(fetch(req));
+        return;
+    }
+
     // Assets PWA pré-cachés : cache puis réseau
     if (
         url.pathname.startsWith('/icons/') ||
         url.pathname === '/manifest.json' ||
-        url.pathname === '/favicon.ico' ||
-        url.pathname === '/sw.js'
+        url.pathname === '/favicon.ico'
     ) {
         event.respondWith(
             caches.match(req).then((cached) => {
