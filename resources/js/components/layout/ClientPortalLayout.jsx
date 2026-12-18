@@ -76,9 +76,8 @@ export default function ClientPortalLayout() {
 
     const handleLogout = () => {
         tryNativeClose();
-        void logout()
-            .catch(() => {})
-            .finally(() => exitAppCompletely());
+        exitAppCompletely();
+        void logout().catch(() => {});
     };
 
     return (

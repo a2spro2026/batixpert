@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, readGateFlag, tryNativeClose, writeGateFlag } from '../lib/appGate';
+import {
+    EXIT_EVENT,
+    EXIT_KEY,
+    SPLASH_KEY,
+    WELCOME_KEY,
+    readGateFlag,
+    tryNativeClose,
+    writeGateFlag,
+} from '../lib/appGate';
 
 /**
  * Splash d'ouverture ERP (/app).
- * Marque seule au départ ; Se connecter / Fermer apparaissent sous le sous-titre au premier tap.
- * Fermer → même logique qu’avant (close natif), sans message « À bientôt ».
+ * Fermer / exit → window.close() synchrone (comme avant), sans about:blank ni reload.
  */
 export default function AppSplash({ children }) {
     const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
@@ -13,13 +20,60 @@ export default function AppSplash({ children }) {
     const [showActions, setShowActions] = useState(false);
     const closed = useRef(false);
 
-    // Mode exit (Fermer / Se déconnecter) : tenter la fermeture tout de suite.
-    useEffect(() => {
-        if (!exited) return undefined;
+    const enterExitMode = () => {
+        writeGateFlag(SPLASH_KEY, true);
+        writeGateFlag(EXIT_KEY, true);
+        writeGateFlag(WELCOME_KEY, false);
         tryNativeClose();
-        const t = window.setTimeout(tryNativeClose, 120);
+        setFading(true);
+        setExited(true);
+        setVisible(false);
+        window.setTimeout(tryNativeClose, 50);
+        window.setTimeout(tryNativeClose, 200);
+        // Si le système refuse la fermeture : ne pas rester bloqué sur écran bleu.
+        window.setTimeout(() => {
+            try {
+                if (document.visibilityState === 'hidden') return;
+            } catch {
+                /* ignore */
+            }
+            writeGateFlag(EXIT_KEY, false);
+            writeGateFlag(SPLASH_KEY, false);
+            setExited(false);
+            setVisible(true);
+            setShowActions(true);
+            setFading(false);
+            closed.current = false;
+        }, 700);
+    };
+
+    useEffect(() => {
+        const onExit = () => enterExitMode();
+        window.addEventListener(EXIT_EVENT, onExit);
+        return () => window.removeEventListener(EXIT_EVENT, onExit);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Session déjà en mode exit (ex. déconnexion précédente) : retry close, sinon splash.
+    useEffect(() => {
+        if (!readGateFlag(EXIT_KEY)) return undefined;
+        tryNativeClose();
+        const t = window.setTimeout(() => {
+            try {
+                if (document.visibilityState === 'hidden') return;
+            } catch {
+                /* ignore */
+            }
+            writeGateFlag(EXIT_KEY, false);
+            writeGateFlag(SPLASH_KEY, false);
+            setExited(false);
+            setVisible(true);
+            setShowActions(true);
+            setFading(false);
+            closed.current = false;
+        }, 700);
         return () => window.clearTimeout(t);
-    }, [exited]);
+    }, []);
 
     const revealActions = () => {
         if (closed.current || showActions) return;
@@ -47,38 +101,11 @@ export default function AppSplash({ children }) {
         e.stopPropagation();
         if (closed.current) return;
         closed.current = true;
-        writeGateFlag(SPLASH_KEY, true);
-        writeGateFlag(EXIT_KEY, true);
-        writeGateFlag(WELCOME_KEY, false);
-        // Close synchrone au geste (comme quand ça marchait)
-        tryNativeClose();
-        setFading(true);
-        window.setTimeout(() => {
-            setExited(true);
-            setVisible(false);
-            tryNativeClose();
-        }, 180);
+        enterExitMode();
     };
 
     if (exited) {
-        // Écran neutre pendant la fermeture (pas de texte). Tap = nouvel essai / réouverture splash.
-        return (
-            <div
-                className="fixed inset-0 z-[9999] bg-[#0a1024]"
-                role="presentation"
-                onClick={() => {
-                    tryNativeClose();
-                    window.setTimeout(() => {
-                        writeGateFlag(EXIT_KEY, false);
-                        writeGateFlag(SPLASH_KEY, false);
-                        setExited(false);
-                        setVisible(true);
-                        setShowActions(false);
-                        closed.current = false;
-                    }, 280);
-                }}
-            />
-        );
+        return <div className="fixed inset-0 z-[9999] bg-[#0a1024]" aria-hidden />;
     }
 
     if (visible) {

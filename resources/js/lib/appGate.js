@@ -2,6 +2,7 @@
 export const SPLASH_KEY = 'bx_splash_done';
 export const EXIT_KEY = 'bx_app_exited';
 export const WELCOME_KEY = 'bx_welcome_shown';
+export const EXIT_EVENT = 'bx-app-exit';
 
 export function readGateFlag(key) {
     try {
@@ -20,7 +21,7 @@ export function writeGateFlag(key, on) {
     }
 }
 
-/** Fermeture native — synchrone au clic. */
+/** Fermeture native — à appeler synchrone au clic. */
 export function tryNativeClose() {
     try {
         window.close();
@@ -30,9 +31,9 @@ export function tryNativeClose() {
 }
 
 /**
- * Déconnexion / sortie depuis l’ERP.
- * Marque l’exit puis revient sur /app pour retenter window.close()
- * (comportement qui fermait l’icône avant — sans about:blank ni message).
+ * Fermer / Se déconnecter.
+ * Pas de reload, pas de about:blank (ça laissait un écran bleu bloqué).
+ * Signale à AppSplash d’afficher le mode exit + window.close().
  */
 export function exitAppCompletely() {
     writeGateFlag(SPLASH_KEY, true);
@@ -40,16 +41,11 @@ export function exitAppCompletely() {
     writeGateFlag(WELCOME_KEY, false);
     tryNativeClose();
     try {
-        const path = window.location.pathname || '';
-        if (path !== '/app' && path !== '/app/') {
-            window.location.replace('/app/');
-        } else {
-            // Déjà sur /app : forcer un reload pour monter l’écran d’exit + close
-            window.location.reload();
-        }
+        window.dispatchEvent(new Event(EXIT_EVENT));
     } catch {
         /* ignore */
     }
+    tryNativeClose();
 }
 
 /** Après déconnexion soft : réaffiche le splash (sans quitter). */
