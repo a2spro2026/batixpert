@@ -732,13 +732,18 @@
     document.querySelectorAll('[data-close-contact]').forEach(function (el) { el.addEventListener('click', close); });
     modal.addEventListener('mousedown', function (e) { if (e.target === modal) close(); });
 
+    function markAppReady() {
+        try {
+            sessionStorage.setItem('bx_splash_done', '1');
+            sessionStorage.removeItem('bx_app_exited');
+            sessionStorage.removeItem('bx_welcome_shown');
+        } catch (e) {}
+    }
+
     function openLogin(e) {
         if (e) e.preventDefault();
         track('espace_pro');
-        if (sessionStorage.getItem('batixpert_token')) {
-            window.location.href = '/app';
-            return;
-        }
+        // Toujours le panneau vitrine — jamais l’UI splash /app.
         lastFocus = document.activeElement;
         close();
         loginForm.reset();
@@ -813,7 +818,9 @@
                 if (!(r.json.user && r.json.user.is_client_portal)) {
                     try { localStorage.setItem('bx_staff', '1'); } catch (e) {}
                 }
-                window.location.href = r.json.user && r.json.user.is_client_portal ? '/app/portal' : '/app';
+                // Entrée ERP directe (pas de splash app après login vitrine).
+                markAppReady();
+                window.location.href = r.json.user && r.json.user.is_client_portal ? '/app/portal' : '/app/';
                 return;
             }
             if (r.res.status === 422 && r.json.errors) {

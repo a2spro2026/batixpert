@@ -393,8 +393,15 @@ export default function Sidebar({ mobile, onClose }) {
     const menuGroups = visibleNav.filter((item) => item.id !== 'dashboard');
 
     const handleLogout = () => {
-        // Close au même geste que le clic (avant tout await), puis déconnexion.
+        // Close au geste, purge session tout de suite (évite que la vitrine croie être connectée).
         tryNativeClose();
+        try {
+            sessionStorage.removeItem('batixpert_token');
+            sessionStorage.removeItem('batixpert_user');
+            sessionStorage.removeItem('batixpert_statut');
+        } catch {
+            /* ignore */
+        }
         exitAppCompletely();
         onClose?.();
         void logout().catch(() => {});

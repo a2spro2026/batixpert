@@ -76,6 +76,13 @@ export default function ClientPortalLayout() {
 
     const handleLogout = () => {
         tryNativeClose();
+        try {
+            sessionStorage.removeItem('batixpert_token');
+            sessionStorage.removeItem('batixpert_user');
+            sessionStorage.removeItem('batixpert_statut');
+        } catch {
+            /* ignore */
+        }
         exitAppCompletely();
         void logout().catch(() => {});
     };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { EXIT_KEY, SPLASH_KEY, writeGateFlag } from '../lib/appGate';
 
 const STATUTS = [
     { value: 'Gerant', label: 'Gérant' },
@@ -10,8 +11,21 @@ const STATUTS = [
     { value: 'Partenaire', label: 'Partenaire' },
 ];
 
+function isStandalonePwa() {
+    try {
+        return (
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.navigator.standalone === true
+        );
+    } catch {
+        return false;
+    }
+}
+
 /**
- * Connexion in-app (/app/login) — panneau dans l’ERP, pas la vitrine.
+ * /app/login
+ * - Navigateur (site) → panneau Espace pro sur la vitrine `/?login=1`
+ * - PWA installée → formulaire in-app (pas de vitrine en standalone)
  */
 export default function Login() {
     const { user, loading, login } = useAuth();
@@ -22,12 +36,30 @@ export default function Login() {
     const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [standalone] = useState(() => isStandalonePwa());
 
     useEffect(() => {
+        if (standalone) return;
+        const token = sessionStorage.getItem('batixpert_token');
+        window.location.replace(token ? '/app/' : '/?login=1');
+    }, [standalone]);
+
+    useEffect(() => {
+        if (!standalone) return;
         if (!loading && user) {
+            writeGateFlag(SPLASH_KEY, true);
+            writeGateFlag(EXIT_KEY, false);
             navigate(user.is_client_portal ? '/portal' : '/', { replace: true });
         }
-    }, [loading, user, navigate]);
+    }, [standalone, loading, user, navigate]);
+
+    if (!standalone) {
+        return (
+            <div className="min-h-[100dvh] flex items-center justify-center bg-slate-950 text-slate-300 text-sm">
+                Redirection…
+            </div>
+        );
+    }
 
     if (loading) {
         return (
@@ -54,6 +86,8 @@ export default function Login() {
         setSubmitting(true);
         try {
             const logged = await login(loginValue.trim(), password, statut);
+            writeGateFlag(SPLASH_KEY, true);
+            writeGateFlag(EXIT_KEY, false);
             navigate(logged?.is_client_portal ? '/portal' : '/', { replace: true });
         } catch (err) {
             const msg =
@@ -134,9 +168,9 @@ export default function Login() {
                             type="text"
                             value={loginValue}
                             onChange={(e) => setLoginValue(e.target.value)}
-                            maxLength={150}
                             className={fieldClass('login')}
-                            autoComplete="username"
+                            autoComplete="off"
+                            maxLength={150}
                         />
                         {fieldErrors.login ? (
                             <p className="mt-1 text-xs text-rose-300">{fieldErrors.login}</p>
@@ -152,9 +186,9 @@ export default function Login() {
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            maxLength={150}
                             className={fieldClass('password')}
-                            autoComplete="current-password"
+                            autoComplete="new-password"
+                            maxLength={150}
                         />
                         {fieldErrors.password ? (
                             <p className="mt-1 text-xs text-rose-300">{fieldErrors.password}</p>
@@ -164,7 +198,7 @@ export default function Login() {
                     <button
                         type="submit"
                         disabled={submitting}
-                        className="mt-2 w-full rounded-full bg-orange-500 px-5 py-3.5 text-sm font-bold text-white shadow-[0_12px_28px_-10px_rgba(249,115,22,0.95)] transition hover:bg-orange-400 disabled:cursor-wait disabled:opacity-65"
+                        className="mt-1 w-full rounded-xl bg-orange-500 px-4 py-3.5 text-sm font-semibold text-white shadow-lg shadow-orange-950/40 transition hover:bg-orange-400 disabled:cursor-wait disabled:opacity-65"
                     >
                         {submitting ? 'Connexion…' : 'Se connecter'}
                     </button>

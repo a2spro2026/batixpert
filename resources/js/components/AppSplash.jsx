@@ -91,9 +91,16 @@ export default function AppSplash({ children }) {
         window.setTimeout(() => {
             setVisible(false);
             setExited(false);
-            if (!window.location.pathname.startsWith('/app/login')) {
-                window.location.assign('/app/login');
+            // PWA : login in-app. Navigateur : panneau Espace pro sur la vitrine.
+            let standalone = false;
+            try {
+                standalone =
+                    window.matchMedia('(display-mode: standalone)').matches ||
+                    window.navigator.standalone === true;
+            } catch {
+                /* ignore */
             }
+            window.location.assign(standalone ? '/app/login' : '/?login=1');
         }, 320);
     };
 
