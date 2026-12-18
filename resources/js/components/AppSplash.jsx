@@ -12,6 +12,7 @@ function tryNativeClose() {
 /**
  * Splash d'ouverture ERP (/app).
  * Tant que le splash / écran de sortie est affiché, on ne monte pas le routeur.
+ * Boutons ancrés en bas (safe-area) pour rester visibles dès l'ouverture PWA.
  */
 export default function AppSplash({ children }) {
     const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
@@ -52,7 +53,10 @@ export default function AppSplash({ children }) {
 
     if (exited) {
         return (
-            <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#0a1024] px-6 text-center">
+            <div
+                className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#0a1024] px-6 text-center"
+                style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+            >
                 <img
                     src="/icons/icon-192.png"
                     alt=""
@@ -70,11 +74,16 @@ export default function AppSplash({ children }) {
     if (visible) {
         return (
             <div
-                className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden transition-opacity duration-300 ${
+                className={`fixed inset-0 z-[9999] overflow-hidden transition-opacity duration-300 ${
                     fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
                 }`}
                 role="dialog"
                 aria-label="Ouverture BatiXpert"
+                style={{
+                    height: '100dvh',
+                    minHeight: '100svh',
+                    paddingTop: 'env(safe-area-inset-top, 0px)',
+                }}
             >
                 <img
                     src="/icons/splash-bg-chantier.jpg"
@@ -82,16 +91,20 @@ export default function AppSplash({ children }) {
                     className="absolute inset-0 h-full w-full object-cover object-center"
                     draggable={false}
                 />
-                <div className="absolute inset-0 bg-[#0f1b3a]/35" aria-hidden />
+                <div className="absolute inset-0 bg-[#0f1b3a]/40" aria-hidden />
 
-                <div className="relative z-10 flex w-full max-w-[420px] flex-col items-center px-6">
+                {/* Zone marque — centrée au-dessus des CTAs */}
+                <div
+                    className="absolute inset-x-0 top-0 z-10 flex flex-col items-center justify-center px-6"
+                    style={{ bottom: 'min(42vh, 13.5rem)' }}
+                >
                     <img
                         src="/icons/icon-192.png"
                         alt="BatiXpert"
-                        className="h-[7.5rem] w-[7.5rem] rounded-[1.65rem] shadow-[0_12px_40px_rgba(0,0,0,0.45),0_0_48px_rgba(249,115,22,0.28)]"
+                        className="h-[6.75rem] w-[6.75rem] rounded-[1.5rem] shadow-[0_12px_40px_rgba(0,0,0,0.45),0_0_48px_rgba(249,115,22,0.28)] sm:h-[7.5rem] sm:w-[7.5rem] sm:rounded-[1.65rem]"
                         draggable={false}
                     />
-                    <h1 className="mt-5 text-center text-3xl font-bold italic tracking-tight text-white sm:text-4xl">
+                    <h1 className="mt-4 text-center text-[1.75rem] font-bold italic tracking-tight text-white sm:mt-5 sm:text-4xl">
                         Bati<span className="text-orange-500">X</span>pert
                     </h1>
                     <div className="mt-3 flex w-full max-w-[280px] items-center gap-3">
@@ -101,28 +114,33 @@ export default function AppSplash({ children }) {
                         </p>
                         <span className="h-px flex-1 bg-orange-500/80" />
                     </div>
+                </div>
 
-                    <div className="mt-8 flex w-full max-w-[320px] flex-col gap-3 sm:flex-row sm:justify-center">
+                {/* CTAs ancrés en bas (safe-area) — visibles dès l’ouverture PWA */}
+                <div
+                    className="absolute inset-x-0 bottom-0 z-20 px-6 pt-2"
+                    style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
+                >
+                    <div className="mx-auto flex w-full max-w-[320px] flex-col gap-2.5">
                         <button
                             type="button"
                             onClick={dismissToLogin}
-                            className="flex-1 rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-950/40 transition hover:bg-orange-400 active:scale-[0.98]"
+                            className="w-full rounded-xl bg-orange-500 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-orange-950/50 transition hover:bg-orange-400 active:scale-[0.98]"
                         >
                             Se connecter
                         </button>
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-1 rounded-xl border border-white/25 bg-black/25 px-5 py-3 text-sm font-semibold text-slate-100 backdrop-blur-sm transition hover:bg-white/10 active:scale-[0.98]"
+                            className="w-full rounded-xl border border-white/40 bg-slate-950/70 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-slate-900/80 active:scale-[0.98]"
                         >
                             Fermer
                         </button>
                     </div>
+                    <p className="mt-3 text-center text-[11px] text-slate-200/90">
+                        © Créé par A2S.com — Tous droits réservés
+                    </p>
                 </div>
-
-                <p className="absolute bottom-5 left-0 right-0 z-10 text-center text-[11px] text-slate-300/90 px-4">
-                    © Créé par A2S.com — Tous droits réservés
-                </p>
             </div>
         );
     }
