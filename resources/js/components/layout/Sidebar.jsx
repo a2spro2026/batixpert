@@ -393,13 +393,12 @@ export default function Sidebar({ mobile, onClose }) {
     const menuGroups = visibleNav.filter((item) => item.id !== 'dashboard');
 
     const handleLogout = () => {
-        // 1) close synchrone au clic (geste utilisateur)
+        // Close synchrone au geste, puis déconnexion + retour /app en mode exit.
         tryNativeClose();
         onClose?.();
-        // 2) déconnexion puis nouvel essai / fallback splash (jamais about:blank)
         void logout()
             .catch(() => {})
-            .finally(() => exitAppCompletely({ deferFallbackMs: 500 }));
+            .finally(() => exitAppCompletely());
     };
 
     return (

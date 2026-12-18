@@ -20,10 +20,7 @@ export function writeGateFlag(key, on) {
     }
 }
 
-/**
- * Tentative de fermeture native (à appeler de préférence synchrone au clic).
- * Jamais de about:blank — ça laisse un écran noir avec barre navigateur.
- */
+/** Fermeture native — synchrone au clic. */
 export function tryNativeClose() {
     try {
         window.close();
@@ -33,39 +30,26 @@ export function tryNativeClose() {
 }
 
 /**
- * Ferme l’app (Fermer / Se déconnecter).
- * @param {{ deferFallbackMs?: number }} [opts]
+ * Déconnexion / sortie depuis l’ERP.
+ * Marque l’exit puis revient sur /app pour retenter window.close()
+ * (comportement qui fermait l’icône avant — sans about:blank ni message).
  */
-export function exitAppCompletely(opts = {}) {
-    const deferFallbackMs = opts.deferFallbackMs ?? 450;
-
+export function exitAppCompletely() {
     writeGateFlag(SPLASH_KEY, true);
     writeGateFlag(EXIT_KEY, true);
     writeGateFlag(WELCOME_KEY, false);
-
     tryNativeClose();
-
-    // Si le système refuse la fermeture : retour splash (pas about:blank).
-    window.setTimeout(() => {
-        try {
-            if (document.visibilityState === 'hidden') return;
-        } catch {
-            /* ignore */
+    try {
+        const path = window.location.pathname || '';
+        if (path !== '/app' && path !== '/app/') {
+            window.location.replace('/app/');
+        } else {
+            // Déjà sur /app : forcer un reload pour monter l’écran d’exit + close
+            window.location.reload();
         }
-        writeGateFlag(EXIT_KEY, false);
-        writeGateFlag(SPLASH_KEY, false);
-        writeGateFlag(WELCOME_KEY, false);
-        try {
-            const path = window.location.pathname || '';
-            if (!path.endsWith('/app') && !path.endsWith('/app/')) {
-                window.location.replace('/app/');
-            } else {
-                window.location.reload();
-            }
-        } catch {
-            /* ignore */
-        }
-    }, deferFallbackMs);
+    } catch {
+        /* ignore */
+    }
 }
 
 /** Après déconnexion soft : réaffiche le splash (sans quitter). */

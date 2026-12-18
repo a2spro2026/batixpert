@@ -1,23 +1,25 @@
-import { useRef, useState } from 'react';
-import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, exitAppCompletely, readGateFlag, writeGateFlag } from '../lib/appGate';
+import { useEffect, useRef, useState } from 'react';
+import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, readGateFlag, tryNativeClose, writeGateFlag } from '../lib/appGate';
 
 /**
  * Splash d'ouverture ERP (/app).
  * Marque seule au départ ; Se connecter / Fermer apparaissent sous le sous-titre au premier tap.
- * Fermer → fermeture native (sans about:blank / sans « À bientôt »).
+ * Fermer → même logique qu’avant (close natif), sans message « À bientôt ».
  */
 export default function AppSplash({ children }) {
-    // Si un exit a échoué et laissé EXIT_KEY, on réaffiche le splash (pas un écran noir).
-    const [visible, setVisible] = useState(() => {
-        if (readGateFlag(EXIT_KEY)) {
-            writeGateFlag(EXIT_KEY, false);
-            writeGateFlag(SPLASH_KEY, false);
-        }
-        return !readGateFlag(SPLASH_KEY);
-    });
+    const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
+    const [exited, setExited] = useState(() => readGateFlag(EXIT_KEY));
     const [fading, setFading] = useState(false);
     const [showActions, setShowActions] = useState(false);
     const closed = useRef(false);
+
+    // Mode exit (Fermer / Se déconnecter) : tenter la fermeture tout de suite.
+    useEffect(() => {
+        if (!exited) return undefined;
+        tryNativeClose();
+        const t = window.setTimeout(tryNativeClose, 120);
+        return () => window.clearTimeout(t);
+    }, [exited]);
 
     const revealActions = () => {
         if (closed.current || showActions) return;
@@ -34,6 +36,7 @@ export default function AppSplash({ children }) {
         setFading(true);
         window.setTimeout(() => {
             setVisible(false);
+            setExited(false);
             if (!window.location.pathname.startsWith('/app/login')) {
                 window.location.assign('/app/login');
             }
@@ -44,9 +47,39 @@ export default function AppSplash({ children }) {
         e.stopPropagation();
         if (closed.current) return;
         closed.current = true;
-        // Synchrone au clic → meilleure chance de fermer la PWA.
-        exitAppCompletely();
+        writeGateFlag(SPLASH_KEY, true);
+        writeGateFlag(EXIT_KEY, true);
+        writeGateFlag(WELCOME_KEY, false);
+        // Close synchrone au geste (comme quand ça marchait)
+        tryNativeClose();
+        setFading(true);
+        window.setTimeout(() => {
+            setExited(true);
+            setVisible(false);
+            tryNativeClose();
+        }, 180);
     };
+
+    if (exited) {
+        // Écran neutre pendant la fermeture (pas de texte). Tap = nouvel essai / réouverture splash.
+        return (
+            <div
+                className="fixed inset-0 z-[9999] bg-[#0a1024]"
+                role="presentation"
+                onClick={() => {
+                    tryNativeClose();
+                    window.setTimeout(() => {
+                        writeGateFlag(EXIT_KEY, false);
+                        writeGateFlag(SPLASH_KEY, false);
+                        setExited(false);
+                        setVisible(true);
+                        setShowActions(false);
+                        closed.current = false;
+                    }, 280);
+                }}
+            />
+        );
+    }
 
     if (visible) {
         return (
@@ -75,7 +108,6 @@ export default function AppSplash({ children }) {
                 />
                 <div className="absolute inset-0 bg-[#0f1b3a]/40" aria-hidden />
 
-                {/* Bloc central : logo + sous-titre + boutons juste en dessous */}
                 <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 pb-10">
                     <img
                         src="/icons/icon-192.png"

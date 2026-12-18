@@ -78,7 +78,7 @@ export default function ClientPortalLayout() {
         tryNativeClose();
         void logout()
             .catch(() => {})
-            .finally(() => exitAppCompletely({ deferFallbackMs: 500 }));
+            .finally(() => exitAppCompletely());
     };
 
     return (
