@@ -11,7 +11,7 @@ function tryNativeClose() {
 
 /**
  * Splash d'ouverture ERP (/app).
- * Marque seule au départ ; Se connecter / Fermer apparaissent au premier tap.
+ * Marque seule au départ ; Se connecter / Fermer apparaissent sous le sous-titre au premier tap.
  */
 export default function AppSplash({ children }) {
     const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
@@ -95,6 +95,7 @@ export default function AppSplash({ children }) {
                     height: '100dvh',
                     minHeight: '100svh',
                     paddingTop: 'env(safe-area-inset-top, 0px)',
+                    paddingBottom: 'env(safe-area-inset-bottom, 0px)',
                 }}
             >
                 <img
@@ -105,10 +106,8 @@ export default function AppSplash({ children }) {
                 />
                 <div className="absolute inset-0 bg-[#0f1b3a]/40" aria-hidden />
 
-                <div
-                    className="absolute inset-x-0 top-0 z-10 flex flex-col items-center justify-center px-6"
-                    style={{ bottom: showActions ? 'min(42vh, 13.5rem)' : '4.5rem' }}
-                >
+                {/* Bloc central : logo + sous-titre + boutons juste en dessous */}
+                <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 pb-10">
                     <img
                         src="/icons/icon-192.png"
                         alt="BatiXpert"
@@ -125,17 +124,12 @@ export default function AppSplash({ children }) {
                         </p>
                         <span className="h-px flex-1 bg-orange-500/80" />
                     </div>
-                </div>
 
-                <div
-                    className="absolute inset-x-0 bottom-0 z-20 px-6 pt-2"
-                    style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
-                >
                     <div
-                        className={`mx-auto flex w-full max-w-[320px] flex-col gap-2.5 transition-all duration-300 ${
+                        className={`mt-6 flex w-full max-w-[280px] flex-col gap-2.5 transition-all duration-300 ${
                             showActions
                                 ? 'translate-y-0 opacity-100'
-                                : 'pointer-events-none translate-y-3 opacity-0'
+                                : 'pointer-events-none h-0 max-h-0 overflow-hidden opacity-0'
                         }`}
                         aria-hidden={!showActions}
                     >
@@ -156,10 +150,11 @@ export default function AppSplash({ children }) {
                             Fermer
                         </button>
                     </div>
-                    <p className="mt-3 text-center text-[11px] text-slate-200/90">
-                        © Créé par A2S.com — Tous droits réservés
-                    </p>
                 </div>
+
+                <p className="absolute inset-x-0 bottom-0 z-20 px-6 pb-3 text-center text-[11px] text-slate-200/90">
+                    © Créé par A2S.com — Tous droits réservés
+                </p>
             </div>
         );
     }
