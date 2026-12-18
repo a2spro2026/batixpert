@@ -26,18 +26,37 @@ export function tryNativeClose() {
     } catch {
         /* ignore */
     }
+    try {
+        // Certains Chrome Android / PWA standalone acceptent ce enchaînement
+        window.open('', '_self');
+        window.close();
+    } catch {
+        /* ignore */
+    }
 }
 
 /**
- * Ferme l’app (retour bureau en PWA standalone si le système le permet).
- * Fallback : écran « À bientôt » sur /app/.
+ * Ferme l’app immédiatement (Fermer / Se déconnecter).
+ * Pas d’écran « À bientôt » — retour bureau si le système le permet.
  */
 export function exitAppCompletely() {
     writeGateFlag(SPLASH_KEY, true);
     writeGateFlag(EXIT_KEY, true);
     writeGateFlag(WELCOME_KEY, false);
+
     tryNativeClose();
-    window.location.replace('/app/');
+    window.setTimeout(tryNativeClose, 40);
+    window.setTimeout(tryNativeClose, 120);
+
+    // Dernier recours : page vide puis nouvel essai de fermeture (pas de message UI)
+    window.setTimeout(() => {
+        try {
+            window.location.replace('about:blank');
+        } catch {
+            /* ignore */
+        }
+        window.setTimeout(tryNativeClose, 80);
+    }, 220);
 }
 
 /** Après déconnexion soft : réaffiche le splash (sans quitter). */

@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
-import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, readGateFlag, tryNativeClose, writeGateFlag } from '../lib/appGate';
+import { useEffect, useRef, useState } from 'react';
+import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, exitAppCompletely, readGateFlag, writeGateFlag } from '../lib/appGate';
 
 /**
  * Splash d'ouverture ERP (/app).
  * Marque seule au départ ; Se connecter / Fermer apparaissent sous le sous-titre au premier tap.
+ * Fermer / sortie → fermeture immédiate (pas d’écran « À bientôt »).
  */
 export default function AppSplash({ children }) {
     const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
@@ -11,6 +12,13 @@ export default function AppSplash({ children }) {
     const [fading, setFading] = useState(false);
     const [showActions, setShowActions] = useState(false);
     const closed = useRef(false);
+
+    // Si un exit précédent a laissé l’onglet ouvert : retenter la fermeture sans message.
+    useEffect(() => {
+        if (!exited) return undefined;
+        exitAppCompletely();
+        return undefined;
+    }, [exited]);
 
     const revealActions = () => {
         if (closed.current || showActions) return;
@@ -38,37 +46,11 @@ export default function AppSplash({ children }) {
         e.stopPropagation();
         if (closed.current) return;
         closed.current = true;
-        writeGateFlag(SPLASH_KEY, true);
-        writeGateFlag(EXIT_KEY, true);
-        setFading(true);
-        window.setTimeout(() => {
-            setExited(true);
-            setVisible(false);
-            if (window.location.pathname !== '/app' && window.location.pathname !== '/app/') {
-                window.history.replaceState({}, '', '/app/');
-            }
-            tryNativeClose();
-        }, 280);
+        exitAppCompletely();
     };
 
     if (exited) {
-        return (
-            <div
-                className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#0a1024] px-6 text-center"
-                style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
-            >
-                <img
-                    src="/icons/icon-192.png"
-                    alt=""
-                    className="mb-5 h-16 w-16 rounded-2xl opacity-90"
-                    draggable={false}
-                />
-                <p className="text-lg font-semibold text-white">À bientôt</p>
-                <p className="mt-2 max-w-xs text-sm text-slate-400">
-                    Vous pouvez quitter l&apos;application.
-                </p>
-            </div>
-        );
+        return <div className="fixed inset-0 z-[9999] bg-[#0a1024]" aria-hidden />;
     }
 
     if (visible) {
