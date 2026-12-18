@@ -8,7 +8,7 @@ import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { SidebarBrand } from '../Logo';
 import { getPageTitle } from '../../lib/pageMeta';
 import { prefetchRoute } from '../../routes/lazyPages';
-import { exitAppCompletely } from '../../lib/appGate';
+import { exitAppCompletely, tryNativeClose } from '../../lib/appGate';
 
 const DEFAULT_OPEN_SECTIONS = new Set(['fournisseurs', 'clients']);
 
@@ -392,10 +392,14 @@ export default function Sidebar({ mobile, onClose }) {
     const dashboardItem = visibleNav.find((item) => item.id === 'dashboard');
     const menuGroups = visibleNav.filter((item) => item.id !== 'dashboard');
 
-    const handleLogout = async () => {
-        await logout();
+    const handleLogout = () => {
+        // 1) close synchrone au clic (geste utilisateur)
+        tryNativeClose();
         onClose?.();
-        exitAppCompletely();
+        // 2) déconnexion puis nouvel essai / fallback splash (jamais about:blank)
+        void logout()
+            .catch(() => {})
+            .finally(() => exitAppCompletely({ deferFallbackMs: 500 }));
     };
 
     return (

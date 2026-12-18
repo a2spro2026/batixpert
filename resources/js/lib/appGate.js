@@ -20,15 +20,12 @@ export function writeGateFlag(key, on) {
     }
 }
 
+/**
+ * Tentative de fermeture native (à appeler de préférence synchrone au clic).
+ * Jamais de about:blank — ça laisse un écran noir avec barre navigateur.
+ */
 export function tryNativeClose() {
     try {
-        window.close();
-    } catch {
-        /* ignore */
-    }
-    try {
-        // Certains Chrome Android / PWA standalone acceptent ce enchaînement
-        window.open('', '_self');
         window.close();
     } catch {
         /* ignore */
@@ -36,27 +33,39 @@ export function tryNativeClose() {
 }
 
 /**
- * Ferme l’app immédiatement (Fermer / Se déconnecter).
- * Pas d’écran « À bientôt » — retour bureau si le système le permet.
+ * Ferme l’app (Fermer / Se déconnecter).
+ * @param {{ deferFallbackMs?: number }} [opts]
  */
-export function exitAppCompletely() {
+export function exitAppCompletely(opts = {}) {
+    const deferFallbackMs = opts.deferFallbackMs ?? 450;
+
     writeGateFlag(SPLASH_KEY, true);
     writeGateFlag(EXIT_KEY, true);
     writeGateFlag(WELCOME_KEY, false);
 
     tryNativeClose();
-    window.setTimeout(tryNativeClose, 40);
-    window.setTimeout(tryNativeClose, 120);
 
-    // Dernier recours : page vide puis nouvel essai de fermeture (pas de message UI)
+    // Si le système refuse la fermeture : retour splash (pas about:blank).
     window.setTimeout(() => {
         try {
-            window.location.replace('about:blank');
+            if (document.visibilityState === 'hidden') return;
         } catch {
             /* ignore */
         }
-        window.setTimeout(tryNativeClose, 80);
-    }, 220);
+        writeGateFlag(EXIT_KEY, false);
+        writeGateFlag(SPLASH_KEY, false);
+        writeGateFlag(WELCOME_KEY, false);
+        try {
+            const path = window.location.pathname || '';
+            if (!path.endsWith('/app') && !path.endsWith('/app/')) {
+                window.location.replace('/app/');
+            } else {
+                window.location.reload();
+            }
+        } catch {
+            /* ignore */
+        }
+    }, deferFallbackMs);
 }
 
 /** Après déconnexion soft : réaffiche le splash (sans quitter). */

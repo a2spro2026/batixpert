@@ -1,24 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { EXIT_KEY, SPLASH_KEY, WELCOME_KEY, exitAppCompletely, readGateFlag, writeGateFlag } from '../lib/appGate';
 
 /**
  * Splash d'ouverture ERP (/app).
  * Marque seule au départ ; Se connecter / Fermer apparaissent sous le sous-titre au premier tap.
- * Fermer / sortie → fermeture immédiate (pas d’écran « À bientôt »).
+ * Fermer → fermeture native (sans about:blank / sans « À bientôt »).
  */
 export default function AppSplash({ children }) {
-    const [visible, setVisible] = useState(() => !readGateFlag(SPLASH_KEY) && !readGateFlag(EXIT_KEY));
-    const [exited, setExited] = useState(() => readGateFlag(EXIT_KEY));
+    // Si un exit a échoué et laissé EXIT_KEY, on réaffiche le splash (pas un écran noir).
+    const [visible, setVisible] = useState(() => {
+        if (readGateFlag(EXIT_KEY)) {
+            writeGateFlag(EXIT_KEY, false);
+            writeGateFlag(SPLASH_KEY, false);
+        }
+        return !readGateFlag(SPLASH_KEY);
+    });
     const [fading, setFading] = useState(false);
     const [showActions, setShowActions] = useState(false);
     const closed = useRef(false);
-
-    // Si un exit précédent a laissé l’onglet ouvert : retenter la fermeture sans message.
-    useEffect(() => {
-        if (!exited) return undefined;
-        exitAppCompletely();
-        return undefined;
-    }, [exited]);
 
     const revealActions = () => {
         if (closed.current || showActions) return;
@@ -35,7 +34,6 @@ export default function AppSplash({ children }) {
         setFading(true);
         window.setTimeout(() => {
             setVisible(false);
-            setExited(false);
             if (!window.location.pathname.startsWith('/app/login')) {
                 window.location.assign('/app/login');
             }
@@ -46,12 +44,9 @@ export default function AppSplash({ children }) {
         e.stopPropagation();
         if (closed.current) return;
         closed.current = true;
+        // Synchrone au clic → meilleure chance de fermer la PWA.
         exitAppCompletely();
     };
-
-    if (exited) {
-        return <div className="fixed inset-0 z-[9999] bg-[#0a1024]" aria-hidden />;
-    }
 
     if (visible) {
         return (
