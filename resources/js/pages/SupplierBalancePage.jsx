@@ -279,7 +279,7 @@ export default function SupplierBalancePage() {
     };
 
     return (
-        <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-4">
+        <div className="flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden gap-2.5 sm:gap-3">
             <ClientDetailModal
                 open={detailOpen}
                 supplierName={detailName}
@@ -306,6 +306,7 @@ export default function SupplierBalancePage() {
                 count={rows.length}
                 tone="orange"
                 visibility={visibility}
+                className="flex min-h-0 min-w-0 flex-1 flex-col"
                 actions={(
                     <>
                         {visibility.canImprimer && (
@@ -344,7 +345,7 @@ export default function SupplierBalancePage() {
                     </>
                 )}
             >
-                <div className="lg:hidden">
+                <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain touch-pan-y">
                     <MobileCardList loading={loading} empty="Aucune donnée pour ces critères">
                         {rows.map((row) => (
                             <MobileRecordCard
@@ -373,7 +374,7 @@ export default function SupplierBalancePage() {
                         ))}
                     </MobileCardList>
                 </div>
-                <div className="hidden lg:block min-w-0 overflow-x-auto">
+                <div className="hidden lg:block min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain">
                     <table className="w-full text-sm min-w-[800px]">
                         <thead>
                             <tr className="bg-gradient-to-r from-slate-100 via-slate-200/90 to-slate-100 dark:from-slate-800 dark:via-slate-700/80 dark:to-slate-800 border-b-2 border-slate-300 dark:border-slate-600">

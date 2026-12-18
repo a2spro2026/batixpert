@@ -714,6 +714,7 @@ export default function FactureVentesPage() {
                     count={rows.length}
                     tone="navy"
                     visibility={visibility}
+                    className="flex min-h-0 min-w-0 flex-1 flex-col"
                     actions={(
                         <button type="button" onClick={openPanel} className={toolbarBtnPrimary}>
                             <Plus className="w-4 h-4" /> Nouvelle facture
@@ -743,7 +744,7 @@ export default function FactureVentesPage() {
                         </>
                     )}
                 >
-                    <div className="lg:hidden">
+                    <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain touch-pan-y">
                         <MobileCardList loading={loading} empty="Aucune facture de vente">
                             {rows.map((row) => {
                                 const paid = row.status === 'payee' || (Number(row.solde) || 0) <= 0.009;

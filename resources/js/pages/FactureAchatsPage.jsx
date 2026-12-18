@@ -633,6 +633,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                 count={rows.length}
                 tone={chromeTone}
                 visibility={visibility}
+                className="flex min-h-0 min-w-0 flex-1 flex-col"
                 actions={(
                     <>
                         <button type="button" onClick={openNouveau} className={toolbarBtnPrimary} title="Ajouter une facture">
@@ -651,7 +652,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                     </>
                 )}
             >
-                <div className="lg:hidden">
+                <div className="lg:hidden flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain touch-pan-y">
                     <MobileCardList loading={loading} empty="Aucune facture enregistrée">
                         {rows.map((row) => (
                             <MobileRecordCard
