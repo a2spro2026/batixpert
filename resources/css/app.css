@@ -14,7 +14,7 @@
 
 @layer base {
     body {
-        @apply font-sans antialiased uppercase;
+        @apply font-sans antialiased uppercase dark:text-white;
     }
 
     input,

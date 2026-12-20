@@ -88,7 +88,7 @@ async function buildPdf(html, orientation, pageWidthPx) {
         const pxPerMm = rootWidth / contentW;
         // A `.sheet` carries its own padding on the first page only.
         const topAt = (i) => (sheet && i > 0 ? 12 : marginMm);
-        const bottomMm = sheet ? 10 : marginMm;
+        const bottomMm = sheet ? 0 : marginMm;
         const slices = computeSlices(root, rootHeight, (i) => (pageH - topAt(i) - bottomMm) * pxPerMm);
 
         const scale = rootWidth > 1000 ? 1.5 : 2;
@@ -227,7 +227,11 @@ export function openPrintPreview(html, options = {}) {
         if (!doc?.documentElement) return;
         const available = viewport.clientWidth;
         const scale = Math.min(1, available / pageWidth);
-        const height = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0);
+        iframe.style.height = '0px';
+        const sheet = doc.querySelector('.sheet');
+        const height = Math.ceil(sheet
+            ? sheet.getBoundingClientRect().height
+            : Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0));
         iframe.style.height = `${height}px`;
         iframe.style.transform = scale < 1 ? `scale(${scale})` : '';
         holder.style.width = `${pageWidth * scale}px`;

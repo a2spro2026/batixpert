@@ -246,8 +246,8 @@ body {
 }
 .sheet {
   width: 210mm;
-  height: 285mm;
-  min-height: 285mm;
+  height: 297mm;
+  min-height: 297mm;
   margin: 0 auto;
   padding: 10mm 11mm 8mm;
   display: flex;

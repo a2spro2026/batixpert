@@ -975,13 +975,13 @@ export default function FactureVentesPage() {
                                             ? 'bg-emerald-50/90 dark:bg-emerald-900/25 hover:bg-emerald-100/90 dark:hover:bg-emerald-900/35'
                                             : 'hover:bg-blue-50/40 dark:hover:bg-slate-800/40'}
                                     >
-                                        <td className="px-3 py-2.5 text-center">{row.invoice_date || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center text-slate-800 dark:text-white">{row.invoice_date || '—'}</td>
                                         <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-brand-navy dark:text-orange-400">{row.reference}</td>
-                                        <td className="px-3 py-2.5 text-center text-xs">{row.depot_label || '—'}</td>
-                                        <td className="px-3 py-2.5 text-center font-medium">{row.client_name || '—'}</td>
-                                        <td className="px-3 py-2.5 text-center text-xs">{row.statut || '—'}</td>
-                                        <td className="px-3 py-2.5 text-center text-xs">{row.invoice_type || '—'}</td>
-                                        <td className="px-3 py-2.5 text-center text-xs">{row.ice || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center text-xs text-slate-800 dark:text-white">{row.depot_label || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center font-medium text-slate-800 dark:text-white">{row.client_name || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center text-xs text-slate-800 dark:text-white">{row.statut || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center text-xs text-slate-800 dark:text-white">{row.invoice_type || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center text-xs text-slate-800 dark:text-white">{row.ice || '—'}</td>
                                         <td className={`px-3 py-2.5 text-center tabular-nums font-semibold ${paid ? 'text-emerald-800 dark:text-emerald-300' : 'text-emerald-700 dark:text-emerald-400'}`}>{formatMontant(row.total_ttc)}</td>
                                         <td className="px-3 py-2.5 text-center">
                                             <div className="inline-flex items-center justify-center gap-0.5 relative">

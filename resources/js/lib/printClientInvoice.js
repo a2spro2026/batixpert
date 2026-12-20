@@ -320,8 +320,8 @@ body {
 }
 .sheet {
   width: 210mm;
-  height: 285mm;
-  min-height: 285mm;
+  height: 297mm;
+  min-height: 297mm;
   margin: 0 auto;
   padding: 10mm 11mm 8mm;
   display: flex;
@@ -331,7 +331,7 @@ body {
 .sheet-fatari {
   height: 297mm;
   min-height: 297mm;
-  padding: 38mm 12mm 28mm;
+  padding: 38mm 12mm 22mm;
   overflow: hidden;
 }
 .sheet-bg {
@@ -343,7 +343,28 @@ body {
   z-index: 0;
   pointer-events: none;
 }
-.sheet-fatari > *:not(.sheet-bg) { position: relative; z-index: 1; }
+.sheet-fatari .sheet-bg {
+  clip-path: inset(0 0 26mm 0);
+}
+.sheet-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28mm;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+}
+.sheet-foot img {
+  position: absolute;
+  left: 0;
+  bottom: -10mm;
+  width: 100%;
+  height: 297mm;
+  object-fit: fill;
+}
+.sheet-fatari > *:not(.sheet-bg):not(.sheet-foot) { position: relative; z-index: 1; }
 .sheet-fatari .doc-title { margin-top: 0; }
 .sheet-fatari .table-wrap { min-height: 118mm; }
 .sheet-fatari table.lines,
@@ -467,7 +488,7 @@ table.lines tbody tr.empty td {
 </style></head>
 <body>
 <div class="sheet${useFatariBackground ? ' sheet-fatari' : ''}">
-  ${useFatariBackground ? `<img class="sheet-bg" src="${escapeHtml(fatariBackgroundSrc())}" alt="">` : ''}
+  ${useFatariBackground ? `<img class="sheet-bg" src="${escapeHtml(fatariBackgroundSrc())}" alt=""><div class="sheet-foot"><img src="${escapeHtml(fatariBackgroundSrc())}" alt=""></div>` : ''}
   ${headerBlock}
   <div class="doc-title">Facture client</div>
   <div class="meta">
