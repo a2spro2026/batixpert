@@ -96,7 +96,7 @@ function buildPrintHtml(row) {
     ).join('') || '<tr><td colspan="5">—</td></tr>';
 
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Facture ${row.reference}</title>
-<style>body{font-family:Arial,sans-serif;padding:32px;color:#1e293b}h1{color:#1e3a5f;font-size:22px}
+<style>body{font-family:Arial,sans-serif;padding:32px;color:#000}h1{color:#1e3a5f;font-size:22px}
 table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e2e8f0;padding:8px;font-size:12px;text-align:center}
 th{background:#f8fafc;font-weight:700}.badge{background:#dbeafe;color:#1d4ed8;padding:4px 10px;border-radius:999px;font-weight:700}
 </style></head><body>
@@ -307,7 +307,7 @@ function FormModal({ open, form, lines, meta, editingId, saving, error, supplier
                                                 <td className="px-2 py-1.5 w-24">
                                                     <input type="number" step="0.01" min="0" required value={line.unit_price} onChange={(e) => onLineChange(line.key, 'unit_price', e.target.value)} className={lineInput} />
                                                 </td>
-                                                <td className="px-2 py-1.5 text-center font-semibold tabular-nums w-24">{formatMontant(lineTotal(line))}</td>
+                                                <td className="px-2 py-1.5 text-center font-semibold tabular-nums w-24 text-black dark:text-white">{formatMontant(lineTotal(line))}</td>
                                                 <td className="px-2 py-1.5 w-10">
                                                     {lines.length > 1 && (
                                                         <button type="button" onClick={() => onRemoveLine(line.key)} className="p-1 text-red-400 hover:text-red-600"><X className="w-3.5 h-3.5" /></button>
@@ -319,8 +319,8 @@ function FormModal({ open, form, lines, meta, editingId, saving, error, supplier
                                 </table>
                             </div>
                             <div className="flex justify-end gap-4 mt-3 text-sm">
-                                <span>HT : <strong className="tabular-nums">{formatMontant(totalHt)}</strong></span>
-                                <span>TVA : <strong className="tabular-nums">{formatMontant(tva)}</strong></span>
+                                <span className="text-black dark:text-white">HT : <strong className="tabular-nums">{formatMontant(totalHt)}</strong></span>
+                                <span className="text-black dark:text-white">TVA : <strong className="tabular-nums">{formatMontant(tva)}</strong></span>
                                 <span>TTC : <strong className="tabular-nums text-brand-navy dark:text-orange-400">{formatMontant(totalTtc)}</strong></span>
                             </div>
                         </div>
@@ -662,8 +662,8 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                                 badge={<span className="text-[11px] font-medium text-slate-500 tabular-nums">{row.invoice_date || '—'}</span>}
                                 onOpen={() => setViewRow(row)}
                                 metrics={[
-                                    { label: 'HT', value: formatMontant(row.total_ht), className: 'text-slate-800 dark:text-white' },
-                                    { label: 'TVA', value: formatMontant(row.tva), className: 'text-slate-600 dark:text-slate-300' },
+                                    { label: 'HT', value: formatMontant(row.total_ht), className: 'text-black dark:text-white' },
+                                    { label: 'TVA', value: formatMontant(row.tva), className: 'text-black dark:text-white' },
                                     { label: 'TTC', value: formatMontant(row.total_ttc), className: 'text-brand-navy dark:text-orange-400' },
                                 ]}
                                 fields={[
@@ -723,8 +723,8 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                                                 <span className="text-slate-300 dark:text-slate-600">—</span>
                                             )}
                                         </td>
-                                        <td className="px-3 py-2.5 text-center tabular-nums font-semibold">{formatMontant(row.total_ht)}</td>
-                                        <td className="px-3 py-2.5 text-center tabular-nums">{formatMontant(row.tva)}</td>
+                                        <td className="px-3 py-2.5 text-center tabular-nums font-semibold text-black dark:text-white">{formatMontant(row.total_ht)}</td>
+                                        <td className="px-3 py-2.5 text-center tabular-nums text-black dark:text-white">{formatMontant(row.tva)}</td>
                                         <td className="px-3 py-2.5 text-center tabular-nums font-semibold text-brand-navy dark:text-orange-400">{formatMontant(row.total_ttc)}</td>
                                         <td className="px-3 py-2.5">
                                             <div className="flex items-center justify-center gap-0.5">
