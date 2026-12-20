@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\ClientInvoice;
+use App\Models\Payment;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -19,7 +21,7 @@ class ClientInvoiceApiController extends Controller
         $depot = $request->input('depot');
 
         $query = ClientInvoice::query()
-            ->with(['client', 'items'])
+            ->with(['client', 'items', 'payments'])
             ->when($depot, fn ($q, $d) => $q->where('depot', $d))
             ->when(preg_match('/^\d{4}-\d{2}$/', $mois), function ($q) use ($mois) {
                 [$year, $month] = explode('-', $mois);
@@ -113,7 +115,7 @@ class ClientInvoiceApiController extends Controller
                 $invoice->items()->create($item);
             }
 
-            return $invoice->fresh(['client', 'items']);
+            return $invoice->fresh(['client', 'items', 'payments']);
         });
 
         return response()->json(['data' => $this->format($invoice)], 201);
@@ -121,7 +123,7 @@ class ClientInvoiceApiController extends Controller
 
     public function show(ClientInvoice $client_invoice)
     {
-        return response()->json(['data' => $this->format($client_invoice->load(['client', 'items']))]);
+        return response()->json(['data' => $this->format($client_invoice->load(['client', 'items', 'payments']))]);
     }
 
     public function update(Request $request, ClientInvoice $client_invoice)
@@ -186,7 +188,7 @@ class ClientInvoiceApiController extends Controller
                 $client_invoice->items()->create($item);
             }
 
-            return $client_invoice->fresh(['client', 'items']);
+            return $client_invoice->fresh(['client', 'items', 'payments']);
         });
 
         return response()->json(['data' => $this->format($invoice)]);
@@ -272,24 +274,76 @@ class ClientInvoiceApiController extends Controller
                 default => $i->depot ?: '—',
             },
             'client_id' => $i->client_id,
+            'client_code' => $i->client_id
+                ? 'CLT_'.str_pad((string) $i->client_id, 4, '0', STR_PAD_LEFT)
+                : null,
             'client_name' => $i->client_name ?: ($i->client?->name ?? '—'),
+            'client_reglement' => $i->client?->reglement,
             'invoice_type' => $i->invoice_type,
             'ice' => $i->ice ?: ($i->client?->ice ?? null),
+            'payment_mode' => $this->lastPaymentMode($i),
+            'payment_doc' => $this->lastPaymentDoc($i),
             'total_ht' => round((float) $i->total_ht, 2),
             'tva' => round((float) $i->tva, 2),
             'total_ttc' => round((float) $i->total_ttc, 2),
             'amount_paid' => round((float) $i->amount_paid, 2),
             'solde' => round(max((float) $i->total_ttc - (float) $i->amount_paid, 0), 2),
             'status' => $i->status,
-            'items' => $i->items->map(fn ($item) => [
+            'items' => $this->formatItems($i),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function formatItems(ClientInvoice $invoice): array
+    {
+        $refs = $invoice->items
+            ->pluck('article_reference')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $units = $refs->isEmpty()
+            ? collect()
+            : Product::query()->whereIn('reference', $refs)->pluck('unit', 'reference');
+
+        return $invoice->items->map(function ($item) use ($units) {
+            $unit = $item->article_reference ? ($units[$item->article_reference] ?? null) : null;
+
+            return [
                 'id' => $item->id,
                 'article_reference' => $item->article_reference,
                 'description' => $item->description,
+                'unit' => $unit ? (string) $unit : null,
                 'quantity' => (float) $item->quantity,
                 'unit_price' => round((float) $item->unit_price, 2),
                 'remise' => round((float) ($item->remise ?? 0), 2),
                 'total' => round((float) $item->total, 2),
-            ])->values()->all(),
-        ];
+            ];
+        })->values()->all();
+    }
+
+    private function lastPayment(ClientInvoice $invoice): ?Payment
+    {
+        if ($invoice->relationLoaded('payments')) {
+            return $invoice->payments->sortByDesc('id')->first();
+        }
+
+        return $invoice->payments()->latest('id')->first();
+    }
+
+    private function lastPaymentMode(ClientInvoice $invoice): ?string
+    {
+        $method = $this->lastPayment($invoice)?->method;
+
+        return $method ? (string) $method : ($invoice->client?->reglement ?: null);
+    }
+
+    private function lastPaymentDoc(ClientInvoice $invoice): ?string
+    {
+        $ref = $this->lastPayment($invoice)?->reference;
+
+        return $ref ? (string) $ref : null;
     }
 }

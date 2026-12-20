@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, X, RefreshCw, Receipt, Trash2, Package, Pencil, Banknote, Printer } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
+import { buildClientInvoicePrintHtml } from '../lib/printClientInvoice';
 import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import TableChrome, { TableKpiChip, tableFilterClass, toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
@@ -75,64 +76,8 @@ function Field({ label, children }) {
     );
 }
 
-function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
 function buildInvoicePrintHtml(row, withHeader = true) {
-    const items = (row.items || []).map((i) => `<tr>
-        <td>${escapeHtml(i.article_reference || '—')}</td>
-        <td>${escapeHtml(i.description || '—')}</td>
-        <td>${formatQty(i.quantity)}</td>
-        <td>${formatMontant(i.unit_price)}</td>
-        <td>${formatMontant(i.remise)}</td>
-        <td><strong>${formatMontant(i.total)}</strong></td>
-    </tr>`).join('') || '<tr><td colspan="6">—</td></tr>';
-
-    const header = withHeader ? `
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1e3a5f;padding-bottom:10px;margin-bottom:14px;position:relative">
-    <div>
-      <div style="font-size:22px;font-weight:900;letter-spacing:.06em;color:#1e3a5f">BATI<span style="color:#f97316">XPERT</span></div>
-      <div style="font-size:9px;color:#64748b;margin-top:4px">${escapeHtml(row.depot_label || '')}</div>
-    </div>
-    <div style="text-align:right">
-      <div style="font-size:14px;font-weight:800;color:#1e3a5f;text-transform:uppercase">Facture de vente</div>
-      <div style="font-size:11px;margin-top:4px"><b>${escapeHtml(row.reference || '')}</b> — ${escapeHtml(row.invoice_date || '')}</div>
-    </div>
-    <div style="position:absolute;left:0;bottom:-3px;width:80px;height:3px;background:#f97316"></div>
-  </div>` : `
-  <div style="margin-bottom:12px">
-    <div style="font-size:14px;font-weight:800;color:#1e3a5f;text-transform:uppercase">Facture ${escapeHtml(row.reference || '')}</div>
-    <div style="font-size:11px;color:#64748b">${escapeHtml(row.invoice_date || '')}</div>
-  </div>`;
-
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Facture ${escapeHtml(row.reference || '')}</title>
-<style>
-body{font-family:Arial,sans-serif;padding:24px;color:#1e293b;font-size:11px}
-table{width:100%;border-collapse:collapse;margin-top:10px}
-th,td{border:1px solid #e2e8f0;padding:7px;text-align:center}
-th{background:#1e3a5f;color:#fff;font-size:9px;text-transform:uppercase}
-.info td{border:0;text-align:left;padding:3px 0}
-</style></head><body>
-${header}
-<table class="info">
-<tr><td><b>Client</b> : ${escapeHtml(row.client_name || '—')}</td><td><b>Type</b> : ${escapeHtml(row.invoice_type || '—')}</td></tr>
-<tr><td><b>ICE</b> : ${escapeHtml(row.ice || '—')}</td><td><b>Compte</b> : ${escapeHtml(row.depot_label || '—')}</td></tr>
-</table>
-<table>
-<thead><tr><th>Réf</th><th>Désignation</th><th>Qté</th><th>Prix/U</th><th>Remise</th><th>Sous-total</th></tr></thead>
-<tbody>${items}</tbody>
-</table>
-<table style="margin-top:12px;width:280px;margin-left:auto">
-<tr><td style="text-align:right;border:0">Total HT</td><td style="text-align:right;border:0"><b>${formatMontant(row.total_ht)}</b></td></tr>
-<tr><td style="text-align:right;border:0">TVA</td><td style="text-align:right;border:0"><b>${formatMontant(row.tva)}</b></td></tr>
-<tr><td style="text-align:right;border:0;color:#ea580c">Total TTC</td><td style="text-align:right;border:0;color:#ea580c"><b>${formatMontant(row.total_ttc)}</b></td></tr>
-</table>
-</body></html>`;
+    return buildClientInvoicePrintHtml(row, withHeader);
 }
 
 export default function FactureVentesPage() {
