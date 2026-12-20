@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-    Plus, Eye, Pencil, Trash2, Printer, FileText, X, RefreshCw, Receipt, Upload, Image, Package, Minus,
+    Plus, Eye, EyeOff, Pencil, Trash2, Printer, FileText, X, XCircle, RefreshCw, Receipt, Upload, Image, Package, Minus,
 } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
+import { buildSupplierInvoicePrintHtml } from '../lib/printSupplierInvoice';
 import { usePageVisibility, PageVisibilityToggles } from '../components/PageVisibility';
 import MobileRecordCard, { MobileCardList } from '../components/MobileRecordCard';
 import TableChrome, { TableKpiChip, toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
@@ -90,79 +91,123 @@ function DepotBadge({ label }) {
     );
 }
 
-function buildPrintHtml(row) {
-    const itemsRows = (row.items || []).map((i) =>
-        `<tr><td>${i.article_reference || '—'}</td><td>${i.description || '—'}</td><td>${i.quantity}</td><td>${formatMontant(i.unit_price)}</td><td><strong>${formatMontant(i.total)}</strong></td></tr>`
-    ).join('') || '<tr><td colspan="5">—</td></tr>';
-
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Facture ${row.reference}</title>
-<style>body{font-family:Arial,sans-serif;padding:32px;color:#000}h1{color:#1e3a5f;font-size:22px}
-table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e2e8f0;padding:8px;font-size:12px;text-align:center}
-th{background:#f8fafc;font-weight:700}.badge{background:#dbeafe;color:#1d4ed8;padding:4px 10px;border-radius:999px;font-weight:700}
-</style></head><body>
-<h1>BATIXPERT — Facture Achat <span class="badge">${row.reference || ''}</span></h1>
-<table>
-<tr><th>Date</th><td>${row.invoice_date || '—'}</td><th>Fournisseur</th><td>${row.fournisseur || '—'}</td></tr>
-<tr><th>Destination</th><td>${row.depot_label || '—'}</td><th>Mode Paiement</th><td>${row.payment_mode || '—'}</td></tr>
-<tr><th>Total HT</th><td>${formatMontant(row.total_ht)}</td><th>TVA</th><td>${formatMontant(row.tva)}</td></tr>
-<tr><th>Total TTC</th><td colspan="3"><strong>${formatMontant(row.total_ttc)}</strong></td></tr>
-</table>
-<table><thead><tr><th>Réf Article</th><th>Désignation</th><th>Qté</th><th>P/U</th><th>Total</th></tr></thead><tbody>${itemsRows}</tbody></table>
-</body></html>`;
-}
-
-function openPrintable(row) {
-    openPrintPreview(buildPrintHtml(row), { title: `Facture d'achat ${row.reference || ''}`, filename: `facture-achat-${row.reference || row.id}` });
+async function openPrintable(row) {
+    let invoice = row;
+    try {
+        const r = await api.get(`/supplier-invoices/${row.id}`, { fresh: true });
+        invoice = r.data.data ?? r.data ?? row;
+    } catch {
+        invoice = row;
+    }
+    openPrintPreview(buildSupplierInvoicePrintHtml(invoice, false), {
+        title: `Facture d'achat ${invoice.reference || row.reference || ''}`,
+        filename: `facture-achat-${invoice.reference || row.reference || row.id}`,
+    });
 }
 
 function ViewModal({ row, onClose }) {
     if (!row) return null;
-    const fields = [
-        ['N° Facture', row.reference],
-        ['Date', row.invoice_date],
-        ['Fournisseur', row.fournisseur],
-        ['Destination', row.depot_label],
-        ['Mode Paiement', row.payment_mode],
-        ['Total HT', formatMontant(row.total_ht)],
-        ['TVA', formatMontant(row.tva)],
-        ['Total TTC', formatMontant(row.total_ttc)],
-    ];
+
+    const items = row.items || [];
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
-            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 dark:border-slate-700 overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-brand-navy to-blue-800">
+            <div
+                className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-4xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[90vh]"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-brand-navy to-blue-800 shrink-0">
                     <div>
-                        <p className="text-[10px] text-blue-200 uppercase tracking-wider">Facture Achat</p>
+                        <p className="text-[10px] text-blue-200 uppercase tracking-wider">Facture d&apos;Achat</p>
                         <h3 className="text-white font-bold">{row.reference}</h3>
                     </div>
-                    <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10"><X className="w-4 h-4" /></button>
+                    <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10">
+                        <X className="w-4 h-4" />
+                    </button>
                 </div>
-                <div className="p-5 space-y-2 text-sm max-h-[50vh] overflow-y-auto">
-                    {fields.map(([label, value]) => (
-                        <div key={label} className="flex justify-between gap-4 py-1.5 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-slate-500 shrink-0">{label}</span>
-                            <span className="font-medium text-slate-800 dark:text-white text-right">{value || '—'}</span>
+
+                <div className="p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        {[
+                            ['Date Facture', row.invoice_date],
+                            ['N° Facture', row.reference],
+                            ['Nom Fournisseur', row.fournisseur],
+                            ['Destination', row.depot_label],
+                            ['Mode Paiement', row.payment_mode],
+                        ].map(([label, value]) => (
+                            <div key={label} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-center">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+                                <p className="mt-1 text-sm font-semibold text-slate-800 dark:text-white">{value || '—'}</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                        <div className="min-w-0 overflow-x-auto">
+                            <table className="w-full text-sm min-w-[640px]">
+                                <thead>
+                                    <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                                        {['Réf', 'Désignation', 'U', 'Qté', 'P/U', 'Total'].map((h) => (
+                                            <th key={h} className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center whitespace-nowrap">{h}</th>
+                                        ))}
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {items.length ? items.map((i, idx) => (
+                                        <tr key={i.id || idx} className="bg-white dark:bg-slate-900">
+                                            <td className="px-3 py-2 text-center font-mono text-xs font-semibold text-brand-navy dark:text-blue-300">{i.article_reference || '—'}</td>
+                                            <td className="px-3 py-2 text-center text-slate-700 dark:text-slate-200">{i.description || '—'}</td>
+                                            <td className="px-3 py-2 text-center text-slate-700 dark:text-slate-200">{i.unit ? String(i.unit).toUpperCase() : '—'}</td>
+                                            <td className="px-3 py-2 text-center tabular-nums text-slate-700 dark:text-slate-200">{formatQty(i.quantity)}</td>
+                                            <td className="px-3 py-2 text-center tabular-nums font-medium text-slate-800 dark:text-white">{formatMontant(i.unit_price)}</td>
+                                            <td className="px-3 py-2 text-center tabular-nums font-semibold text-brand-navy dark:text-orange-400">{formatMontant(i.total)}</td>
+                                        </tr>
+                                    )) : (
+                                        <tr>
+                                            <td colSpan={6} className="px-3 py-6 text-center text-slate-400">Aucune ligne</td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                                <tfoot>
+                                    <tr className="bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700">
+                                        <td colSpan={5} className="px-3 py-2.5 text-right text-xs font-bold uppercase tracking-wider text-slate-500">Total HT</td>
+                                        <td className="px-3 py-2.5 text-center tabular-nums font-bold text-brand-navy dark:text-orange-400">{formatMontant(row.total_ht)}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
                         </div>
-                    ))}
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-brand-navy dark:text-orange-400 pt-2">Lignes</p>
-                    {(row.items || []).map((i, idx) => (
-                        <div key={i.id || idx} className="rounded-lg border border-slate-100 dark:border-slate-800 px-3 py-2 text-xs">
-                            <div className="font-semibold">{i.article_reference ? `${i.article_reference} — ` : ''}{i.description}</div>
-                            <div className="text-slate-500 mt-0.5">{i.quantity} × {formatMontant(i.unit_price)} = <strong>{formatMontant(i.total)}</strong></div>
-                        </div>
-                    ))}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                        {[
+                            ['HT', row.total_ht],
+                            ['TVA', row.tva],
+                            ['TTC', row.total_ttc],
+                        ].map(([label, value]) => (
+                            <div key={label} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-center">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+                                <p className="mt-1 text-sm font-semibold tabular-nums text-slate-800 dark:text-white">{formatMontant(value)}</p>
+                            </div>
+                        ))}
+                    </div>
+
                     {row.photo_url && (
-                        <a href={row.photo_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-brand-navy dark:text-orange-400 font-semibold hover:underline pt-2">
+                        <a href={row.photo_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-brand-navy dark:text-orange-400 font-semibold hover:underline">
                             <Image className="w-4 h-4" /> Voir la photo
                         </a>
                     )}
                 </div>
-                <AccessGate action="imprimer">
-                    <div className="flex gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                        <button type="button" onClick={() => openPrintable(row)} className="btn-secondary text-xs flex-1"><Printer className="w-3.5 h-3.5" /> Imprimer</button>
-                        <button type="button" onClick={() => openPrintable(row)} className="btn-primary text-xs flex-1"><FileText className="w-3.5 h-3.5" /> PDF</button>
-                    </div>
-                </AccessGate>
+
+                <div className="flex gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 shrink-0">
+                    <AccessGate action="imprimer">
+                        <button type="button" onClick={() => openPrintable(row)} className="btn-primary text-xs flex-1">
+                            <Printer className="w-3.5 h-3.5" /> Imprimer
+                        </button>
+                    </AccessGate>
+                    <button type="button" onClick={onClose} className="btn-danger text-xs flex-1">
+                        <XCircle className="w-3.5 h-3.5" /> Fermer
+                    </button>
+                </div>
             </div>
         </div>
     );
@@ -281,7 +326,6 @@ function FormModal({ open, form, lines, meta, editingId, saving, error, supplier
                         <div>
                             <div className="flex items-center justify-between mb-2">
                                 <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Lignes facture</p>
-                                <button type="button" onClick={onAddLine} className="text-xs text-brand-navy dark:text-orange-400 font-semibold hover:underline">+ Ligne</button>
                             </div>
                             <div className="min-w-0 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
                                 <table className="w-full text-xs min-w-[650px]">
@@ -308,10 +352,26 @@ function FormModal({ open, form, lines, meta, editingId, saving, error, supplier
                                                     <input type="number" step="0.01" min="0" required value={line.unit_price} onChange={(e) => onLineChange(line.key, 'unit_price', e.target.value)} className={lineInput} />
                                                 </td>
                                                 <td className="px-2 py-1.5 text-center font-semibold tabular-nums w-24 text-black dark:text-white">{formatMontant(lineTotal(line))}</td>
-                                                <td className="px-2 py-1.5 w-10">
-                                                    {lines.length > 1 && (
-                                                        <button type="button" onClick={() => onRemoveLine(line.key)} className="p-1 text-red-400 hover:text-red-600"><X className="w-3.5 h-3.5" /></button>
-                                                    )}
+                                                <td className="px-2 py-1.5 w-[72px]">
+                                                    <div className="flex items-center justify-center gap-1">
+                                                        <button
+                                                            type="button"
+                                                            title="Retirer l'article"
+                                                            disabled={lines.length <= 1}
+                                                            onClick={() => onRemoveLine(line.key)}
+                                                            className="p-1 rounded-md border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 disabled:opacity-30"
+                                                        >
+                                                            <Minus className="w-3.5 h-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            title="Ajouter un article"
+                                                            onClick={() => onAddLine(line.key)}
+                                                            className="p-1 rounded-md border border-orange-200 dark:border-orange-800 text-brand-navy dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/40"
+                                                        >
+                                                            <Plus className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}
@@ -357,6 +417,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
     const [stockForm, setStockForm] = useState({ reference: '', designation: '', quantity: '1' });
     const [stockFormOpen, setStockFormOpen] = useState(false);
     const [stockError, setStockError] = useState('');
+    const [showStock, setShowStock] = useState(false);
 
     const loadMeta = useCallback(() => {
         api.get('/supplier-invoices/meta').then((r) => setMeta(r.data ?? {})).catch(() => {});
@@ -394,7 +455,15 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
 
     const onChange = (key, value) => setForm((f) => ({ ...f, [key]: value }));
     const onLineChange = (key, field, value) => setLines((prev) => prev.map((l) => (l.key === key ? { ...l, [field]: value } : l)));
-    const onAddLine = () => setLines((prev) => [...prev, emptyLine()]);
+    const onAddLine = (afterKey) => setLines((prev) => {
+        const line = emptyLine();
+        if (!afterKey) return [...prev, line];
+        const idx = prev.findIndex((l) => l.key === afterKey);
+        if (idx < 0) return [...prev, line];
+        const next = [...prev];
+        next.splice(idx + 1, 0, line);
+        return next;
+    });
     const onRemoveLine = (key) => setLines((prev) => (prev.length > 1 ? prev.filter((l) => l.key !== key) : prev));
 
     const openNouveau = () => {
@@ -412,7 +481,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
         setModalOpen(true);
     };
 
-    const openEdit = (row) => {
+    const fillEditForm = (row) => {
         setForm({
             supplier_id: row.supplier_id || '',
             depot: row.depot || depotFilter || 'depot_a',
@@ -433,6 +502,24 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
         setEditingId(row.id);
         setError('');
         setModalOpen(true);
+    };
+
+    const openView = async (row) => {
+        try {
+            const r = await api.get(`/supplier-invoices/${row.id}`, { fresh: true });
+            setViewRow(r.data.data ?? r.data ?? row);
+        } catch {
+            setViewRow(row);
+        }
+    };
+
+    const openEdit = async (row) => {
+        try {
+            const r = await api.get(`/supplier-invoices/${row.id}`, { fresh: true });
+            fillEditForm(r.data.data ?? r.data ?? row);
+        } catch {
+            fillEditForm(row);
+        }
     };
 
     const closeModal = () => {
@@ -608,7 +695,29 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                 onSubmit={handleSubmit}
             />
 
-            <div className="flex items-center justify-end shrink-0">
+            <div className="flex items-center justify-end gap-1.5 shrink-0">
+                {depotFilter && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setShowStock((visible) => {
+                                const next = !visible;
+                                if (next) loadStock();
+                                return next;
+                            });
+                        }}
+                        className={`inline-flex items-center justify-center h-9 w-9 rounded-xl border transition-colors ${
+                            showStock
+                                ? 'bg-brand-navy text-white border-brand-navy shadow-sm shadow-brand-navy/25'
+                                : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-navy/40 hover:text-brand-navy'
+                        }`}
+                        title={showStock ? 'Masquer le stock facturation' : 'Afficher le stock facturation'}
+                        aria-label={showStock ? 'Masquer le stock facturation' : 'Afficher le stock facturation'}
+                        aria-pressed={showStock}
+                    >
+                        {showStock ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                )}
                 <PageVisibilityToggles
                     hasActions={visibility.hasActions}
                     hasKpi={visibility.hasKpi}
@@ -628,6 +737,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                 </div>
             )}
 
+            {!showStock && (
             <TableChrome
                 title="Factures d'achat"
                 count={rows.length}
@@ -660,7 +770,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                                 title={row.reference || '—'}
                                 subtitle={row.fournisseur || '—'}
                                 badge={<span className="text-[11px] font-medium text-slate-500 tabular-nums">{row.invoice_date || '—'}</span>}
-                                onOpen={() => setViewRow(row)}
+                                onOpen={() => openView(row)}
                                 metrics={[
                                     { label: 'HT', value: formatMontant(row.total_ht), className: 'text-black dark:text-white' },
                                     { label: 'TVA', value: formatMontant(row.tva), className: 'text-black dark:text-white' },
@@ -672,7 +782,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                                     { label: 'Photo', value: row.photo_url ? 'Oui' : '—' },
                                 ]}
                                 actions={[
-                                    { label: 'Voir', icon: Eye, color: 'blue', onClick: () => setViewRow(row) },
+                                    { label: 'Voir', icon: Eye, color: 'blue', onClick: () => openView(row) },
                                     ...(row.photo_url ? [{ label: 'Photo', icon: Image, color: 'orange', onClick: () => setPhotoRow(row) }] : []),
                                     ...(visibility.canSaisir ? [{ label: 'Modifier', icon: Pencil, color: 'amber', onClick: () => openEdit(row) }] : []),
                                     ...(visibility.canImprimer ? [
@@ -728,7 +838,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                                         <td className="px-3 py-2.5 text-center tabular-nums font-semibold text-brand-navy dark:text-orange-400">{formatMontant(row.total_ttc)}</td>
                                         <td className="px-3 py-2.5">
                                             <div className="flex items-center justify-center gap-0.5">
-                                                <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => setViewRow(row)} />
+                                                <ActionBtn title="Voir" icon={Eye} color="blue" onClick={() => openView(row)} />
                                                 {visibility.canSaisir && <ActionBtn title="Modifier" icon={Pencil} color="amber" onClick={() => openEdit(row)} />}
                                                 {visibility.canImprimer && (
                                                     <>
@@ -748,10 +858,11 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                     </table>
                 </div>
             </TableChrome>
+            )}
 
             {/* 2. Stock articles (importés des factures + ajustements) */}
-            {depotFilter && (
-                <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60">
+            {depotFilter && showStock && (
+                <div className="glass-card min-w-0 max-w-full overflow-hidden shadow-card border border-slate-200/60 dark:border-slate-700/60 flex flex-col flex-1 min-h-0">
                     <div className={`px-5 py-3 bg-gradient-to-r ${accent} text-white flex items-center justify-between gap-2`}>
                         <h3 className="text-sm font-bold uppercase tracking-wide flex items-center gap-2">
                             <Package className="w-4 h-4" /> Stock facturation — {pageTitle}
@@ -799,7 +910,7 @@ export default function FactureAchatsPage({ depotFilter = null, pageTitle = '', 
                         </form>
                     )}
 
-                    <div className="min-w-0 overflow-x-auto max-h-[420px] overflow-y-auto">
+                    <div className="min-w-0 min-h-0 flex-1 overflow-x-auto overflow-y-auto">
                         <table className="w-full text-sm min-w-[860px]">
                             <thead className="sticky top-0 z-10">
                                 <tr className="bg-slate-100 dark:bg-slate-800 border-b-2 border-slate-200 dark:border-slate-700">

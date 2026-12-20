@@ -91,6 +91,17 @@ function lineSubtotal(line) {
     return (qty * price).toFixed(2);
 }
 
+/** Le total ligne (qté × P/U) est le TTC. HT = TTC / 1,20, TVA = TTC − HT. */
+function amountsFromTtc(value) {
+    const ttc = Math.round((Number(value) || 0) * 100) / 100;
+    const ht = Math.round((ttc / 1.2) * 100) / 100;
+    return {
+        ht: ht.toFixed(2),
+        tva: (Math.round((ttc - ht) * 100) / 100).toFixed(2),
+        ttc: ttc.toFixed(2),
+    };
+}
+
 function orderTotalQuantity(order) {
     if (order.items?.length) {
         return order.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
@@ -144,10 +155,12 @@ th{background:#f8fafc;font-weight:700}.badge{background:#fff7ed;color:#ea580c;pa
 <tr><th>Chauffeur</th><td>${row.chauffeur || '—'}</td><th>Matricule</th><td>${row.matricule || '—'}</td></tr>
 </table>
 <table>
-<thead><tr><th>Réf</th><th>Désignation</th><th>U</th><th>Qté</th><th>P/U</th><th>S/Total</th></tr></thead>
+<thead><tr><th>Réf</th><th>Désignation</th><th>U</th><th>Qté</th><th>P/U</th><th>Total</th></tr></thead>
 <tbody>${itemsRows}</tbody>
 </table>
-<p style="text-align:right;font-weight:700;margin-top:12px">Total : ${formatMontant(row.subtotal ?? row.montant)}</p>
+<p style="text-align:right;font-weight:700;margin-top:12px">HT : ${formatMontant(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).ht)}</p>
+<p style="text-align:right;font-weight:700;margin-top:4px">TVA : ${formatMontant(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).tva)}</p>
+<p style="text-align:right;font-weight:700;margin-top:4px">TTC : ${formatMontant(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).ttc)}</p>
 <p style="text-align:right;margin-top:4px">Solde : ${formatMontant(row.solde ?? 0)} · Reliquat : ${formatMontant(row.reliquat ?? 0)}</p>
 ${paymentsPrintHtml(row.payments)}
 </body></html>`;
@@ -265,7 +278,7 @@ function ViewModal({ row, onClose }) {
                             <table className="w-full text-sm min-w-[640px]">
                                 <thead>
                                     <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                                        {['Réf', 'Désignation', 'Qte', 'Prix/U', 'Sous-Total'].map((h) => (
+                                        {['Réf', 'Désignation', 'Qte', 'P/U', 'Total'].map((h) => (
                                             <th key={h} className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center whitespace-nowrap">{h}</th>
                                         ))}
                                     </tr>
@@ -286,11 +299,24 @@ function ViewModal({ row, onClose }) {
                                 <tfoot>
                                     <tr className="bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700">
                                         <td colSpan={4} className="px-3 py-2.5 text-right text-xs font-bold uppercase tracking-wider text-slate-500">Total</td>
-                                        <td className="px-3 py-2.5 text-center tabular-nums font-bold text-brand-navy dark:text-orange-400">{formatMontantDisplay(total || row.subtotal || row.montant)}</td>
+                                        <td className="px-3 py-2.5 text-center tabular-nums font-bold text-brand-navy dark:text-orange-400">{formatMontantDisplay(total || row.total_ttc || row.subtotal || row.montant)}</td>
                                     </tr>
                                 </tfoot>
                             </table>
                         </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                        {[
+                            ['HT', amountsFromTtc(total || row.total_ttc || row.subtotal || row.montant).ht],
+                            ['TVA', amountsFromTtc(total || row.total_ttc || row.subtotal || row.montant).tva],
+                            ['TTC', amountsFromTtc(total || row.total_ttc || row.subtotal || row.montant).ttc],
+                        ].map(([label, value]) => (
+                            <div key={label} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-center">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+                                <p className="mt-1 text-sm font-semibold tabular-nums text-slate-800 dark:text-white">{formatMontantDisplay(value)}</p>
+                            </div>
+                        ))}
                     </div>
 
                     <PaymentsTable payments={row.payments} solde={row.solde} reliquat={row.reliquat} />
@@ -362,6 +388,8 @@ export default function BonAchatsPage() {
         () => lines.reduce((sum, l) => sum + (parseFloat(lineSubtotal(l)) || 0), 0).toFixed(2),
         [lines],
     );
+
+    const bonAmounts = useMemo(() => amountsFromTtc(totalBon), [totalBon]);
 
     const totalQteBons = useMemo(
         () => filteredRows.reduce((sum, row) => sum + orderTotalQuantity(row), 0),
@@ -697,7 +725,11 @@ export default function BonAchatsPage() {
                                     <div className="flex items-center gap-3 text-[11px] font-bold tabular-nums text-white">
                                         <span>QTE total : <span className="text-orange-300">{totalQteBon.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}</span></span>
                                         <span className="text-white/40">|</span>
-                                        <span>Montant total : <span className="text-orange-300">{formatMontantDisplay(totalBon)}</span></span>
+                                        <span>HT : <span className="text-orange-300">{formatMontantDisplay(bonAmounts.ht)}</span></span>
+                                        <span className="text-white/40">|</span>
+                                        <span>TVA : <span className="text-orange-300">{formatMontantDisplay(bonAmounts.tva)}</span></span>
+                                        <span className="text-white/40">|</span>
+                                        <span>TTC : <span className="text-orange-300">{formatMontantDisplay(bonAmounts.ttc)}</span></span>
                                     </div>
                                 </div>
                                 <div ref={linesScrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
@@ -738,7 +770,7 @@ export default function BonAchatsPage() {
                                                         <input type="number" inputMode="decimal" step="0.01" min="0" value={line.unit_price} onChange={(e) => updateLine(line.key, { unit_price: e.target.value })} placeholder="0.00" className={lineInputMobile} />
                                                     </label>
                                                     <label className="min-w-0">
-                                                        <span className="block mb-0.5 text-[9px] font-bold uppercase text-slate-400 text-center">S/Total</span>
+                                                        <span className="block mb-0.5 text-[9px] font-bold uppercase text-slate-400 text-center">Total</span>
                                                         <input type="text" readOnly value={lineSubtotal(line)} className={lineReadOnlyMobile} />
                                                     </label>
                                                 </div>
@@ -749,7 +781,7 @@ export default function BonAchatsPage() {
                                         <table className="w-full text-sm min-w-[780px]">
                                             <thead className="sticky top-0 z-10">
                                                 <tr className="bg-slate-50 dark:bg-slate-800/95 border-b border-slate-200 dark:border-slate-700">
-                                                    {['Réf', 'Désignation', 'U', 'Qté', 'P/U', 'S/Total', ''].map((h) => (
+                                                    {['Réf', 'Désignation', 'U', 'Qté', 'P/U', 'Total', ''].map((h) => (
                                                         <th key={h || 'act'} className="px-2 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center whitespace-nowrap">{h}</th>
                                                     ))}
                                                 </tr>
@@ -803,7 +835,11 @@ export default function BonAchatsPage() {
                                 <div className="shrink-0 px-3 py-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-3 bg-slate-50/95 dark:bg-slate-800/90 text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
                                     <span>QTE total : <span className="text-brand-navy dark:text-orange-400">{totalQteBon.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}</span></span>
                                     <span className="text-slate-300 dark:text-slate-600">|</span>
-                                    <span>Montant total : <span className="text-brand-navy dark:text-orange-400">{formatMontantDisplay(totalBon)}</span></span>
+                                    <span>HT : <span className="text-brand-navy dark:text-orange-400">{formatMontantDisplay(bonAmounts.ht)}</span></span>
+                                    <span className="text-slate-300 dark:text-slate-600">|</span>
+                                    <span>TVA : <span className="text-brand-navy dark:text-orange-400">{formatMontantDisplay(bonAmounts.tva)}</span></span>
+                                    <span className="text-slate-300 dark:text-slate-600">|</span>
+                                    <span>TTC : <span className="text-brand-navy dark:text-orange-400">{formatMontantDisplay(bonAmounts.ttc)}</span></span>
                                 </div>
                             </div>
 
@@ -909,10 +945,22 @@ export default function BonAchatsPage() {
                             tone="emerald"
                         />
                         <TableKpiChip
-                            label="Total Montant"
+                            label="Total TTC"
                             value={formatMontantDisplay(totalMontantBons)}
                             icon={Wallet}
                             tone="amber"
+                        />
+                        <TableKpiChip
+                            label="Total HT"
+                            value={formatMontantDisplay(amountsFromTtc(totalMontantBons).ht)}
+                            icon={Wallet}
+                            tone="sky"
+                        />
+                        <TableKpiChip
+                            label="TVA"
+                            value={formatMontantDisplay(amountsFromTtc(totalMontantBons).tva)}
+                            icon={Wallet}
+                            tone="white"
                         />
                         <TableKpiChip
                             label="Reliquat"
@@ -937,7 +985,9 @@ export default function BonAchatsPage() {
                                 onOpen={() => setViewRow(row)}
                                 fields={[
                                     { label: 'Client livré', value: row.client_livre || '—', full: true },
-                                    { label: 'Total', value: formatMontantDisplay(row.subtotal ?? row.montant), className: 'font-bold text-brand-navy dark:text-orange-400' },
+                                    { label: 'HT', value: formatMontantDisplay(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).ht), className: 'font-bold text-slate-700 dark:text-slate-200' },
+                                    { label: 'TVA', value: formatMontantDisplay(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).tva), className: 'font-bold text-slate-700 dark:text-slate-200' },
+                                    { label: 'TTC', value: formatMontantDisplay(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).ttc), className: 'font-bold text-brand-navy dark:text-orange-400' },
                                     {
                                         label: 'Solde',
                                         value: formatMontantDisplay(row.solde ?? 0),
@@ -962,10 +1012,10 @@ export default function BonAchatsPage() {
                     </MobileCardList>
                 </div>
                 <div className="hidden lg:block flex-1 min-h-0 min-w-0 overflow-x-auto overflow-y-auto overscroll-contain">
-                    <table className="w-full text-sm min-w-[1100px]">
+                    <table className="w-full text-sm min-w-[1200px]">
                         <thead className="sticky top-0 z-10">
                             <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
-                                {['Date', 'N° B-A', 'Fournisseur', 'N° Frns', 'Client Livré', 'Ville', 'Qté totale', 'Total', 'Solde', 'Reliquat', 'Échéance', 'Actions'].map((h) => (
+                                {['Date', 'N° B-A', 'Fournisseur', 'N° Frns', 'Client Livré', 'Ville', 'Qté totale', 'HT', 'TVA', 'TTC', 'Solde', 'Reliquat', 'Échéance', 'Actions'].map((h) => (
                                     <th key={h} className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap text-center">{h}</th>
                                 ))}
                             </tr>
@@ -973,7 +1023,7 @@ export default function BonAchatsPage() {
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                             {loading ? (
                                 [...Array(3)].map((_, i) => (
-                                    <tr key={i}>{[...Array(12)].map((__, j) => (
+                                    <tr key={i}>{[...Array(14)].map((__, j) => (
                                         <td key={j} className="px-4 py-3 text-center"><div className="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto max-w-[80px]" /></td>
                                     ))}</tr>
                                 ))
@@ -994,7 +1044,9 @@ export default function BonAchatsPage() {
                                         <td className="px-4 py-2.5 text-center font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
                                             {orderTotalQuantity(row).toLocaleString('fr-FR', { maximumFractionDigits: 3 })}
                                         </td>
-                                        <td className="px-4 py-2.5 text-center font-semibold tabular-nums text-brand-navy dark:text-orange-400">{formatMontantDisplay(row.subtotal ?? row.montant)}</td>
+                                        <td className="px-4 py-2.5 text-center font-semibold tabular-nums text-slate-700 dark:text-slate-200">{formatMontantDisplay(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).ht)}</td>
+                                        <td className="px-4 py-2.5 text-center font-semibold tabular-nums text-slate-700 dark:text-slate-200">{formatMontantDisplay(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).tva)}</td>
+                                        <td className="px-4 py-2.5 text-center font-semibold tabular-nums text-brand-navy dark:text-orange-400">{formatMontantDisplay(amountsFromTtc(row.total_ttc ?? row.subtotal ?? row.montant).ttc)}</td>
                                         <td className={`px-4 py-2.5 text-center font-semibold tabular-nums ${Number(row.solde) <= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
                                             {formatMontantDisplay(row.solde ?? 0)}
                                         </td>
@@ -1022,7 +1074,7 @@ export default function BonAchatsPage() {
                                     </tr>
                                 ))
                             ) : (
-                                <tr><td colSpan={12} className="px-4 py-12 text-center text-slate-400">{hasTableFilters ? 'Aucun bon ne correspond aux filtres' : 'Aucun bon d&apos;achat enregistré'}</td></tr>
+                                <tr><td colSpan={14} className="px-4 py-12 text-center text-slate-400">{hasTableFilters ? 'Aucun bon ne correspond aux filtres' : 'Aucun bon d&apos;achat enregistré'}</td></tr>
                             )}
                         </tbody>
                     </table>

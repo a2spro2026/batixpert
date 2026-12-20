@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes stock-flash {
+    0%, 100% { background-color: transparent; }
+    50% { background-color: rgb(251 191 36 / 0.55); }
+}
+
+.stock-flash,
+.stock-flash td {
+    animation: stock-flash 0.45s ease-in-out 4;
+}
+
 @layer base {
     body {
         @apply font-sans antialiased uppercase;

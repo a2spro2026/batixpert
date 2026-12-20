@@ -217,6 +217,7 @@ class PurchaseOrderApiController extends Controller
 
         $order = DB::transaction(function () use ($validated, $items, $request) {
             $subtotal = collect($items)->sum('total');
+            $amounts = $this->amountsFromTtc((float) $subtotal);
             $first = $items[0] ?? null;
 
             $order = PurchaseOrder::create([
@@ -235,10 +236,10 @@ class PurchaseOrderApiController extends Controller
                 'unit_price' => $first['unit_price'] ?? 0,
                 'quantity' => $first['quantity'] ?? 1,
                 'reference' => 'BA-PENDING',
-                'subtotal' => $subtotal,
-                'total_ht' => $subtotal,
-                'tva' => 0,
-                'total_ttc' => $subtotal,
+                'subtotal' => $amounts['total_ttc'],
+                'total_ht' => $amounts['total_ht'],
+                'tva' => $amounts['tva'],
+                'total_ttc' => $amounts['total_ttc'],
                 'status' => $validated['status'] ?? 'valide',
                 'user_id' => $request->user()->id,
             ]);
@@ -262,9 +263,10 @@ class PurchaseOrderApiController extends Controller
         $validated = $this->validated($request, true);
         $items = $this->normalizeItems($validated);
         $subtotal = collect($items)->sum('total');
+        $amounts = $this->amountsFromTtc((float) $subtotal);
         $first = $items[0] ?? null;
 
-        DB::transaction(function () use ($purchaseOrder, $validated, $items, $subtotal, $first) {
+        DB::transaction(function () use ($purchaseOrder, $validated, $items, $amounts, $first) {
             $purchaseOrder->update([
                 'supplier_id' => $validated['supplier_id'] ?? $purchaseOrder->supplier_id,
                 'order_date' => $validated['order_date'] ?? $purchaseOrder->order_date,
@@ -280,10 +282,10 @@ class PurchaseOrderApiController extends Controller
                 'unit' => $first['unit'] ?? $purchaseOrder->unit,
                 'unit_price' => $first['unit_price'] ?? $purchaseOrder->unit_price,
                 'quantity' => $first['quantity'] ?? $purchaseOrder->quantity,
-                'subtotal' => $subtotal,
-                'total_ht' => $subtotal,
-                'tva' => 0,
-                'total_ttc' => $subtotal,
+                'subtotal' => $amounts['total_ttc'],
+                'total_ht' => $amounts['total_ht'],
+                'tva' => $amounts['tva'],
+                'total_ttc' => $amounts['total_ttc'],
                 'status' => $validated['status'] ?? $purchaseOrder->status,
             ]);
 
@@ -339,6 +341,19 @@ class PurchaseOrderApiController extends Controller
         return $request->validate($rules);
     }
 
+    /** Le prix saisi est TTC. TVA 20 % : HT = TTC / 1,20. */
+    private function amountsFromTtc(float $totalTtc): array
+    {
+        $totalTtc = round($totalTtc, 2);
+        $totalHt = round($totalTtc / 1.20, 2);
+
+        return [
+            'total_ttc' => $totalTtc,
+            'total_ht' => $totalHt,
+            'tva' => round($totalTtc - $totalHt, 2),
+        ];
+    }
+
     private function normalizeItems(array $validated): array
     {
         if (! empty($validated['items']) && is_array($validated['items'])) {
@@ -383,7 +398,7 @@ class PurchaseOrderApiController extends Controller
                 'unit' => $item['unit'],
                 'quantity' => $item['quantity'],
                 'unit_price' => $item['unit_price'],
-                'tva_rate' => 0,
+                'tva_rate' => 20,
                 'total' => $item['total'],
             ]);
         }
@@ -422,7 +437,8 @@ class PurchaseOrderApiController extends Controller
     {
         $order->loadMissing(['supplier', 'items', 'paymentAllocations.payment']);
 
-        $montantBon = round((float) $order->total_ttc, 2);
+        $amounts = $this->amountsFromTtc((float) ($order->total_ttc ?: $order->subtotal));
+        $montantBon = $amounts['total_ttc'];
         $montantPaye = $order->effectiveMontantPaye();
         $solde = $order->computeSolde();
         $reliquat = round(max($montantPaye - $montantBon, 0), 2);
@@ -440,8 +456,11 @@ class PurchaseOrderApiController extends Controller
             'unit' => $order->unit,
             'unit_price' => number_format((float) $order->unit_price, 2, '.', ''),
             'quantity' => (float) $order->quantity,
-            'subtotal' => number_format((float) $order->subtotal, 2, '.', ''),
-            'montant' => number_format((float) $order->total_ttc, 2, '.', ''),
+            'subtotal' => number_format($amounts['total_ttc'], 2, '.', ''),
+            'montant' => number_format($amounts['total_ttc'], 2, '.', ''),
+            'total_ht' => number_format($amounts['total_ht'], 2, '.', ''),
+            'tva' => number_format($amounts['tva'], 2, '.', ''),
+            'total_ttc' => number_format($amounts['total_ttc'], 2, '.', ''),
             'montant_paye' => number_format($montantPaye, 2, '.', ''),
             'solde' => number_format($solde, 2, '.', ''),
             'reliquat' => number_format($reliquat, 2, '.', ''),

@@ -195,6 +195,17 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        if ($supplierInvoice->items()->count() === 0) {
+            $supplierInvoice->items()->create([
+                'product_id' => null,
+                'article_reference' => $product?->reference,
+                'description' => $product?->name ?: 'Fournitures',
+                'quantity' => 1,
+                'unit_price' => 12000,
+                'total' => 12000,
+            ]);
+        }
+
         Payment::firstOrCreate(
             ['reference' => 'REG-F-001'],
             [

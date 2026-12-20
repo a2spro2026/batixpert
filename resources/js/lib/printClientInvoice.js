@@ -128,6 +128,13 @@ function logoSrc() {
     return '/images/fatari-logo.png';
 }
 
+function fatariBackgroundSrc() {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+        return `${window.location.origin}/images/fatari-background.jpg`;
+    }
+    return '/images/fatari-background.jpg';
+}
+
 function remisePct(item) {
     const qty = Number(item.quantity) || 0;
     const price = Number(item.unit_price) || 0;
@@ -233,7 +240,7 @@ export function buildClientInvoicePrintHtml(row, withHeader = true) {
     const company = companyOf(row);
     const items = Array.isArray(row.items) ? row.items : [];
     const filled = items.map((item, idx) => {
-        return `<tr>
+        return `<tr class="item">
             <td class="c">${idx + 1}</td>
             <td class="c">${blank(item.article_reference)}</td>
             <td class="left">${blank(item.description)}</td>
@@ -246,13 +253,9 @@ export function buildClientInvoicePrintHtml(row, withHeader = true) {
         </tr>`;
     });
 
-    const minRows = Math.max(18, items.length);
-    const pad = minRows - items.length;
-    for (let i = 0; i < pad; i += 1) {
-        filled.push(`<tr class="empty">
-            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
-        </tr>`);
-    }
+    filled.push(`<tr class="empty">
+        <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+    </tr>`);
 
     const totalRemise = items.reduce((s, i) => s + (Number(i.remise) || 0), 0);
     const tva = Number(row.tva) || 0;
@@ -262,7 +265,11 @@ export function buildClientInvoicePrintHtml(row, withHeader = true) {
     const clientCode = clientCodeOf(row);
     const words = amountToFrenchDh(row.total_ttc);
 
-    const headerBlock = withHeader
+    const useFatariBackground = withHeader && row.depot === 'depot_b';
+
+    const headerBlock = useFatariBackground
+        ? ''
+        : withHeader
         ? `<div class="head">
             <div class="brand">
               ${company.logo
@@ -279,7 +286,9 @@ export function buildClientInvoicePrintHtml(row, withHeader = true) {
 
     const legalVal = (value) => (String(value ?? '').trim() ? escapeHtml(String(value).trim()) : '');
 
-    const footerLegal = withHeader
+    const footerLegal = useFatariBackground
+        ? ''
+        : withHeader
         ? `<div class="legal">
             Adresse: ${legalVal(company.address)}
             &nbsp;|&nbsp; Tel: ${legalVal(company.tel)}
@@ -317,7 +326,30 @@ body {
   padding: 10mm 11mm 8mm;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
+.sheet-fatari {
+  height: 297mm;
+  min-height: 297mm;
+  padding: 38mm 12mm 28mm;
+  overflow: hidden;
+}
+.sheet-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 0;
+  pointer-events: none;
+}
+.sheet-fatari > *:not(.sheet-bg) { position: relative; z-index: 1; }
+.sheet-fatari .doc-title { margin-top: 0; }
+.sheet-fatari .table-wrap { min-height: 118mm; }
+.sheet-fatari table.lines,
+.sheet-fatari table.lines td { background: transparent; }
+.sheet-fatari table.lines th,
+.sheet-fatari .totals td.lbl { background: rgba(207, 207, 207, 0.82); }
 .head { margin-bottom: 8px; min-height: 22mm; }
 .head-plain { min-height: 18mm; }
 .brand { display: flex; align-items: flex-start; gap: 10px; }
@@ -351,24 +383,38 @@ table.lines {
   height: 100%;
   border-collapse: collapse;
   table-layout: fixed;
+  border: 1.6px solid #111;
 }
 table.lines th, table.lines td {
-  border: 1px solid #222;
-  padding: 2px 4px;
+  border-left: 1px solid #333;
+  border-right: 1px solid #333;
+  border-top: 0;
+  border-bottom: 0;
+  padding: 3px 5px;
   vertical-align: middle;
-  font-size: 10.5px;
+  font-size: 11px;
 }
 table.lines th {
-  background: #d9d9d9;
+  background: #cfcfcf;
   font-weight: 700;
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
+  height: 32px;
+  padding: 8px 4px;
+  border-top: 1.6px solid #111;
+  border-bottom: 1.6px solid #111;
 }
 table.lines td.c { text-align: center; }
 table.lines td.left { text-align: left; }
 table.lines td.num { text-align: right; font-variant-numeric: tabular-nums; }
-table.lines tbody tr { height: 18px; }
-table.lines tr.empty td { height: 18px; }
+table.lines tbody tr.item td {
+  height: 24px;
+  border-bottom: 1.35px solid #222;
+}
+table.lines tbody tr.empty td {
+  height: 100%;
+  border-bottom: 0;
+}
 .col-l { width: 5%; }
 .col-code { width: 12%; }
 .col-nom { width: 34%; }
@@ -388,18 +434,20 @@ table.lines tr.empty td { height: 18px; }
 .bottom-left { flex: 1; font-size: 11px; line-height: 1.45; padding-top: 2px; }
 .bottom-left .words { margin-top: 2px; font-weight: 700; text-transform: uppercase; }
 .totals {
-  width: 78mm;
+  width: 82mm;
   border-collapse: collapse;
   flex: none;
+  border: 1.6px solid #111;
 }
 .totals td {
-  border: 1px solid #222;
-  padding: 3px 6px;
-  font-size: 11px;
+  border: 1px solid #333;
+  padding: 7px 8px;
+  font-size: 12px;
+  height: 28px;
 }
 .totals td.lbl {
-  width: 46%;
-  background: #d9d9d9;
+  width: 48%;
+  background: #cfcfcf;
   font-weight: 700;
   text-align: left;
 }
@@ -418,7 +466,8 @@ table.lines tr.empty td { height: 18px; }
 }
 </style></head>
 <body>
-<div class="sheet">
+<div class="sheet${useFatariBackground ? ' sheet-fatari' : ''}">
+  ${useFatariBackground ? `<img class="sheet-bg" src="${escapeHtml(fatariBackgroundSrc())}" alt="">` : ''}
   ${headerBlock}
   <div class="doc-title">Facture client</div>
   <div class="meta">

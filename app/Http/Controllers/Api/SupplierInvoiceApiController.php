@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\DepotStockAdjustment;
+use App\Models\Product;
 use App\Models\SupplierInvoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,17 +19,18 @@ class SupplierInvoiceApiController extends Controller
 
     public function index(Request $request)
     {
-        $query = SupplierInvoice::with(['supplier', 'items'])
+        $query = SupplierInvoice::with(['supplier', 'items.product'])
             ->when($request->depot, fn ($q, $d) => $q->where('depot', $d))
             ->latest('invoice_date')
             ->latest('id');
 
         $invoices = $query->get();
+        $units = $this->unitsFor($invoices);
 
         $totalsQuery = SupplierInvoice::query()->when($request->depot, fn ($q, $d) => $q->where('depot', $d));
 
         return response()->json([
-            'data' => $invoices->map(fn ($i) => $this->format($i))->values()->all(),
+            'data' => $invoices->map(fn ($i) => $this->format($i, $units))->values()->all(),
             'meta' => [
                 'total_ht' => number_format((float) (clone $totalsQuery)->sum('total_ht'), 2, '.', ''),
                 'total_ttc' => number_format((float) (clone $totalsQuery)->sum('total_ttc'), 2, '.', ''),
@@ -43,7 +45,15 @@ class SupplierInvoiceApiController extends Controller
             'depot' => 'required|in:'.implode(',', self::DEPOTS),
         ]);
 
-        return response()->json(['data' => $this->buildStock($validated['depot'])]);
+        return response()->json(['data' => $this->stockForDepot($validated['depot'])]);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function stockForDepot(string $depot): array
+    {
+        return $this->buildStock($depot);
     }
 
     /**
@@ -185,7 +195,9 @@ class SupplierInvoiceApiController extends Controller
 
     public function show(SupplierInvoice $supplier_invoice)
     {
-        return response()->json(['data' => $this->format($supplier_invoice->load(['supplier', 'items']))]);
+        $supplier_invoice->load(['supplier', 'items.product']);
+
+        return response()->json(['data' => $this->format($supplier_invoice, $this->unitsFor(collect([$supplier_invoice])))]);
     }
 
     public function update(Request $request, SupplierInvoice $supplier_invoice)
@@ -273,8 +285,26 @@ class SupplierInvoiceApiController extends Controller
         return 'FA-'.str_pad((string) ($last + 1), 4, '0', STR_PAD_LEFT);
     }
 
-    private function format(SupplierInvoice $i): array
+    private function unitsFor($invoices)
     {
+        $refs = collect($invoices)
+            ->flatMap(fn (SupplierInvoice $invoice) => $invoice->items->pluck('article_reference'))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($refs->isEmpty()) {
+            return collect();
+        }
+
+        return Product::query()->whereIn('reference', $refs)->pluck('unit', 'reference');
+    }
+
+    private function format(SupplierInvoice $i, $units = null): array
+    {
+        $i->loadMissing(['supplier', 'items.product']);
+        $units ??= $this->unitsFor(collect([$i]));
+
         return [
             'id' => $i->id,
             'reference' => $i->reference,
@@ -283,7 +313,9 @@ class SupplierInvoiceApiController extends Controller
             'payment_mode' => $i->payment_mode,
             'photo_url' => $i->photo_path ? asset('storage/'.$i->photo_path) : null,
             'supplier_id' => $i->supplier_id,
+            'supplier_code' => $i->supplier?->code,
             'fournisseur' => $i->supplier?->name ?? '—',
+            'ice' => $i->supplier?->ice,
             'depot' => $i->depot,
             'depot_label' => $this->depotLabel($i->depot),
             'total_ht' => round((float) $i->total_ht, 2),
@@ -298,6 +330,7 @@ class SupplierInvoiceApiController extends Controller
                 'product_id' => $item->product_id,
                 'article_reference' => $item->article_reference,
                 'description' => $item->description,
+                'unit' => $item->product?->unit ?: ($units[$item->article_reference] ?? null),
                 'quantity' => (float) $item->quantity,
                 'unit_price' => round((float) $item->unit_price, 2),
                 'total' => round((float) $item->total, 2),

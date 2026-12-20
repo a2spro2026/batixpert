@@ -130,6 +130,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('supplier-invoices', SupplierInvoiceApiController::class);
 
     Route::get('client-invoices/meta', [ClientInvoiceApiController::class, 'meta']);
+    Route::get('client-invoices/next-reference', [ClientInvoiceApiController::class, 'nextReference']);
     Route::apiResource('client-invoices', ClientInvoiceApiController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
 
     Route::get('supplier-payments/meta', [SupplierPaymentApiController::class, 'meta']);

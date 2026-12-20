@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, X, RefreshCw, Receipt, Trash2, Package, Pencil, Banknote, Printer } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, Minus, X, RefreshCw, Receipt, Trash2, Package, Pencil, Banknote, Printer } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
 import { buildClientInvoicePrintHtml } from '../lib/printClientInvoice';
@@ -38,11 +38,14 @@ const emptyLine = () => ({
     remise: '0',
 });
 
+const STATUTS = ['rev', 'entr', 'promo', 'autre'];
+
 const emptyForm = {
     depot: '',
     reference: '',
     invoice_date: '',
     client_name: '',
+    statut: '',
     invoice_type: 'Facture',
     ice: '',
 };
@@ -62,8 +65,58 @@ function lineSubtotal(line) {
     return Math.max(qty * price - remise, 0);
 }
 
+function articleKey(reference, description) {
+    const ref = String(reference || '').trim().toLowerCase();
+    return ref ? `ref:${ref}` : `desc:${String(description || '').trim().toLowerCase()}`;
+}
+
+function findStockArticle(rows, reference, description) {
+    const ref = String(reference || '').trim().toLowerCase();
+    const name = String(description || '').trim().toLowerCase();
+    if (ref) {
+        const matches = rows.filter((row) => String(row.reference || '').trim().toLowerCase() === ref);
+        if (name) {
+            return matches.find((row) => String(row.designation || '').trim().toLowerCase() === name) || matches[0] || null;
+        }
+        return matches[0] || null;
+    }
+    if (!name) return null;
+    const matches = rows.filter((row) => String(row.designation || '').trim().toLowerCase() === name);
+    return matches.length === 1 ? matches[0] : null;
+}
+
+function qtyMap(lines) {
+    const map = {};
+    for (const line of lines) {
+        const key = articleKey(line.article_reference, line.description);
+        if (key === 'ref:' || key === 'desc:') continue;
+        map[key] = (map[key] || 0) + lineQty(line);
+    }
+    return map;
+}
+
+function stockIssue(line, catalog, restoredQty, entered) {
+    const reference = String(line.article_reference || '').trim();
+    const description = String(line.description || '').trim();
+    if (!reference && !description) return '';
+    const stock = findStockArticle(catalog, reference, description);
+    const label = [reference, description].filter(Boolean).join(' ');
+    if (!stock) return `Produit introuvable : ${label}`;
+    const key = stock.article_key || articleKey(stock.reference, stock.designation);
+    const available = (Number(stock.stock_actuel) || 0) + (restoredQty[key] || 0);
+    if (available <= 0.0005) return `Produit en rupture : ${label}`;
+    if ((entered[key] || 0) - available > 0.0005) return `Produit en rupture : ${label}`;
+    return '';
+}
+
+function lineQty(line) {
+    return parseFloat(String(line.quantity).replace(',', '.')) || 0;
+}
+
 const inputClass =
     'w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-navy/30 focus:border-brand-navy';
+const headerInputClass =
+    'w-full rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-1.5 py-1 text-[11px] outline-none focus:ring-1 focus:ring-brand-navy/30 focus:border-brand-navy';
 const lineInput =
     'w-full rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-1.5 py-1 text-[11px] text-center outline-none focus:ring-1 focus:ring-brand-navy/30';
 
@@ -84,14 +137,21 @@ export default function FactureVentesPage() {
     const visibility = usePageVisibility({ actions: true, kpi: true, filters: true });
     const [filters, setFilters] = useState({ mois: '', depot: '' });
     const [rows, setRows] = useState([]);
-    const [meta, setMeta] = useState({ date_raw: '', types: ['Facture'], ices: [] });
+    const [meta, setMeta] = useState({ date_raw: '', types: ['Facture'], statuts: STATUTS, ices: [] });
+    const nextRefSeq = useRef(0);
     const [summary, setSummary] = useState({ count: 0, total_ttc: 0 });
     const [loading, setLoading] = useState(true);
     const [panelOpen, setPanelOpen] = useState(false);
     const [form, setForm] = useState(emptyForm);
     const [lines, setLines] = useState([emptyLine()]);
+    const linesRef = useRef(lines);
+    linesRef.current = lines;
     const [stockRows, setStockRows] = useState([]);
+    const [stockCatalog, setStockCatalog] = useState([]);
     const [stockLoading, setStockLoading] = useState(false);
+    const [restoredQty, setRestoredQty] = useState({});
+    const [committedLines, setCommittedLines] = useState([emptyLine()]);
+    const [flashKey, setFlashKey] = useState('');
     const [compteInvoices, setCompteInvoices] = useState([]);
     const [compteInvoicesLoading, setCompteInvoicesLoading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -155,19 +215,26 @@ export default function FactureVentesPage() {
     const loadStock = useCallback(async (depot) => {
         if (!depot) {
             setStockRows([]);
+            setStockCatalog([]);
             return;
         }
         setStockLoading(true);
         try {
             const r = await api.get('/supplier-invoices/stock', { params: { depot } });
-            const available = (r.data.data ?? []).filter((s) => Number(s.stock_actuel) > 0.0005);
-            setStockRows(available);
+            const catalog = r.data.data ?? [];
+            setStockCatalog(catalog);
+            setStockRows(catalog.filter((s) => {
+                const key = s.article_key || articleKey(s.reference, s.designation);
+                const available = (Number(s.stock_actuel) || 0) + (restoredQty[key] || 0);
+                return available > 0.0005;
+            }));
         } catch {
             setStockRows([]);
+            setStockCatalog([]);
         } finally {
             setStockLoading(false);
         }
-    }, []);
+    }, [restoredQty]);
 
     const loadCompteInvoices = useCallback(async (depot) => {
         if (!depot) {
@@ -204,8 +271,12 @@ export default function FactureVentesPage() {
             invoice_type: 'Facture',
         });
         setLines([emptyLine()]);
+        setCommittedLines([emptyLine()]);
+        setFlashKey('');
         setError('');
         setStockRows([]);
+        setStockCatalog([]);
+        setRestoredQty({});
         setCompteInvoices([]);
         setPanelOpen(true);
         loadMeta();
@@ -218,6 +289,7 @@ export default function FactureVentesPage() {
             reference: row.reference || '',
             invoice_date: row.invoice_date_raw || '',
             client_name: row.client_name === '—' ? '' : (row.client_name || ''),
+            statut: row.statut || '',
             invoice_type: row.invoice_type || 'Facture',
             ice: row.ice || '',
         });
@@ -230,8 +302,12 @@ export default function FactureVentesPage() {
             remise: String(item.remise ?? '0'),
         }));
         setLines(mapped.length ? mapped : [emptyLine()]);
+        setCommittedLines(mapped.length ? mapped : [emptyLine()]);
+        setFlashKey('');
+        setRestoredQty(qtyMap(mapped));
         setError('');
         setStockRows([]);
+        setStockCatalog([]);
         setCompteInvoices([]);
         setPanelOpen(true);
         loadMeta();
@@ -243,7 +319,11 @@ export default function FactureVentesPage() {
         setError('');
         setForm(emptyForm);
         setLines([emptyLine()]);
+        setCommittedLines([emptyLine()]);
+        setFlashKey('');
         setStockRows([]);
+        setStockCatalog([]);
+        setRestoredQty({});
         setCompteInvoices([]);
     };
 
@@ -311,28 +391,95 @@ export default function FactureVentesPage() {
         if (match?.ice) setField('ice', match.ice);
     };
 
+    const onDepotChange = async (depot) => {
+        const seq = ++nextRefSeq.current;
+        setForm((f) => ({
+            ...f,
+            depot,
+            reference: editingId ? f.reference : '',
+        }));
+        if (editingId || !depot) return;
+        try {
+            const r = await api.get('/client-invoices/next-reference', { params: { depot }, fresh: true });
+            if (seq !== nextRefSeq.current) return;
+            const reference = r.data?.reference || '';
+            setForm((f) => (f.depot === depot ? { ...f, reference } : f));
+        } catch {
+            /* le numéro reste saisissable */
+        }
+    };
+
+    const flashStockArticle = (stock) => {
+        if (!stock) return;
+        setFlashKey(stock.article_key || articleKey(stock.reference, stock.designation));
+    };
+
     const pickStockArticle = (stock) => {
-        setLines((prev) => {
-            const emptyIdx = prev.findIndex((l) => !l.description && !l.article_reference);
-            const nextLine = {
-                key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                article_reference: stock.reference || '',
-                description: stock.designation || '',
-                quantity: '1',
-                unit_price: '',
-                remise: '0',
-            };
-            if (emptyIdx >= 0) {
-                const copy = [...prev];
-                copy[emptyIdx] = { ...copy[emptyIdx], ...nextLine, key: copy[emptyIdx].key };
-                return copy;
-            }
-            return [...prev, nextLine];
-        });
+        const prev = linesRef.current;
+        const emptyIdx = prev.findIndex((l) => !l.description && !l.article_reference);
+        const nextLine = {
+            key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            article_reference: stock.reference || '',
+            description: stock.designation || '',
+            quantity: '1',
+            unit_price: '',
+            remise: '0',
+        };
+        const next = emptyIdx >= 0
+            ? prev.map((line, idx) => (idx === emptyIdx ? { ...line, ...nextLine, key: line.key } : line))
+            : [...prev, nextLine];
+        linesRef.current = next;
+        setLines(next);
+        setCommittedLines(next);
+        flashStockArticle(stock);
     };
 
     const onLineChange = (key, field, value) => {
-        setLines((prev) => prev.map((l) => (l.key === key ? { ...l, [field]: value } : l)));
+        setLines((prev) => {
+            const next = prev.map((line) => {
+                if (line.key !== key) return line;
+                const row = { ...line, [field]: value };
+                if (field === 'article_reference') {
+                    const stock = findStockArticle(stockCatalog, value, '');
+                    if (stock) {
+                        row.article_reference = stock.reference || value;
+                        row.description = stock.designation || '';
+                    }
+                }
+                return row;
+            });
+            linesRef.current = next;
+            return next;
+        });
+        if (field === 'article_reference') {
+            flashStockArticle(findStockArticle(stockCatalog, value, ''));
+        }
+    };
+
+    const finishLineEntry = (key, field) => {
+        const next = linesRef.current.map((line) => {
+            if (line.key !== key) return line;
+            const stock = findStockArticle(
+                stockCatalog,
+                line.article_reference,
+                field === 'article_reference' ? '' : line.description,
+            );
+            if (!stock) return line;
+            return {
+                ...line,
+                article_reference: stock.reference || line.article_reference,
+                description: stock.designation || line.description,
+            };
+        });
+        const line = next.find((row) => row.key === key);
+        const stock = line
+            ? findStockArticle(stockCatalog, line.article_reference, line.description)
+            : null;
+        linesRef.current = next;
+        setLines(next);
+        setCommittedLines(next);
+        flashStockArticle(stock);
+        setError(line ? stockIssue(line, stockCatalog, restoredQty, qtyMap(next)) : '');
     };
 
     const totals = useMemo(() => {
@@ -341,15 +488,42 @@ export default function FactureVentesPage() {
         return { ht, tva, ttc: ht + tva };
     }, [lines]);
 
+    const enteredQty = useMemo(() => qtyMap(committedLines), [committedLines]);
+
+    useEffect(() => {
+        if (!flashKey) return undefined;
+        const row = document.querySelector(`[data-stock-key="${CSS.escape(flashKey)}"]`);
+        row?.scrollIntoView({ block: 'nearest' });
+        const timer = window.setTimeout(() => setFlashKey(''), 1900);
+        return () => window.clearTimeout(timer);
+    }, [flashKey]);
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        if (stockLoading) {
+            setError('Chargement du stock…');
+            return;
+        }
+        const entered = qtyMap(lines);
+        for (const line of lines) {
+            const issue = stockIssue(line, stockCatalog, restoredQty, entered);
+            if (issue) {
+                setError(issue);
+                return;
+            }
+            if (!findStockArticle(stockCatalog, line.article_reference, line.description)) {
+                setError(`Produit introuvable : ${[line.article_reference, line.description].filter(Boolean).join(' ')}`);
+                return;
+            }
+        }
         setSaving(true);
         const payload = {
             depot: form.depot,
             reference: form.reference,
             invoice_date: form.invoice_date,
             client_name: form.client_name,
+            statut: form.statut || null,
             invoice_type: form.invoice_type || null,
             ice: form.ice || null,
             items: lines.map((l) => ({
@@ -370,7 +544,7 @@ export default function FactureVentesPage() {
             load();
             loadMeta();
         } catch (err) {
-            setError(err.response?.data?.message || 'Impossible d\'enregistrer la facture.');
+            setError(err.response?.data?.errors?.items?.[0] || err.response?.data?.message || 'Impossible d\'enregistrer la facture.');
         } finally {
             setSaving(false);
         }
@@ -386,7 +560,7 @@ export default function FactureVentesPage() {
         }
     };
 
-    const headers = ['Date', 'N° Facture', 'Compte', 'Client', 'Type', 'ICE', 'Total TTC', 'Actions'];
+    const headers = ['Date', 'N° Facture', 'Compte', 'Client', 'Statut', 'Type', 'ICE', 'Total TTC', 'Actions'];
 
     return (
         <div className="flex flex-col flex-1 min-h-0 h-full overflow-y-auto overscroll-contain gap-3">
@@ -408,6 +582,16 @@ export default function FactureVentesPage() {
 
             {panelOpen ? (
                 <form onSubmit={handleSubmit} className="glass-card p-3 sm:p-4 shadow-card border border-slate-200/60 dark:border-slate-700/60 space-y-3 flex-1 min-h-0 flex flex-col">
+                    <datalist id="facture-ventes-stock-refs">
+                        {stockRows.map((s) => (
+                            <option key={`ref-${s.article_key || s.reference}`} value={s.reference || ''}>{s.designation || ''}</option>
+                        ))}
+                    </datalist>
+                    <datalist id="facture-ventes-stock-noms">
+                        {stockRows.map((s) => (
+                            <option key={`nom-${s.article_key || s.designation}`} value={s.designation || ''}>{s.reference || ''}</option>
+                        ))}
+                    </datalist>
                     <div className="flex items-center justify-between gap-2 shrink-0">
                         <h3 className="text-sm font-bold uppercase tracking-wide text-brand-navy dark:text-orange-400 flex items-center gap-2">
                             <Receipt className="w-4 h-4" /> {editingId ? 'Modifier facture vente' : 'Saisie facture vente'}
@@ -423,31 +607,28 @@ export default function FactureVentesPage() {
                         </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 shrink-0">
+                    <div className="grid grid-cols-7 gap-1.5 shrink-0">
                         <Field label="Compte">
-                            <select required value={form.depot} onChange={(e) => setField('depot', e.target.value)} className={inputClass}>
+                            <select required value={form.depot} onChange={(e) => onDepotChange(e.target.value)} className={headerInputClass}>
                                 <option value="">Sélectionner…</option>
                                 {DEPOTS.map((d) => (
                                     <option key={d.value} value={d.value}>{d.label}</option>
                                 ))}
                             </select>
                         </Field>
-                        <Field label="N° Facture">
-                            <input required value={form.reference} onChange={(e) => setField('reference', e.target.value)} className={inputClass} placeholder="Ex: FV-2026-001" />
-                        </Field>
                         <Field label="Date">
-                            <input required type="date" value={form.invoice_date} onChange={(e) => setField('invoice_date', e.target.value)} className={inputClass} />
+                            <input required type="date" value={form.invoice_date} onChange={(e) => setField('invoice_date', e.target.value)} className={headerInputClass} />
                         </Field>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 shrink-0">
+                        <Field label="N° Facture">
+                            <input required value={form.reference} onChange={(e) => setField('reference', e.target.value)} className={headerInputClass} placeholder="FA0001" />
+                        </Field>
                         <Field label="Nom client">
                             <input
                                 required
                                 list="facture-ventes-clients"
                                 value={form.client_name}
                                 onChange={(e) => onClientNameChange(e.target.value)}
-                                className={inputClass}
+                                className={headerInputClass}
                             />
                             <datalist id="facture-ventes-clients">
                                 {(meta.ices || []).map((row) => (
@@ -455,10 +636,11 @@ export default function FactureVentesPage() {
                                 ))}
                             </datalist>
                         </Field>
-                        <Field label="Type">
-                            <select value={form.invoice_type} onChange={(e) => setField('invoice_type', e.target.value)} className={inputClass}>
-                                {(meta.types || ['Facture']).map((t) => (
-                                    <option key={t} value={t}>{t}</option>
+                        <Field label="Statut">
+                            <select value={form.statut} onChange={(e) => setField('statut', e.target.value)} className={headerInputClass}>
+                                <option value="">Sélectionner…</option>
+                                {(meta.statuts || STATUTS).map((s) => (
+                                    <option key={s} value={s}>{s}</option>
                                 ))}
                             </select>
                         </Field>
@@ -467,7 +649,7 @@ export default function FactureVentesPage() {
                                 list="facture-ventes-ices"
                                 value={form.ice}
                                 onChange={(e) => setField('ice', e.target.value)}
-                                className={inputClass}
+                                className={headerInputClass}
                                 placeholder="ICE client"
                             />
                             <datalist id="facture-ventes-ices">
@@ -478,27 +660,31 @@ export default function FactureVentesPage() {
                                 ))}
                             </datalist>
                         </Field>
+                        <Field label="Type">
+                            <select value={form.invoice_type} onChange={(e) => setField('invoice_type', e.target.value)} className={headerInputClass}>
+                                {(meta.types || ['Facture']).map((t) => (
+                                    <option key={t} value={t}>{t}</option>
+                                ))}
+                            </select>
+                        </Field>
                     </div>
 
-                    {/* Saisie (grand) à gauche · Stock dispo (petit) à droite */}
-                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)] gap-3 min-h-0 flex-1">
+                    {/* Saisie à gauche · Factures compte et stock dispo à droite */}
+                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] gap-3 min-h-0 flex-1">
                         <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[280px]">
                             <div className="px-3 py-2 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 border-b-2 border-brand-orange">
                                 <p className="text-[11px] font-bold uppercase tracking-wide">Tableau de saisie</p>
-                                <button type="button" onClick={() => setLines((prev) => [...prev, emptyLine()])} className="inline-flex items-center gap-1 text-[11px] font-bold text-white/90 hover:text-white">
-                                    <Plus className="w-3.5 h-3.5" /> Ligne
-                                </button>
                             </div>
                             <div className="overflow-auto flex-1 min-h-0">
-                                <table className="w-full text-xs table-fixed min-w-[720px]">
+                                <table className="w-full text-xs table-fixed min-w-[620px]">
                                     <colgroup>
-                                        <col style={{ width: '16%' }} />
-                                        <col style={{ width: '16%' }} />
-                                        <col style={{ width: '16%' }} />
-                                        <col style={{ width: '16%' }} />
-                                        <col style={{ width: '16%' }} />
-                                        <col style={{ width: '16%' }} />
-                                        <col style={{ width: '4%' }} />
+                                        <col style={{ width: '15%' }} />
+                                        <col style={{ width: '15%' }} />
+                                        <col style={{ width: '15%' }} />
+                                        <col style={{ width: '15%' }} />
+                                        <col style={{ width: '15%' }} />
+                                        <col style={{ width: '15%' }} />
+                                        <col style={{ width: '10%' }} />
                                     </colgroup>
                                     <thead className="sticky top-0 z-10">
                                         <tr className="bg-[#1e3a5f]">
@@ -512,9 +698,9 @@ export default function FactureVentesPage() {
                                     <tbody>
                                         {lines.map((line) => (
                                             <tr key={line.key} className="border-b border-slate-100 dark:border-slate-800">
-                                                <td className="px-1 py-1 align-middle"><input value={line.article_reference} onChange={(e) => onLineChange(line.key, 'article_reference', e.target.value)} className={lineInput} /></td>
-                                                <td className="px-1 py-1 align-middle"><input required value={line.description} onChange={(e) => onLineChange(line.key, 'description', e.target.value)} className={lineInput} /></td>
-                                                <td className="px-1 py-1 align-middle"><input required value={line.quantity} onChange={(e) => onLineChange(line.key, 'quantity', e.target.value)} className={lineInput} /></td>
+                                                <td className="px-1 py-1 align-middle"><input value={line.article_reference} onChange={(e) => onLineChange(line.key, 'article_reference', e.target.value)} onBlur={() => finishLineEntry(line.key, 'article_reference')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finishLineEntry(line.key, 'article_reference'); } }} className={lineInput} list="facture-ventes-stock-refs" /></td>
+                                                <td className="px-1 py-1 align-middle"><input required value={line.description} onChange={(e) => onLineChange(line.key, 'description', e.target.value)} onBlur={() => finishLineEntry(line.key, 'description')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finishLineEntry(line.key, 'description'); } }} className={lineInput} list="facture-ventes-stock-noms" /></td>
+                                                <td className="px-1 py-1 align-middle"><input required value={line.quantity} onChange={(e) => onLineChange(line.key, 'quantity', e.target.value)} onBlur={() => finishLineEntry(line.key, 'quantity')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finishLineEntry(line.key, 'quantity'); } }} className={lineInput} /></td>
                                                 <td className="px-1 py-1 align-middle"><input required value={line.unit_price} onChange={(e) => onLineChange(line.key, 'unit_price', e.target.value)} className={lineInput} /></td>
                                                 <td className="px-1 py-1 align-middle"><input value={line.remise} onChange={(e) => onLineChange(line.key, 'remise', e.target.value)} className={lineInput} /></td>
                                                 <td className="px-1.5 py-1 align-middle">
@@ -526,14 +712,39 @@ export default function FactureVentesPage() {
                                                     </div>
                                                 </td>
                                                 <td className="px-0.5 py-1 text-center align-middle">
-                                                    <button
-                                                        type="button"
-                                                        disabled={lines.length <= 1}
-                                                        onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-                                                        className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-30"
-                                                    >
-                                                        <Trash2 className="w-3.5 h-3.5" />
-                                                    </button>
+                                                    <div className="flex items-center justify-center gap-1">
+                                                        <button
+                                                            type="button"
+                                                            title="Retirer l'article"
+                                                            disabled={lines.length <= 1}
+                                                            onClick={() => {
+                                                                const prev = linesRef.current;
+                                                                if (prev.length <= 1) return;
+                                                                const next = prev.filter((l) => l.key !== line.key);
+                                                                linesRef.current = next;
+                                                                setLines(next);
+                                                                setCommittedLines(next);
+                                                            }}
+                                                            className="p-1 rounded-md border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 disabled:opacity-30"
+                                                        >
+                                                            <Minus className="w-3.5 h-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            title="Ajouter un article"
+                                                            onClick={() => setLines((prev) => {
+                                                                const nextLine = emptyLine();
+                                                                const idx = prev.findIndex((l) => l.key === line.key);
+                                                                if (idx < 0) return [...prev, nextLine];
+                                                                const next = [...prev];
+                                                                next.splice(idx + 1, 0, nextLine);
+                                                                return next;
+                                                            })}
+                                                            className="p-1 rounded-md border border-orange-200 dark:border-orange-800 text-brand-navy dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/40"
+                                                        >
+                                                            <Plus className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}
@@ -547,7 +758,7 @@ export default function FactureVentesPage() {
                             </div>
                         </div>
 
-                        <div className="flex flex-col gap-2 min-h-0 max-h-[520px]">
+                        <div className="flex flex-col gap-2 min-h-0">
                             {/* Factures déjà saisies (même compte) — pour voir le N° à taper */}
                             <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[140px] flex-1">
                                 <div className="px-2.5 py-2 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 gap-1 border-b-2 border-brand-orange">
@@ -567,9 +778,9 @@ export default function FactureVentesPage() {
                                         <table className="w-full text-[10px] table-fixed">
                                             <thead className="sticky top-0 z-10">
                                                 <tr className="bg-[#1e3a5f]">
-                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">N° Fact</th>
-                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Date</th>
-                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Client</th>
+                                                    <th className="w-[28%] px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">N° Fact</th>
+                                                    <th className="w-[28%] px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Date</th>
+                                                    <th className="px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Client</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -584,7 +795,7 @@ export default function FactureVentesPage() {
                                                     >
                                                         <td className="px-1.5 py-1 text-center font-mono font-bold text-brand-navy dark:text-orange-400">{inv.reference || '—'}</td>
                                                         <td className="px-1 py-1 text-center text-slate-600 dark:text-slate-300">{inv.invoice_date || '—'}</td>
-                                                        <td className="px-1 py-1 text-center truncate max-w-[90px]" title={inv.client_name || ''}>{inv.client_name || '—'}</td>
+                                                        <td className="px-1.5 py-1 text-center truncate" title={inv.client_name || ''}>{inv.client_name || '—'}</td>
                                                     </tr>
                                                 )) : (
                                                     <tr><td colSpan={3} className="px-2 py-4 text-center text-slate-400">Aucune facture</td></tr>
@@ -614,28 +825,36 @@ export default function FactureVentesPage() {
                                         <table className="w-full text-[10px] table-fixed">
                                             <thead className="sticky top-0 z-10">
                                                 <tr className="bg-[#1e3a5f]">
-                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Art.</th>
-                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Qté</th>
-                                                    <th className="px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange w-7" />
+                                                    <th className="px-1.5 py-2 text-left text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Art.</th>
+                                                    <th className="w-[22%] px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Qté dispo</th>
+                                                    <th className="w-[22%] px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Stc fina</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 {stockLoading ? (
                                                     <tr><td colSpan={3} className="px-2 py-4 text-center text-slate-400">…</td></tr>
-                                                ) : stockRows.length ? stockRows.map((s) => (
-                                                    <tr key={s.article_key || `${s.reference}-${s.designation}`} className="border-b border-slate-100 dark:border-slate-800 hover:bg-emerald-50/50 dark:hover:bg-slate-800/50">
+                                                ) : stockRows.length ? stockRows.map((s) => {
+                                                    const key = s.article_key || articleKey(s.reference, s.designation);
+                                                    const dispo = Number(s.stock_actuel) || 0;
+                                                    const fina = dispo + (restoredQty[key] || 0) - (enteredQty[key] || 0);
+                                                    return (
+                                                    <tr key={key} data-stock-key={key} className={`border-b border-slate-100 dark:border-slate-800 hover:bg-emerald-50/50 dark:hover:bg-slate-800/50 ${flashKey === key ? 'stock-flash' : ''}`}>
                                                         <td className="px-1.5 py-1 text-left leading-tight">
-                                                            <div className="font-mono text-[9px] text-brand-navy dark:text-orange-400 truncate">{s.reference || '—'}</div>
-                                                            <div className="truncate text-slate-700 dark:text-slate-200" title={s.designation || ''}>{s.designation || '—'}</div>
+                                                            <div className="flex items-center gap-1 min-w-0">
+                                                                <div className="min-w-0 flex-1">
+                                                                    <div className="font-mono text-[9px] text-brand-navy dark:text-orange-400 truncate">{s.reference || '—'}</div>
+                                                                    <div className="truncate text-slate-700 dark:text-slate-200" title={s.designation || ''}>{s.designation || '—'}</div>
+                                                                </div>
+                                                                <button type="button" onClick={() => pickStockArticle(s)} className="inline-flex shrink-0 rounded bg-brand-navy/10 text-brand-navy dark:bg-orange-500/15 dark:text-orange-400 p-0.5" title="Ajouter à la saisie">
+                                                                    <Plus className="w-3 h-3" />
+                                                                </button>
+                                                            </div>
                                                         </td>
-                                                        <td className="px-1 py-1 text-center font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{formatQty(s.stock_actuel)}</td>
-                                                        <td className="px-0.5 py-1 text-center">
-                                                            <button type="button" onClick={() => pickStockArticle(s)} className="inline-flex rounded bg-brand-navy/10 text-brand-navy dark:bg-orange-500/15 dark:text-orange-400 p-0.5" title="Ajouter à la saisie">
-                                                                <Plus className="w-3 h-3" />
-                                                            </button>
-                                                        </td>
+                                                        <td className="px-1 py-1 text-center font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{formatQty(dispo)}</td>
+                                                        <td className={`px-1 py-1 text-center font-bold tabular-nums ${fina < -0.0005 ? 'text-rose-600 dark:text-rose-400' : 'text-brand-navy dark:text-orange-400'}`}>{formatQty(fina)}</td>
                                                     </tr>
-                                                )) : (
+                                                    );
+                                                }) : (
                                                     <tr><td colSpan={3} className="px-2 py-4 text-center text-slate-400">Vide</td></tr>
                                                 )}
                                             </tbody>
@@ -715,6 +934,7 @@ export default function FactureVentesPage() {
                                         ]}
                                         fields={[
                                             { label: 'Date', value: row.invoice_date || '—' },
+                                            { label: 'Statut', value: row.statut || '—' },
                                             { label: 'ICE', value: row.ice || '—', full: true },
                                         ]}
                                         actions={[
@@ -729,7 +949,7 @@ export default function FactureVentesPage() {
                         </MobileCardList>
                     </div>
                     <div className="hidden lg:block overflow-x-auto">
-                        <table className="w-full text-sm min-w-[900px]">
+                        <table className="w-full text-sm min-w-[980px]">
                             <thead>
                                 <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
                                     {headers.map((h) => (
@@ -759,6 +979,7 @@ export default function FactureVentesPage() {
                                         <td className="px-3 py-2.5 text-center font-mono text-xs font-semibold text-brand-navy dark:text-orange-400">{row.reference}</td>
                                         <td className="px-3 py-2.5 text-center text-xs">{row.depot_label || '—'}</td>
                                         <td className="px-3 py-2.5 text-center font-medium">{row.client_name || '—'}</td>
+                                        <td className="px-3 py-2.5 text-center text-xs">{row.statut || '—'}</td>
                                         <td className="px-3 py-2.5 text-center text-xs">{row.invoice_type || '—'}</td>
                                         <td className="px-3 py-2.5 text-center text-xs">{row.ice || '—'}</td>
                                         <td className={`px-3 py-2.5 text-center tabular-nums font-semibold ${paid ? 'text-emerald-800 dark:text-emerald-300' : 'text-emerald-700 dark:text-emerald-400'}`}>{formatMontant(row.total_ttc)}</td>

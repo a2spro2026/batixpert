@@ -10,10 +10,14 @@ use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ClientInvoiceApiController extends Controller
 {
     private const DEPOTS = ['depot_a', 'depot_b', 'depot_c'];
+
+    private const STATUTS = ['rev', 'entr', 'promo', 'autre'];
 
     public function index(Request $request)
     {
@@ -51,13 +55,30 @@ class ClientInvoiceApiController extends Controller
                 ['value' => 'depot_c', 'label' => 'Ste Aabach Lilbinae'],
             ],
             'types' => ['Facture', 'Avoir', 'Proforma', 'Autre'],
+            'statuts' => self::STATUTS,
             'ices' => $this->rememberedIces(),
+        ]);
+    }
+
+    public function nextReference(Request $request)
+    {
+        $validated = $request->validate([
+            'depot' => 'required|in:'.implode(',', self::DEPOTS),
+            'ignore_id' => 'nullable|integer',
+        ]);
+
+        return response()->json([
+            'reference' => $this->nextReferenceForDepot(
+                $validated['depot'],
+                isset($validated['ignore_id']) ? (int) $validated['ignore_id'] : null,
+            ),
         ]);
     }
 
     public function store(Request $request)
     {
         $validated = $this->validated($request);
+        $this->assertSellableItems($validated['depot'], $validated['items']);
 
         $invoice = DB::transaction(function () use ($validated) {
             $items = collect($validated['items'])->map(function (array $item) {
@@ -101,6 +122,7 @@ class ClientInvoiceApiController extends Controller
                 'depot' => $validated['depot'],
                 'client_name' => $clientName !== '' ? $clientName : null,
                 'invoice_type' => $validated['invoice_type'] ?? null,
+                'statut' => $validated['statut'] ?? null,
                 'ice' => $ice !== '' ? $ice : null,
                 'reference' => $validated['reference'],
                 'invoice_date' => $validated['invoice_date'],
@@ -129,6 +151,7 @@ class ClientInvoiceApiController extends Controller
     public function update(Request $request, ClientInvoice $client_invoice)
     {
         $validated = $this->validated($request, $client_invoice->id);
+        $this->assertSellableItems($validated['depot'], $validated['items'], $client_invoice);
 
         $invoice = DB::transaction(function () use ($validated, $client_invoice) {
             $items = collect($validated['items'])->map(function (array $item) {
@@ -174,6 +197,7 @@ class ClientInvoiceApiController extends Controller
                 'depot' => $validated['depot'],
                 'client_name' => $clientName !== '' ? $clientName : null,
                 'invoice_type' => $validated['invoice_type'] ?? null,
+                'statut' => $validated['statut'] ?? null,
                 'ice' => $ice !== '' ? $ice : null,
                 'reference' => $validated['reference'],
                 'invoice_date' => $validated['invoice_date'],
@@ -203,17 +227,19 @@ class ClientInvoiceApiController extends Controller
 
     private function validated(Request $request, ?int $ignoreId = null): array
     {
-        $refRule = 'required|string|max:50|unique:client_invoices,reference';
+        $refRule = Rule::unique('client_invoices', 'reference')
+            ->where(fn ($query) => $query->where('depot', $request->input('depot')));
         if ($ignoreId) {
-            $refRule .= ','.$ignoreId;
+            $refRule->ignore($ignoreId);
         }
 
         return $request->validate([
             'depot' => 'required|in:'.implode(',', self::DEPOTS),
-            'reference' => $refRule,
+            'reference' => ['required', 'string', 'max:50', $refRule],
             'invoice_date' => 'required|date',
             'client_name' => 'required|string|max:255',
             'invoice_type' => 'nullable|string|max:100',
+            'statut' => 'nullable|in:'.implode(',', self::STATUTS),
             'ice' => 'nullable|string|max:100',
             'items' => 'required|array|min:1',
             'items.*.article_reference' => 'nullable|string|max:100',
@@ -280,6 +306,7 @@ class ClientInvoiceApiController extends Controller
             'client_name' => $i->client_name ?: ($i->client?->name ?? '—'),
             'client_reglement' => $i->client?->reglement,
             'invoice_type' => $i->invoice_type,
+            'statut' => $i->statut,
             'ice' => $i->ice ?: ($i->client?->ice ?? null),
             'payment_mode' => $this->lastPaymentMode($i),
             'payment_doc' => $this->lastPaymentDoc($i),
@@ -345,5 +372,91 @@ class ClientInvoiceApiController extends Controller
         $ref = $this->lastPayment($invoice)?->reference;
 
         return $ref ? (string) $ref : null;
+    }
+
+    private function nextReferenceForDepot(string $depot, ?int $ignoreId = null): string
+    {
+        $query = ClientInvoice::query()->where('depot', $depot);
+        if ($ignoreId) {
+            $query->where('id', '!=', $ignoreId);
+        }
+
+        $max = 0;
+        $width = 4;
+        foreach ($query->orderBy('id')->pluck('reference') as $reference) {
+            if (! preg_match('/^FA\s*-?\s*(\d+)/i', trim((string) $reference), $match)) {
+                continue;
+            }
+            $num = (int) $match[1];
+            $digits = strlen($match[1]);
+            if ($num > $max || ($num === $max && $digits > $width)) {
+                $max = $num;
+                $width = max(4, $digits);
+            }
+        }
+
+        return 'FA'.str_pad((string) ($max + 1), $width, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function assertSellableItems(string $depot, array $items, ?ClientInvoice $existing = null): void
+    {
+        $stock = [];
+        foreach (app(SupplierInvoiceApiController::class)->stockForDepot($depot) as $row) {
+            $stock[$row['article_key']] = $row;
+        }
+
+        $restored = [];
+        if ($existing) {
+            $existing->loadMissing('items');
+            foreach ($existing->items as $item) {
+                $key = $this->articleKey($item->article_reference, $item->description);
+                $restored[$key] = ($restored[$key] ?? 0) + (float) $item->quantity;
+            }
+        }
+
+        $needed = [];
+        foreach ($items as $item) {
+            $reference = trim((string) ($item['article_reference'] ?? ''));
+            $description = trim((string) ($item['description'] ?? ''));
+            $key = $this->articleKey($reference, $description);
+            $label = trim($reference.' '.$description);
+            $needed[$key] = ($needed[$key] ?? 0) + (float) $item['quantity'];
+
+            if (! isset($stock[$key])) {
+                throw ValidationException::withMessages([
+                    'items' => 'Produit introuvable : '.$label,
+                ]);
+            }
+
+            $available = (float) $stock[$key]['stock_actuel'] + ($restored[$key] ?? 0);
+            if ($available <= 0.0005) {
+                throw ValidationException::withMessages([
+                    'items' => 'Produit en rupture : '.$label,
+                ]);
+            }
+        }
+
+        foreach ($needed as $key => $qty) {
+            $available = (float) $stock[$key]['stock_actuel'] + ($restored[$key] ?? 0);
+            if ($qty - $available > 0.0005) {
+                $row = $stock[$key];
+                $label = trim(($row['reference'] ?? '').' '.($row['designation'] ?? ''));
+                throw ValidationException::withMessages([
+                    'items' => 'Produit en rupture : '.$label,
+                ]);
+            }
+        }
+    }
+
+    private function articleKey(?string $reference, ?string $description): string
+    {
+        $reference = mb_strtolower(trim((string) $reference));
+
+        return $reference !== ''
+            ? 'ref:'.$reference
+            : 'desc:'.mb_strtolower(trim((string) $description));
     }
 }

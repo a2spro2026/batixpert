@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 class ClientInvoice extends Model
 {
     protected $fillable = [
-        'client_id', 'chantier_id', 'depot', 'client_name', 'invoice_type', 'ice',
+        'client_id', 'chantier_id', 'depot', 'client_name', 'invoice_type', 'statut', 'ice',
         'reference', 'invoice_date', 'due_date',
         'total_ht', 'tva', 'total_ttc', 'amount_paid', 'status', 'notes',
     ];
