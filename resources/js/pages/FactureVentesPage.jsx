@@ -391,22 +391,38 @@ export default function FactureVentesPage() {
         if (match?.ice) setField('ice', match.ice);
     };
 
-    const onDepotChange = async (depot) => {
+    const fillNextReference = async (depot, invoiceDate) => {
         const seq = ++nextRefSeq.current;
-        setForm((f) => ({
-            ...f,
-            depot,
-            reference: editingId ? f.reference : '',
-        }));
         if (editingId || !depot) return;
         try {
-            const r = await api.get('/client-invoices/next-reference', { params: { depot }, fresh: true });
+            const r = await api.get('/client-invoices/next-reference', {
+                params: { depot, date: invoiceDate || undefined },
+                fresh: true,
+            });
             if (seq !== nextRefSeq.current) return;
             const reference = r.data?.reference || '';
             setForm((f) => (f.depot === depot ? { ...f, reference } : f));
         } catch {
             /* le numéro reste saisissable */
         }
+    };
+
+    const onDepotChange = async (depot) => {
+        setForm((f) => ({
+            ...f,
+            depot,
+            reference: editingId ? f.reference : '',
+        }));
+        await fillNextReference(depot, form.invoice_date);
+    };
+
+    const onDateChange = async (invoiceDate) => {
+        setForm((f) => ({
+            ...f,
+            invoice_date: invoiceDate,
+        }));
+        if (editingId || !form.depot) return;
+        await fillNextReference(form.depot, invoiceDate);
     };
 
     const flashStockArticle = (stock) => {
@@ -617,10 +633,10 @@ export default function FactureVentesPage() {
                             </select>
                         </Field>
                         <Field label="Date">
-                            <input required type="date" value={form.invoice_date} onChange={(e) => setField('invoice_date', e.target.value)} className={headerInputClass} />
+                            <input required type="date" value={form.invoice_date} onChange={(e) => onDateChange(e.target.value)} className={headerInputClass} />
                         </Field>
                         <Field label="N° Facture">
-                            <input required value={form.reference} onChange={(e) => setField('reference', e.target.value)} className={headerInputClass} placeholder="FA0001" />
+                            <input required value={form.reference} onChange={(e) => setField('reference', e.target.value)} className={headerInputClass} placeholder="FACT 0146/2026" />
                         </Field>
                         <Field label="Nom client">
                             <input

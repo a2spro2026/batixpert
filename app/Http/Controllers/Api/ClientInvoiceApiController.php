@@ -65,12 +65,18 @@ class ClientInvoiceApiController extends Controller
         $validated = $request->validate([
             'depot' => 'required|in:'.implode(',', self::DEPOTS),
             'ignore_id' => 'nullable|integer',
+            'date' => 'nullable|date',
         ]);
+
+        $year = isset($validated['date'])
+            ? (int) date('Y', strtotime((string) $validated['date']))
+            : (int) now()->format('Y');
 
         return response()->json([
             'reference' => $this->nextReferenceForDepot(
                 $validated['depot'],
                 isset($validated['ignore_id']) ? (int) $validated['ignore_id'] : null,
+                $year,
             ),
         ]);
     }
@@ -374,8 +380,9 @@ class ClientInvoiceApiController extends Controller
         return $ref ? (string) $ref : null;
     }
 
-    private function nextReferenceForDepot(string $depot, ?int $ignoreId = null): string
+    private function nextReferenceForDepot(string $depot, ?int $ignoreId = null, ?int $year = null): string
     {
+        $year ??= (int) now()->format('Y');
         $query = ClientInvoice::query()->where('depot', $depot);
         if ($ignoreId) {
             $query->where('id', '!=', $ignoreId);
@@ -384,7 +391,10 @@ class ClientInvoiceApiController extends Controller
         $max = 0;
         $width = 4;
         foreach ($query->orderBy('id')->pluck('reference') as $reference) {
-            if (! preg_match('/^FA\s*-?\s*(\d+)/i', trim((string) $reference), $match)) {
+            if (! preg_match('/^FACT\s+(\d+)\s*\/\s*(\d{4})$/i', trim((string) $reference), $match)) {
+                continue;
+            }
+            if ((int) $match[2] !== $year) {
                 continue;
             }
             $num = (int) $match[1];
@@ -395,7 +405,10 @@ class ClientInvoiceApiController extends Controller
             }
         }
 
-        return 'FA'.str_pad((string) ($max + 1), $width, '0', STR_PAD_LEFT);
+        $start = $year === 2026 ? 146 : 1;
+        $next = max($max + 1, $start);
+
+        return 'FACT '.str_pad((string) $next, max(4, $width), '0', STR_PAD_LEFT).'/'.$year;
     }
 
     /**
