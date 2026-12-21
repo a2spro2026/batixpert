@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus, Minus, X, RefreshCw, Receipt, Trash2, Package, Pencil, Banknote, Printer } from 'lucide-react';
 import api from '../lib/api';
 import { openPrintPreview } from '../lib/printDocument';
@@ -162,6 +163,9 @@ export default function FactureVentesPage() {
     const [paying, setPaying] = useState(false);
     const [payError, setPayError] = useState('');
     const [printRow, setPrintRow] = useState(null);
+    const [articleMenu, setArticleMenu] = useState(null);
+    const articleMenuRef = useRef(null);
+    const articleInputRef = useRef(null);
 
     const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
     const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
@@ -278,6 +282,7 @@ export default function FactureVentesPage() {
         setStockCatalog([]);
         setRestoredQty({});
         setCompteInvoices([]);
+        setArticleMenu(null);
         setPanelOpen(true);
         loadMeta();
     };
@@ -309,6 +314,7 @@ export default function FactureVentesPage() {
         setStockRows([]);
         setStockCatalog([]);
         setCompteInvoices([]);
+        setArticleMenu(null);
         setPanelOpen(true);
         loadMeta();
     };
@@ -325,6 +331,7 @@ export default function FactureVentesPage() {
         setStockCatalog([]);
         setRestoredQty({});
         setCompteInvoices([]);
+        setArticleMenu(null);
     };
 
     const openPay = (row) => {
@@ -408,6 +415,7 @@ export default function FactureVentesPage() {
     };
 
     const onDepotChange = async (depot) => {
+        setError('');
         setForm((f) => ({
             ...f,
             depot,
@@ -473,6 +481,11 @@ export default function FactureVentesPage() {
     };
 
     const finishLineEntry = (key, field) => {
+        if (!form.depot) {
+            setError('Choisir un compte');
+            return;
+        }
+        if (stockLoading) return;
         const next = linesRef.current.map((line) => {
             if (line.key !== key) return line;
             const stock = findStockArticle(
@@ -498,6 +511,49 @@ export default function FactureVentesPage() {
         setError(line ? stockIssue(line, stockCatalog, restoredQty, qtyMap(next)) : '');
     };
 
+    const placeArticleMenu = (lineKey, field, input) => {
+        if (!input) return;
+        const rect = input.getBoundingClientRect();
+        const width = Math.max(rect.width, 240);
+        const estimatedHeight = 220;
+        const openUp = rect.bottom + estimatedHeight > window.innerHeight - 12 && rect.top > estimatedHeight;
+        setArticleMenu({
+            lineKey,
+            field,
+            top: openUp ? Math.max(8, rect.top - estimatedHeight - 4) : rect.bottom + 4,
+            left: Math.min(rect.left, window.innerWidth - width - 8),
+            width,
+        });
+    };
+
+    const openArticleMenu = (lineKey, field, input) => {
+        if (!form.depot) {
+            setError('Choisir un compte');
+            setArticleMenu(null);
+            return;
+        }
+        articleInputRef.current = input;
+        placeArticleMenu(lineKey, field, input);
+    };
+
+    const onRefFocus = (lineKey, event) => {
+        openArticleMenu(lineKey, 'article_reference', event.currentTarget);
+    };
+
+    const applyStockToLine = (lineKey, stock) => {
+        const next = linesRef.current.map((line) => (line.key !== lineKey ? line : {
+            ...line,
+            article_reference: stock.reference || '',
+            description: stock.designation || '',
+        }));
+        linesRef.current = next;
+        setLines(next);
+        setCommittedLines(next);
+        flashStockArticle(stock);
+        setError('');
+        setArticleMenu(null);
+    };
+
     const totals = useMemo(() => {
         const ht = lines.reduce((sum, l) => sum + lineSubtotal(l), 0);
         const tva = ht * 0.2;
@@ -506,6 +562,41 @@ export default function FactureVentesPage() {
 
     const enteredQty = useMemo(() => qtyMap(committedLines), [committedLines]);
 
+    const articleMenuOptions = useMemo(() => {
+        if (!articleMenu) return [];
+        const line = lines.find((row) => row.key === articleMenu.lineKey);
+        const query = String(
+            articleMenu.field === 'description' ? line?.description : line?.article_reference,
+        ).trim().toLowerCase();
+        return stockRows.filter((row) => {
+            if (!query) return true;
+            return String(row.reference || '').toLowerCase().includes(query)
+                || String(row.designation || '').toLowerCase().includes(query);
+        });
+    }, [articleMenu, lines, stockRows]);
+
+    useEffect(() => {
+        if (!articleMenu) return undefined;
+        const sync = () => placeArticleMenu(articleMenu.lineKey, articleMenu.field, articleInputRef.current);
+        const onPointer = (event) => {
+            if (articleMenuRef.current?.contains(event.target) || articleInputRef.current?.contains(event.target)) return;
+            setArticleMenu(null);
+        };
+        const onKey = (event) => {
+            if (event.key === 'Escape') setArticleMenu(null);
+        };
+        window.addEventListener('scroll', sync, true);
+        window.addEventListener('resize', sync);
+        document.addEventListener('mousedown', onPointer);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            window.removeEventListener('scroll', sync, true);
+            window.removeEventListener('resize', sync);
+            document.removeEventListener('mousedown', onPointer);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [articleMenu]);
+
     useEffect(() => {
         if (!flashKey) return undefined;
         const row = document.querySelector(`[data-stock-key="${CSS.escape(flashKey)}"]`);
@@ -513,6 +604,38 @@ export default function FactureVentesPage() {
         const timer = window.setTimeout(() => setFlashKey(''), 1900);
         return () => window.clearTimeout(timer);
     }, [flashKey]);
+
+    useEffect(() => {
+        if (!panelOpen || !form.depot || stockLoading) return;
+        const current = linesRef.current;
+        let changed = false;
+        const next = current.map((line) => {
+            if (!line.article_reference && !line.description) return line;
+            const stock = findStockArticle(
+                stockCatalog,
+                line.article_reference,
+                line.article_reference ? '' : line.description,
+            );
+            if (!stock) return line;
+            const article_reference = stock.reference || line.article_reference;
+            const description = line.description || stock.designation || '';
+            if (article_reference === line.article_reference && description === line.description) return line;
+            changed = true;
+            return { ...line, article_reference, description };
+        });
+        if (changed) {
+            linesRef.current = next;
+            setLines(next);
+            setCommittedLines(next);
+            const filled = next.find((line) => line.article_reference || line.description);
+            flashStockArticle(filled ? findStockArticle(stockCatalog, filled.article_reference, filled.description) : null);
+        }
+        setError((prev) => {
+            if (!/choisir un compte|introuvable|rupture/i.test(prev)) return prev;
+            const issue = next.map((line) => stockIssue(line, stockCatalog, restoredQty, qtyMap(next))).find(Boolean);
+            return issue || '';
+        });
+    }, [panelOpen, form.depot, stockLoading, stockCatalog, restoredQty]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -598,16 +721,6 @@ export default function FactureVentesPage() {
 
             {panelOpen ? (
                 <form onSubmit={handleSubmit} className="glass-card p-3 sm:p-4 shadow-card border border-slate-200/60 dark:border-slate-700/60 space-y-3 flex-1 min-h-0 flex flex-col">
-                    <datalist id="facture-ventes-stock-refs">
-                        {stockRows.map((s) => (
-                            <option key={`ref-${s.article_key || s.reference}`} value={s.reference || ''}>{s.designation || ''}</option>
-                        ))}
-                    </datalist>
-                    <datalist id="facture-ventes-stock-noms">
-                        {stockRows.map((s) => (
-                            <option key={`nom-${s.article_key || s.designation}`} value={s.designation || ''}>{s.reference || ''}</option>
-                        ))}
-                    </datalist>
                     <div className="flex items-center justify-between gap-2 shrink-0">
                         <h3 className="text-sm font-bold uppercase tracking-wide text-brand-navy dark:text-orange-400 flex items-center gap-2">
                             <Receipt className="w-4 h-4" /> {editingId ? 'Modifier facture vente' : 'Saisie facture vente'}
@@ -686,21 +799,21 @@ export default function FactureVentesPage() {
                     </div>
 
                     {/* Saisie à gauche · Factures compte et stock dispo à droite */}
-                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] gap-3 min-h-0 flex-1">
+                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(420px,480px)] gap-3 min-h-0 flex-1">
                         <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[280px]">
                             <div className="px-3 py-2 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 border-b-2 border-brand-orange">
                                 <p className="text-[11px] font-bold uppercase tracking-wide">Tableau de saisie</p>
                             </div>
                             <div className="overflow-auto flex-1 min-h-0">
-                                <table className="w-full text-xs table-fixed min-w-[620px]">
+                                <table className="w-full text-xs table-fixed min-w-[560px]">
                                     <colgroup>
-                                        <col style={{ width: '15%' }} />
-                                        <col style={{ width: '15%' }} />
-                                        <col style={{ width: '15%' }} />
-                                        <col style={{ width: '15%' }} />
-                                        <col style={{ width: '15%' }} />
-                                        <col style={{ width: '15%' }} />
+                                        <col style={{ width: '11%' }} />
+                                        <col style={{ width: '30%' }} />
+                                        <col style={{ width: '9%' }} />
                                         <col style={{ width: '10%' }} />
+                                        <col style={{ width: '11%' }} />
+                                        <col style={{ width: '12%' }} />
+                                        <col style={{ width: '17%' }} />
                                     </colgroup>
                                     <thead className="sticky top-0 z-10">
                                         <tr className="bg-[#1e3a5f]">
@@ -714,8 +827,8 @@ export default function FactureVentesPage() {
                                     <tbody>
                                         {lines.map((line) => (
                                             <tr key={line.key} className="border-b border-slate-100 dark:border-slate-800">
-                                                <td className="px-1 py-1 align-middle"><input value={line.article_reference} onChange={(e) => onLineChange(line.key, 'article_reference', e.target.value)} onBlur={() => finishLineEntry(line.key, 'article_reference')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finishLineEntry(line.key, 'article_reference'); } }} className={lineInput} list="facture-ventes-stock-refs" /></td>
-                                                <td className="px-1 py-1 align-middle"><input required value={line.description} onChange={(e) => onLineChange(line.key, 'description', e.target.value)} onBlur={() => finishLineEntry(line.key, 'description')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finishLineEntry(line.key, 'description'); } }} className={lineInput} list="facture-ventes-stock-noms" /></td>
+                                                <td className="px-1 py-1 align-middle"><input value={line.article_reference} onChange={(e) => { onLineChange(line.key, 'article_reference', e.target.value); openArticleMenu(line.key, 'article_reference', e.currentTarget); }} onMouseDown={(e) => openArticleMenu(line.key, 'article_reference', e.currentTarget)} onFocus={(e) => onRefFocus(line.key, e)} onBlur={() => { setArticleMenu(null); finishLineEntry(line.key, 'article_reference'); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setArticleMenu(null); finishLineEntry(line.key, 'article_reference'); } }} className={lineInput} autoComplete="off" /></td>
+                                                <td className="px-1 py-1 align-middle"><input required value={line.description} onChange={(e) => { onLineChange(line.key, 'description', e.target.value); openArticleMenu(line.key, 'description', e.currentTarget); }} onMouseDown={(e) => openArticleMenu(line.key, 'description', e.currentTarget)} onFocus={(e) => openArticleMenu(line.key, 'description', e.currentTarget)} onBlur={() => { setArticleMenu(null); finishLineEntry(line.key, 'description'); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setArticleMenu(null); finishLineEntry(line.key, 'description'); } }} className={lineInput} autoComplete="off" /></td>
                                                 <td className="px-1 py-1 align-middle"><input required value={line.quantity} onChange={(e) => onLineChange(line.key, 'quantity', e.target.value)} onBlur={() => finishLineEntry(line.key, 'quantity')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finishLineEntry(line.key, 'quantity'); } }} className={lineInput} /></td>
                                                 <td className="px-1 py-1 align-middle"><input required value={line.unit_price} onChange={(e) => onLineChange(line.key, 'unit_price', e.target.value)} className={lineInput} /></td>
                                                 <td className="px-1 py-1 align-middle"><input value={line.remise} onChange={(e) => onLineChange(line.key, 'remise', e.target.value)} className={lineInput} /></td>
@@ -776,10 +889,10 @@ export default function FactureVentesPage() {
 
                         <div className="flex flex-col gap-2 min-h-0">
                             {/* Factures déjà saisies (même compte) — pour voir le N° à taper */}
-                            <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[140px] flex-1">
-                                <div className="px-2.5 py-2 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 gap-1 border-b-2 border-brand-orange">
-                                    <p className="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 truncate">
-                                        <Receipt className="w-3 h-3 shrink-0" /> Factures compte
+                            <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[160px] flex-1 shadow-sm">
+                                <div className="px-3 py-2.5 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 gap-1 border-b-2 border-brand-orange">
+                                    <p className="text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5 truncate">
+                                        <Receipt className="w-3.5 h-3.5 shrink-0" /> Factures compte
                                     </p>
                                     {form.depot && (
                                         <button type="button" onClick={() => loadCompteInvoices(form.depot)} className="text-[9px] font-semibold text-white/80 hover:text-white shrink-0">
@@ -791,12 +904,12 @@ export default function FactureVentesPage() {
                                     {!form.depot ? (
                                         <p className="px-2 py-5 text-center text-[11px] text-slate-400">Choisir un compte</p>
                                     ) : (
-                                        <table className="w-full text-[10px] table-fixed">
+                                        <table className="w-full text-[11px] table-fixed">
                                             <thead className="sticky top-0 z-10">
                                                 <tr className="bg-[#1e3a5f]">
-                                                    <th className="w-[28%] px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">N° Fact</th>
-                                                    <th className="w-[28%] px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Date</th>
-                                                    <th className="px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Client</th>
+                                                    <th className="w-[40%] px-2 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">N° Fact</th>
+                                                    <th className="w-[24%] px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Date</th>
+                                                    <th className="px-2 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Client</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -809,9 +922,9 @@ export default function FactureVentesPage() {
                                                         title="Réutiliser ce N° comme base"
                                                         onClick={() => setField('reference', inv.reference || '')}
                                                     >
-                                                        <td className="px-1.5 py-1 text-center font-mono font-bold text-brand-navy dark:text-orange-400">{inv.reference || '—'}</td>
-                                                        <td className="px-1 py-1 text-center text-slate-600 dark:text-slate-300">{inv.invoice_date || '—'}</td>
-                                                        <td className="px-1.5 py-1 text-center truncate" title={inv.client_name || ''}>{inv.client_name || '—'}</td>
+                                                        <td className="px-2 py-1.5 text-center font-mono font-bold whitespace-nowrap text-brand-navy dark:text-orange-400">{inv.reference || '—'}</td>
+                                                        <td className="px-1.5 py-1.5 text-center whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.invoice_date || '—'}</td>
+                                                        <td className="px-2 py-1.5 text-center truncate" title={inv.client_name || ''}>{inv.client_name || '—'}</td>
                                                     </tr>
                                                 )) : (
                                                     <tr><td colSpan={3} className="px-2 py-4 text-center text-slate-400">Aucune facture</td></tr>
@@ -823,10 +936,10 @@ export default function FactureVentesPage() {
                             </div>
 
                             {/* Stock dispo en bas */}
-                            <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[140px] flex-1">
-                                <div className="px-2.5 py-2 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 gap-1 border-b-2 border-brand-orange">
-                                    <p className="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 truncate">
-                                        <Package className="w-3 h-3 shrink-0" /> Stock dispo
+                            <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[160px] flex-1 shadow-sm">
+                                <div className="px-3 py-2.5 bg-[#1e3a5f] text-white flex items-center justify-between shrink-0 gap-1 border-b-2 border-brand-orange">
+                                    <p className="text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5 truncate">
+                                        <Package className="w-3.5 h-3.5 shrink-0" /> Stock dispo
                                     </p>
                                     {form.depot && (
                                         <button type="button" onClick={() => loadStock(form.depot)} className="text-[9px] font-semibold text-white/80 hover:text-white shrink-0">
@@ -838,12 +951,12 @@ export default function FactureVentesPage() {
                                     {!form.depot ? (
                                         <p className="px-2 py-5 text-center text-[11px] text-slate-400">Choisir un compte</p>
                                     ) : (
-                                        <table className="w-full text-[10px] table-fixed">
+                                        <table className="w-full text-[11px] table-fixed">
                                             <thead className="sticky top-0 z-10">
                                                 <tr className="bg-[#1e3a5f]">
-                                                    <th className="px-1.5 py-2 text-left text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Art.</th>
-                                                    <th className="w-[22%] px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Qté dispo</th>
-                                                    <th className="w-[22%] px-1 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Stc fina</th>
+                                                    <th className="px-2 py-2 text-left text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Art.</th>
+                                                    <th className="w-[24%] px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Qté dispo</th>
+                                                    <th className="w-[24%] px-1.5 py-2 text-center text-white font-bold uppercase tracking-wide border-b-2 border-brand-orange">Stc fina</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -855,10 +968,10 @@ export default function FactureVentesPage() {
                                                     const fina = dispo + (restoredQty[key] || 0) - (enteredQty[key] || 0);
                                                     return (
                                                     <tr key={key} data-stock-key={key} className={`border-b border-slate-100 dark:border-slate-800 hover:bg-emerald-50/50 dark:hover:bg-slate-800/50 ${flashKey === key ? 'stock-flash' : ''}`}>
-                                                        <td className="px-1.5 py-1 text-left leading-tight">
-                                                            <div className="flex items-center gap-1 min-w-0">
+                                                        <td className="px-2 py-1.5 text-left leading-tight">
+                                                            <div className="flex items-center gap-1.5 min-w-0">
                                                                 <div className="min-w-0 flex-1">
-                                                                    <div className="font-mono text-[9px] text-brand-navy dark:text-orange-400 truncate">{s.reference || '—'}</div>
+                                                                    <div className="font-mono text-[10px] text-brand-navy dark:text-orange-400 truncate">{s.reference || '—'}</div>
                                                                     <div className="truncate text-slate-700 dark:text-slate-200" title={s.designation || ''}>{s.designation || '—'}</div>
                                                                 </div>
                                                                 <button type="button" onClick={() => pickStockArticle(s)} className="inline-flex shrink-0 rounded bg-brand-navy/10 text-brand-navy dark:bg-orange-500/15 dark:text-orange-400 p-0.5" title="Ajouter à la saisie">
@@ -866,8 +979,8 @@ export default function FactureVentesPage() {
                                                                 </button>
                                                             </div>
                                                         </td>
-                                                        <td className="px-1 py-1 text-center font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{formatQty(dispo)}</td>
-                                                        <td className={`px-1 py-1 text-center font-bold tabular-nums ${fina < -0.0005 ? 'text-rose-600 dark:text-rose-400' : 'text-brand-navy dark:text-orange-400'}`}>{formatQty(fina)}</td>
+                                                        <td className="px-1.5 py-1.5 text-center font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{formatQty(dispo)}</td>
+                                                        <td className={`px-1.5 py-1.5 text-center font-bold tabular-nums ${fina < -0.0005 ? 'text-rose-600 dark:text-rose-400' : 'text-brand-navy dark:text-orange-400'}`}>{formatQty(fina)}</td>
                                                     </tr>
                                                     );
                                                 }) : (
@@ -887,6 +1000,31 @@ export default function FactureVentesPage() {
                             {saving ? 'Enregistrement…' : (editingId ? 'Enregistrer' : 'Valider')}
                         </button>
                     </div>
+                    {articleMenu && createPortal(
+                        <div
+                            ref={articleMenuRef}
+                            role="listbox"
+                            style={{ position: 'fixed', top: articleMenu.top, left: articleMenu.left, width: articleMenu.width, zIndex: 90 }}
+                            className="max-h-56 overflow-auto rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-xl"
+                        >
+                            {articleMenuOptions.length ? articleMenuOptions.map((stock) => (
+                                <button
+                                    key={stock.article_key || `${stock.reference}-${stock.designation}`}
+                                    type="button"
+                                    role="option"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => applyStockToLine(articleMenu.lineKey, stock)}
+                                    className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left hover:bg-orange-50 dark:hover:bg-slate-700"
+                                >
+                                    <span className="font-mono text-[11px] font-bold text-brand-navy dark:text-orange-400">{stock.reference || '—'}</span>
+                                    <span className="truncate text-[11px] text-slate-600 dark:text-slate-200">{stock.designation || '—'}</span>
+                                </button>
+                            )) : (
+                                <p className="px-2.5 py-2 text-center text-[11px] text-slate-400">Aucun article</p>
+                            )}
+                        </div>,
+                        document.body,
+                    )}
                 </form>
             ) : (
                 <TableChrome

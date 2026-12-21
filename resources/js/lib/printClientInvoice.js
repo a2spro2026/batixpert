@@ -130,9 +130,16 @@ function logoSrc() {
 
 function fatariBackgroundSrc() {
     if (typeof window !== 'undefined' && window.location?.origin) {
-        return `${window.location.origin}/images/fatari-background.jpg`;
+        return `${window.location.origin}/images/fatari-background.jpg?v=20261221b`;
     }
-    return '/images/fatari-background.jpg';
+    return '/images/fatari-background.jpg?v=20261221b';
+}
+
+function fatariSignatureSrc() {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+        return `${window.location.origin}/images/fatari-signature.png?v=20261221`;
+    }
+    return '/images/fatari-signature.png?v=20261221';
 }
 
 function remisePct(item) {
@@ -266,6 +273,7 @@ export function buildClientInvoicePrintHtml(row, withHeader = true) {
     const words = amountToFrenchDh(row.total_ttc);
 
     const useFatariBackground = withHeader && row.depot === 'depot_b';
+    const showFatariSignature = row.depot === 'depot_b';
 
     const headerBlock = useFatariBackground
         ? ''
@@ -398,7 +406,7 @@ body {
 }
 .meta b { font-weight: 700; }
 .meta .right { text-align: left; min-width: 44%; }
-.table-wrap { flex: 1 1 auto; height: 0; min-height: 148mm; }
+.table-wrap { flex: 1 1 auto; height: 0; min-height: 148mm; position: relative; }
 table.lines {
   width: 100%;
   height: 100%;
@@ -454,6 +462,15 @@ table.lines tbody tr.empty td {
 }
 .bottom-left { flex: 1; font-size: 11px; line-height: 1.45; padding-top: 2px; }
 .bottom-left .words { margin-top: 2px; font-weight: 700; text-transform: uppercase; }
+.fatari-sign {
+  position: absolute;
+  left: 2mm;
+  bottom: -1mm;
+  width: 52mm;
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+}
 .totals {
   width: 82mm;
   border-collapse: collapse;
@@ -521,6 +538,7 @@ table.lines tbody tr.empty td {
       ${filled.join('')}
     </tbody>
   </table>
+  ${showFatariSignature ? `<img class="fatari-sign" src="${escapeHtml(fatariSignatureSrc())}" alt="Signature Fatari">` : ''}
   </div>
   <div class="bottom">
     <div class="bottom-left">
