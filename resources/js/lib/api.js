@@ -77,8 +77,9 @@ api.interceptors.response.use(
         if (error.response?.status === 401) {
             invalidateApiCache();
             authStorage.clear();
-            if (!window.location.pathname.includes('/login')) {
-                window.location.href = '/app/login';
+            const path = window.location.pathname;
+            if (!path.includes('/login')) {
+                window.location.href = path.startsWith('/app/taches') ? '/app/taches/login' : '/app/login';
             }
         }
         return Promise.reject(error);

@@ -39,6 +39,7 @@ const loaders = {
     PortalPaymentsPage: () => import('../pages/portal/PortalPaymentsPage'),
     PortalBalancePage: () => import('../pages/portal/PortalBalancePage'),
     PortalRelevePage: () => import('../pages/portal/PortalRelevePage'),
+    TachesPage: () => import('../pages/TachesPage'),
 };
 
 const ROUTE_LOADERS = {
@@ -146,6 +147,7 @@ export const PortalOrdersPage = lazy(loaders.PortalOrdersPage);
 export const PortalPaymentsPage = lazy(loaders.PortalPaymentsPage);
 export const PortalBalancePage = lazy(loaders.PortalBalancePage);
 export const PortalRelevePage = lazy(loaders.PortalRelevePage);
+export const TachesPage = lazy(loaders.TachesPage);
 
 export function PageFallback() {
     return (

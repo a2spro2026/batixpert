@@ -66,6 +66,17 @@ export default function AppSplash({ children }) {
         }, 280);
     };
 
+    const openTaches = (e) => {
+        e.stopPropagation();
+        if (closed.current) return;
+        closed.current = true;
+        writeGateFlag(EXIT_KEY, false);
+        writeGateFlag(WELCOME_KEY, false);
+        writeGateFlag(SPLASH_KEY, true);
+        // Le splash reste monté : sinon /app/ s'affiche et redirige vers la vitrine avant /app/taches.
+        window.location.assign('/app/taches');
+    };
+
     const onClose = (e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -150,6 +161,14 @@ export default function AppSplash({ children }) {
                             className="w-full rounded-xl bg-orange-500 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-orange-950/50 transition hover:bg-orange-400 active:scale-[0.98]"
                         >
                             Se connecter
+                        </button>
+                        <button
+                            type="button"
+                            onClick={openTaches}
+                            tabIndex={showActions ? 0 : -1}
+                            className="w-full rounded-xl bg-[#1e3a5f] px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/30 ring-1 ring-orange-400/60 transition hover:bg-[#25497a] active:scale-[0.98]"
+                        >
+                            Tâches
                         </button>
                         <button
                             type="button"

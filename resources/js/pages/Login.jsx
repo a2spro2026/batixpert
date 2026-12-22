@@ -27,7 +27,7 @@ function isStandalonePwa() {
  * - Navigateur (site) → panneau Espace pro sur la vitrine `/?login=1`
  * - PWA installée → formulaire in-app (pas de vitrine en standalone)
  */
-export default function Login() {
+export default function Login({ redirectTo = null, heading = 'Connexion' }) {
     const { user, loading, login } = useAuth();
     const navigate = useNavigate();
     const [statut, setStatut] = useState('');
@@ -36,7 +36,8 @@ export default function Login() {
     const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    const [standalone] = useState(() => isStandalonePwa());
+    const [standalone] = useState(() => !!redirectTo || isStandalonePwa());
+    const targetFor = (u) => (u?.is_client_portal ? '/portal' : redirectTo || '/');
 
     useEffect(() => {
         if (standalone) return;
@@ -49,7 +50,7 @@ export default function Login() {
         if (!loading && user) {
             writeGateFlag(SPLASH_KEY, true);
             writeGateFlag(EXIT_KEY, false);
-            navigate(user.is_client_portal ? '/portal' : '/', { replace: true });
+            navigate(targetFor(user), { replace: true });
         }
     }, [standalone, loading, user, navigate]);
 
@@ -70,7 +71,7 @@ export default function Login() {
     }
 
     if (user) {
-        return <Navigate to={user.is_client_portal ? '/portal' : '/'} replace />;
+        return <Navigate to={targetFor(user)} replace />;
     }
 
     const onSubmit = async (e) => {
@@ -88,7 +89,7 @@ export default function Login() {
             const logged = await login(loginValue.trim(), password, statut);
             writeGateFlag(SPLASH_KEY, true);
             writeGateFlag(EXIT_KEY, false);
-            navigate(logged?.is_client_portal ? '/portal' : '/', { replace: true });
+            navigate(targetFor(logged), { replace: true });
         } catch (err) {
             const msg =
                 err?.response?.data?.message ||
@@ -101,7 +102,7 @@ export default function Login() {
     };
 
     const fieldClass = (name) =>
-        `mt-1.5 w-full rounded-xl border bg-[#0b1228]/90 px-3.5 py-3 text-sm text-white outline-none transition ${
+        `mt-1.5 w-full rounded-xl border bg-[#0b1228]/90 px-3.5 py-3 text-base sm:text-sm text-white outline-none transition ${
             fieldErrors[name]
                 ? 'border-rose-400'
                 : 'border-white/15 focus:border-orange-400/70'
@@ -127,7 +128,7 @@ export default function Login() {
                             Accès sécurisé
                         </span>
                     </div>
-                    <h1 className="mt-3 text-2xl font-bold tracking-tight text-white">Connexion</h1>
+                    <h1 className="mt-3 text-2xl font-bold tracking-tight text-white">{heading}</h1>
                 </div>
 
                 <form className="px-6 py-5 space-y-4" onSubmit={onSubmit} noValidate autoComplete="off">

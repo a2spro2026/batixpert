@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\ProfitabilityApiController;
 use App\Http\Controllers\Api\QuoteApiController;
 use App\Http\Controllers\Api\SupplierApiController;
 use App\Http\Controllers\Api\StockMouvementApiController;
+use App\Http\Controllers\Api\TacheApiController;
 use App\Http\Controllers\Api\TaskApiController;
 use App\Http\Controllers\Api\TransactionApiController;
 use App\Http\Controllers\Api\UserApiController;
@@ -156,6 +157,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/tasks/overdue', [TaskApiController::class, 'overdue']);
     Route::post('/tasks', [TaskApiController::class, 'store']);
     Route::put('/tasks/{task}', [TaskApiController::class, 'update']);
+
+    Route::get('taches/meta', [TacheApiController::class, 'meta']);
+    Route::get('taches/rappels', [TacheApiController::class, 'rappels']);
+    Route::patch('taches/{tache}/statut', [TacheApiController::class, 'updateStatut']);
+    Route::post('taches/{tache}/attachments', [TacheApiController::class, 'uploadAttachments']);
+    Route::delete('taches/{tache}/attachments/{attachment}', [TacheApiController::class, 'destroyAttachment']);
+    Route::apiResource('taches', TacheApiController::class)
+        ->parameters(['taches' => 'tache'])
+        ->only(['index', 'store', 'update', 'destroy']);
 
     Route::get('user-authorizations', [UserAuthorizationApiController::class, 'index']);
     Route::get('user-authorizations/menu', [UserAuthorizationApiController::class, 'menu']);
