@@ -16,6 +16,7 @@ class Tache extends Model
         'statut',
         'montant',
         'montant_paye',
+        'reglements',
         'solde',
         'type',
         'remarque',
@@ -35,6 +36,7 @@ class Tache extends Model
             'montant_paye' => 'decimal:2',
             'solde' => 'decimal:2',
             'pieces_jointes' => 'array',
+            'reglements' => 'array',
         ];
     }
 

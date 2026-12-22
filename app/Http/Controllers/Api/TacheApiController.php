@@ -9,13 +9,17 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class TacheApiController extends Controller
 {
     private const STATUTS = ['valide', 'annule', 'reporte', 'refuse', 'paye'];
 
     private const PERIODS = ['jour', 'semaine', 'mois'];
+
+    private const MODES_REGLEMENT = ['especes', 'cheque', 'virement', 'effet', 'carte', 'autre'];
 
     private const FILE_RULES = 'file|max:20480|mimes:jpg,jpeg,png,gif,webp,bmp,pdf,doc,docx,xls,xlsx,csv,txt';
 
@@ -199,7 +203,9 @@ class TacheApiController extends Controller
             'files.*' => self::FILE_RULES,
             'keep_files' => 'nullable|array',
             'keep_files.*' => 'string',
+            'reglements_json' => 'nullable|string|max:20000',
         ]);
+        unset($validated['reglements_json']);
 
         unset($validated['files'], $validated['keep_files']);
 
@@ -207,7 +213,44 @@ class TacheApiController extends Controller
             $validated[$key] = round((float) ($validated[$key] ?? 0), 2);
         }
 
+        // Envoyé en JSON (FormData ne sait pas transmettre une liste vide) ; absent = règlements inchangés.
+        if ($request->has('reglements_json')) {
+            $reglements = $this->validatedReglements($request->input('reglements_json'));
+            $validated['reglements'] = $reglements ?: null;
+            $validated['montant_paye'] = round(array_sum(array_column($reglements, 'montant')), 2);
+        }
+
         return $validated;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function validatedReglements(?string $json): array
+    {
+        $items = json_decode($json ?: '[]', true);
+        if (! is_array($items)) {
+            throw ValidationException::withMessages(['reglements' => 'Règlements invalides.']);
+        }
+
+        Validator::make(['reglements' => $items], [
+            'reglements' => 'array|max:100',
+            'reglements.*.date' => 'nullable|date',
+            'reglements.*.montant' => 'required|numeric|min:0',
+            'reglements.*.mode' => 'nullable|in:'.implode(',', self::MODES_REGLEMENT),
+        ], [
+            'reglements.*.montant.required' => 'Chaque règlement doit avoir un montant.',
+        ])->validate();
+
+        return collect($items)
+            ->map(fn (array $r) => [
+                'id' => (string) ($r['id'] ?? Str::uuid()),
+                'date' => $r['date'] ?? null,
+                'montant' => round((float) $r['montant'], 2),
+                'mode' => $r['mode'] ?? null,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -274,6 +317,13 @@ class TacheApiController extends Controller
             'statut' => $t->statut,
             'montant' => round((float) $t->montant, 2),
             'montant_paye' => round((float) $t->montant_paye, 2),
+            'reglements' => collect($t->reglements ?? [])->map(fn (array $r) => [
+                'id' => (string) ($r['id'] ?? ''),
+                'date' => $r['date'] ?? null,
+                'date_fr' => ! empty($r['date']) ? Carbon::parse($r['date'])->format('d/m/Y') : null,
+                'montant' => round((float) ($r['montant'] ?? 0), 2),
+                'mode' => $r['mode'] ?? null,
+            ])->values()->all(),
             'solde' => round((float) $t->solde, 2),
             'type' => $t->type,
             'remarque' => $t->remarque,

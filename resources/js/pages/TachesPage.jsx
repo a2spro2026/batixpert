@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Image as ImageIcon,
-    Bell, LogOut, Moon, Paperclip, Pencil, Plus, RefreshCw, Sun, Trash2, Upload, X,
+    AlignLeft, ChevronLeft, ChevronRight, Wallet, Download, ExternalLink, Eye, FileText, Image as ImageIcon,
+    Bell, LogOut, Minus, Moon, Paperclip, Pencil, Plus, RefreshCw, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -9,12 +9,39 @@ import { useTheme } from '../contexts/ThemeContext';
 import { openPrintPreview } from '../lib/printDocument';
 import { exitAppCompletely } from '../lib/appGate';
 
+// Couleur de statut : `tone` = pastille, `card` = carte mobile entière, `tr` = ligne entière du tableau.
+// Validé = vert · Payé = orange · Annulé = violet · Reporté = jaune · Refusé = rouge.
 const STATUTS = [
-    { value: 'valide', label: 'Validé', tone: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/50' },
-    { value: 'annule', label: 'Annulé', tone: 'bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-500/25 dark:text-slate-200 dark:border-slate-400/50' },
-    { value: 'reporte', label: 'Reporté', tone: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/50' },
-    { value: 'refuse', label: 'Refusé', tone: 'bg-red-100 text-red-800 border-red-300 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-400/50' },
-    { value: 'paye', label: 'Payé', tone: 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-400/50' },
+    {
+        value: 'valide', label: 'Validé',
+        tone: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-500 dark:border-emerald-300',
+        card: 'bg-emerald-100 border-emerald-400 dark:bg-emerald-500/25 dark:border-emerald-400/60',
+        tr: 'bg-emerald-100 hover:brightness-95 dark:bg-emerald-500/25',
+    },
+    {
+        value: 'paye', label: 'Payé',
+        tone: 'bg-orange-500 text-white border-orange-600 dark:bg-orange-500 dark:border-orange-300',
+        card: 'bg-orange-100 border-orange-400 dark:bg-orange-500/25 dark:border-orange-400/60',
+        tr: 'bg-orange-100 hover:brightness-95 dark:bg-orange-500/25',
+    },
+    {
+        value: 'annule', label: 'Annulé',
+        tone: 'bg-violet-600 text-white border-violet-700 dark:bg-violet-500 dark:border-violet-300',
+        card: 'bg-violet-100 border-violet-400 dark:bg-violet-500/25 dark:border-violet-400/60',
+        tr: 'bg-violet-100 hover:brightness-95 dark:bg-violet-500/25',
+    },
+    {
+        value: 'reporte', label: 'Reporté',
+        tone: 'bg-yellow-400 text-yellow-950 border-yellow-500 dark:bg-yellow-400 dark:border-yellow-200',
+        card: 'bg-yellow-100 border-yellow-400 dark:bg-yellow-400/20 dark:border-yellow-300/60',
+        tr: 'bg-yellow-100 hover:brightness-95 dark:bg-yellow-400/20',
+    },
+    {
+        value: 'refuse', label: 'Refusé',
+        tone: 'bg-red-600 text-white border-red-700 dark:bg-red-500 dark:border-red-300',
+        card: 'bg-red-100 border-red-400 dark:bg-red-500/25 dark:border-red-400/60',
+        tr: 'bg-red-100 hover:brightness-95 dark:bg-red-500/25',
+    },
 ];
 
 const PERIODS = [
@@ -25,6 +52,36 @@ const PERIODS = [
 
 const FILE_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt';
 
+const MODES_REGLEMENT = [
+    { value: 'especes', label: 'Espèces' },
+    { value: 'cheque', label: 'Chèque' },
+    { value: 'virement', label: 'Virement' },
+    { value: 'effet', label: 'Effet' },
+    { value: 'carte', label: 'Carte' },
+    { value: 'autre', label: 'Autre' },
+];
+
+const MODE_TONES = {
+    especes: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
+    cheque: 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300',
+    virement: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300',
+    effet: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+    carte: 'bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-300',
+    autre: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+};
+
+function modeLabel(value) {
+    return MODES_REGLEMENT.find((m) => m.value === value)?.label || '';
+}
+
+function uid() {
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function sumReglements(list) {
+    return list.reduce((total, r) => total + parseAmount(r.montant), 0);
+}
+
 const emptyForm = {
     tache_date: '',
     titre: '',
@@ -32,6 +89,7 @@ const emptyForm = {
     concerne: '',
     montant: '0.00',
     montant_paye: '0.00',
+    reglements: [],
     solde: '0.00',
     type: '',
     remarque: '',
@@ -107,6 +165,12 @@ function buildPrintHtml(row) {
     const attachmentsRow = attachments.length
         ? `<tr><th>Pièces importées</th><td colspan="3">${attachments.map((a) => esc(a.name)).join(' • ')}</td></tr>`
         : '';
+    const reglements = row.reglements || [];
+    const reglementsRow = reglements.length
+        ? `<tr><th>Règlements (${reglements.length})</th><td colspan="3">${reglements
+            .map((r, i) => `N°${i + 1} — ${esc(r.date_fr || '—')} — <strong>${formatMontant(r.montant)}</strong>${r.mode ? ` (${esc(modeLabel(r.mode))})` : ''}`)
+            .join('<br>')}</td></tr>`
+        : '';
     const imageAttachments = attachments.filter((a) => a.is_image && a.url);
     const imagesBlock = imageAttachments.length
         ? `<div style="margin-top:18px;page-break-inside:avoid"><h2 style="font-size:14px;color:#1e3a5f;margin:0 0 8px">Pièces jointes (aperçu)</h2>${imageAttachments
@@ -126,6 +190,7 @@ th{background:#1e3a5f;color:#fff;width:22%;font-weight:700}.badge{background:#ff
 <tr><th>Description</th><td colspan="3">${cell(row.description)}</td></tr>
 <tr><th>Concerné(e)</th><td>${cell(row.concerne)}</td><th>Statut</th><td>${cell(statutInfo(row.statut)?.label)}</td></tr>
 <tr><th>Mnt</th><td>${formatMontant(row.montant)}</td><th>Mnt payé</th><td>${formatMontant(row.montant_paye)}</td></tr>
+${reglementsRow}
 <tr><th>Solde</th><td><strong>${formatMontant(row.solde)}</strong></td><th>Type</th><td>${cell(row.type)}</td></tr>
 <tr><th>Date exécution</th><td>${cell(row.date_execution)}</td><th>Date encaiss</th><td>${cell(row.date_encaissement)}</td></tr>
 <tr><th>Remarque</th><td colspan="3">${cell(row.remarque)}</td></tr>
@@ -162,6 +227,9 @@ function FormPanel({
     error,
     onChange,
     onAmountBlur,
+    onAddReglement,
+    onRemoveReglement,
+    onChangeReglement,
     onAddFiles,
     onRemoveExistingFile,
     onRemoveNewFile,
@@ -219,17 +287,8 @@ function FormPanel({
                                 className={amountInputClass}
                             />
                         </Field>
-                        <Field label="Mnt payé">
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                placeholder="0.00"
-                                value={form.montant_paye}
-                                onFocus={(e) => e.target.select()}
-                                onChange={(e) => onChange('montant_paye', e.target.value)}
-                                onBlur={() => onAmountBlur('montant_paye')}
-                                className={amountInputClass}
-                            />
+                        <Field label="Mnt payé (règlements)">
+                            <input type="text" readOnly value={form.montant_paye} className={`${readOnlyClass} text-right tabular-nums`} title="Total des règlements" />
                         </Field>
                         <Field label="Solde">
                             <input
@@ -243,6 +302,80 @@ function FormPanel({
                                 className={amountInputClass}
                             />
                         </Field>
+                        <div className="col-span-2 sm:col-span-3">
+                            <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3 dark:border-emerald-400/40 dark:bg-emerald-500/10">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                                            Règlements ({form.reglements.length})
+                                        </p>
+                                        <p className="text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                                            Total payé {formatMontant(form.montant_paye)} · Reste {formatMontant(form.solde)}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={onAddReglement}
+                                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow hover:bg-emerald-500"
+                                        title="Ajouter un règlement"
+                                        aria-label="Ajouter un règlement"
+                                    >
+                                        <Plus className="h-5 w-5" />
+                                    </button>
+                                </div>
+
+                                {form.reglements.length ? (
+                                    <ul className="mt-2.5 space-y-2">
+                                        {form.reglements.map((r, index) => (
+                                            <li
+                                                key={r.key}
+                                                className="grid grid-cols-2 items-end gap-2 rounded-lg border border-emerald-200 bg-white p-2 dark:border-emerald-400/25 dark:bg-slate-900/70 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                                            >
+                                                <label className="min-w-0">
+                                                    <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">N°{index + 1} · Date</span>
+                                                    <input type="date" value={r.date} onChange={(e) => onChangeReglement(r.key, 'date', e.target.value)} className={inputClass} />
+                                                </label>
+                                                <label className="min-w-0">
+                                                    <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Montant</span>
+                                                    <input
+                                                        type="text"
+                                                        inputMode="decimal"
+                                                        placeholder="0.00"
+                                                        value={r.montant}
+                                                        onFocus={(e) => e.target.select()}
+                                                        onChange={(e) => onChangeReglement(r.key, 'montant', e.target.value)}
+                                                        onBlur={(e) => onChangeReglement(r.key, 'montant', e.target.value, true)}
+                                                        className={amountInputClass}
+                                                    />
+                                                </label>
+                                                <label className="min-w-0">
+                                                    <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Mode</span>
+                                                    <select value={r.mode} onChange={(e) => onChangeReglement(r.key, 'mode', e.target.value)} className={inputClass}>
+                                                        <option value="">—</option>
+                                                        {MODES_REGLEMENT.map((m) => (
+                                                            <option key={m.value} value={m.value}>{m.label}</option>
+                                                        ))}
+                                                    </select>
+                                                </label>
+                                                <div className="flex justify-end">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onRemoveReglement(r.key)}
+                                                        className="flex h-10 w-10 items-center justify-center rounded-full bg-red-600 text-white shadow hover:bg-red-500"
+                                                        title="Retirer (annuler) ce règlement"
+                                                        aria-label="Retirer ce règlement"
+                                                    >
+                                                        <Minus className="h-5 w-5" />
+                                                    </button>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Aucun règlement. Touchez + pour en ajouter un.</p>
+                                )}
+                            </div>
+                        </div>
                         <Field label="Type">
                             <input type="text" value={form.type} onChange={(e) => onChange('type', e.target.value)} className={inputClass} />
                         </Field>
@@ -347,6 +480,17 @@ function FormPanel({
 function AttachmentsModal({ row, uploading, error, onUpload, onDeleteAttachment, onClose }) {
     if (!row) return null;
     const attachments = row.attachments || [];
+    const reglements = row.reglements || [];
+    const info = statutInfo(row.statut);
+    const montant = Number(row.montant) || 0;
+    const solde = Number(row.solde) || 0;
+    const paidPct = montant > 0 ? Math.min(100, Math.round(((Number(row.montant_paye) || 0) / montant) * 100)) : 0;
+    const details = [
+        ['Concerné(e)', row.concerne],
+        ['Type', row.type],
+        ['Date exé', row.date_execution],
+        ['Date encaiss', row.date_encaissement],
+    ].filter(([, value]) => value);
 
     return (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
@@ -354,18 +498,112 @@ function AttachmentsModal({ row, uploading, error, onUpload, onDeleteAttachment,
                 className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl dark:border dark:border-slate-700 dark:bg-slate-900 sm:rounded-2xl"
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2.5 border-b-2 border-orange-500 bg-[#1e3a5f] px-4 py-3 sm:grid-cols-[1fr_auto_auto]">
+                <div className="flex items-start justify-between gap-2 border-b-2 border-orange-500 bg-[#1e3a5f] px-4 py-3">
                     <div className="min-w-0">
-                        <h3 className="truncate text-sm font-bold uppercase tracking-wide text-white">
-                            Pièces importées — {row.reference}
-                        </h3>
-                        <p className="truncate text-[11px] text-slate-300">{row.titre}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-md bg-orange-500 px-2 py-0.5 text-xs font-bold tracking-wide text-white">{row.reference}</span>
+                            {info ? (
+                                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${info.tone}`}>{info.label}</span>
+                            ) : null}
+                            {row.tache_date ? <span className="text-[11px] font-medium text-slate-300">{row.tache_date}</span> : null}
+                        </div>
+                        <h3 className="mt-1 text-base font-bold leading-snug text-white">{row.titre || '—'}</h3>
                     </div>
-                    <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white sm:order-last" aria-label="Fermer">
+                    <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white" aria-label="Fermer">
                         <X className="h-5 w-5" />
                     </button>
-                    <div className="col-span-2 sm:col-span-1">
-                        <label className={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2.5 text-sm font-semibold text-white shadow hover:bg-orange-400 sm:py-1.5 sm:text-xs ${uploading ? 'pointer-events-none opacity-60' : ''}`}>
+                </div>
+
+                <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3 dark:bg-slate-950/40 sm:p-4">
+                    {error ? (
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-600 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">{error}</div>
+                    ) : null}
+
+                    <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                            <div className="rounded-xl bg-slate-100 px-2 py-2 dark:bg-slate-800">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Montant</p>
+                                <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900 dark:text-white">{formatMontant(row.montant)}</p>
+                            </div>
+                            <div className="rounded-xl bg-emerald-50 px-2 py-2 dark:bg-emerald-500/15">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Payé</p>
+                                <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{formatMontant(row.montant_paye)}</p>
+                            </div>
+                            <div className={`rounded-xl px-2 py-2 ${solde > 0 ? 'bg-orange-50 dark:bg-orange-500/15' : 'bg-slate-100 dark:bg-slate-800'}`}>
+                                <p className={`text-[10px] font-bold uppercase tracking-wider ${solde > 0 ? 'text-orange-700 dark:text-orange-300' : 'text-slate-500 dark:text-slate-400'}`}>Reste</p>
+                                <p className={`mt-0.5 text-sm font-bold tabular-nums ${solde > 0 ? 'text-orange-700 dark:text-orange-300' : 'text-slate-900 dark:text-white'}`}>{formatMontant(solde)}</p>
+                            </div>
+                        </div>
+                        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                            <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all" style={{ width: `${paidPct}%` }} />
+                        </div>
+                        <p className="mt-1 text-right text-[11px] font-semibold text-slate-500 dark:text-slate-400">{paidPct}% réglé</p>
+                    </section>
+
+                    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                        <div className="flex items-center gap-2 border-l-4 border-[#1e3a5f] bg-slate-50 px-3.5 py-2.5 dark:border-sky-400 dark:bg-slate-800/70">
+                            <AlignLeft className="h-4 w-4 text-[#1e3a5f] dark:text-sky-300" />
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Description</h4>
+                        </div>
+                        <div className="p-3.5">
+                            {row.description ? (
+                                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-800 dark:text-slate-100">{row.description}</p>
+                            ) : (
+                                <p className="text-sm italic text-slate-400 dark:text-slate-500">Aucune description.</p>
+                            )}
+                            {details.length ? (
+                                <dl className="mt-3 grid grid-cols-2 gap-2">
+                                    {details.map(([label, value]) => (
+                                        <div key={label} className="min-w-0 rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/70">
+                                            <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</dt>
+                                            <dd className="truncate text-sm font-medium text-slate-800 dark:text-slate-100" title={value}>{value}</dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            ) : null}
+                            {row.remarque ? (
+                                <p className="mt-2 rounded-lg border-l-4 border-orange-400 bg-orange-50 px-2.5 py-1.5 text-sm text-slate-700 dark:bg-orange-500/10 dark:text-slate-200">
+                                    <span className="font-bold text-orange-700 dark:text-orange-300">Remarque : </span>{row.remarque}
+                                </p>
+                            ) : null}
+                        </div>
+                    </section>
+
+                    <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-sm dark:border-emerald-400/30 dark:bg-slate-900">
+                        <div className="flex items-center justify-between gap-2 border-l-4 border-emerald-500 bg-emerald-50 px-3.5 py-2.5 dark:bg-emerald-500/10">
+                            <div className="flex items-center gap-2">
+                                <Wallet className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Règlements ({reglements.length})</h4>
+                            </div>
+                            <span className="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{formatMontant(row.montant_paye)}</span>
+                        </div>
+                        {reglements.length ? (
+                            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {reglements.map((r, index) => (
+                                    <li key={r.id || index} className="flex items-center gap-3 px-3.5 py-2.5">
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">{index + 1}</span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-bold tabular-nums text-slate-900 dark:text-white">{formatMontant(r.montant)}</p>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400">{r.date_fr || 'Sans date'}</p>
+                                        </div>
+                                        {r.mode ? (
+                                            <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${MODE_TONES[r.mode] || MODE_TONES.autre}`}>{modeLabel(r.mode)}</span>
+                                        ) : (
+                                            <span className="shrink-0 text-[11px] text-slate-400">—</span>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="px-3.5 py-4 text-sm italic text-slate-400 dark:text-slate-500">Aucun règlement enregistré.</p>
+                        )}
+                    </section>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                        <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                            <Paperclip className="h-4 w-4 text-orange-500" /> Pièces importées ({attachments.length})
+                        </h4>
+                        <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white shadow hover:bg-orange-400 ${uploading ? 'pointer-events-none opacity-60' : ''}`}>
                             <Upload className="h-3.5 w-3.5 text-white" />
                             {uploading ? 'Import…' : 'Importer'}
                             <input
@@ -380,12 +618,6 @@ function AttachmentsModal({ row, uploading, error, onUpload, onDeleteAttachment,
                             />
                         </label>
                     </div>
-                </div>
-
-                <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4 dark:bg-slate-900">
-                    {error ? (
-                        <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-600 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">{error}</div>
-                    ) : null}
 
                     {attachments.length ? (
                         attachments.map((item) => (
@@ -438,7 +670,7 @@ function AttachmentsModal({ row, uploading, error, onUpload, onDeleteAttachment,
                     ) : (
                         <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-10 text-center dark:border-slate-600">
                             <p className="text-sm font-medium text-slate-700 dark:text-slate-100">Aucune pièce importée pour cette tâche.</p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Cliquez sur « Importer » en haut pour joindre un reçu, chèque, relevé ou fiche.</p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Touchez « Importer » pour joindre un reçu, chèque, relevé ou fiche.</p>
                         </div>
                     )}
                 </div>
@@ -641,6 +873,36 @@ export default function TachesPage() {
         });
     };
 
+    const applyReglements = (update) => {
+        setForm((f) => {
+            const reglements = typeof update === 'function' ? update(f.reglements) : update;
+            const paid = sumReglements(reglements);
+            return {
+                ...f,
+                reglements,
+                montant_paye: paid.toFixed(2),
+                solde: (parseAmount(f.montant) - paid).toFixed(2),
+            };
+        });
+    };
+
+    const onAddReglement = () => {
+        applyReglements((list) => {
+            const reste = parseAmount(form.montant) - sumReglements(list);
+            return [...list, { key: uid(), id: '', date: todayIso(), montant: Math.max(reste, 0).toFixed(2), mode: 'especes' }];
+        });
+    };
+
+    const onRemoveReglement = (key) => {
+        applyReglements((list) => list.filter((r) => r.key !== key));
+    };
+
+    const onChangeReglement = (key, field, value, format = false) => {
+        applyReglements((list) =>
+            list.map((r) => (r.key === key ? { ...r, [field]: format ? toFixedAmount(value) : value } : r))
+        );
+    };
+
     const onAddFiles = (files) => {
         const mapped = files.map((file) => ({
             key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -690,7 +952,19 @@ export default function TachesPage() {
     };
 
     const openEdit = (row) => {
+        let reglements = (row.reglements || []).map((r) => ({
+            key: r.id || uid(),
+            id: r.id || '',
+            date: r.date || '',
+            montant: toFixedAmount(r.montant),
+            mode: r.mode || '',
+        }));
+        // Tâche saisie avant les règlements : son « Mnt payé » devient un premier règlement.
+        if (!reglements.length && parseAmount(row.montant_paye) > 0) {
+            reglements = [{ key: uid(), id: '', date: row.tache_date_raw || todayIso(), montant: toFixedAmount(row.montant_paye), mode: '' }];
+        }
         setForm({
+            reglements,
             tache_date: row.tache_date_raw || '',
             titre: row.titre || '',
             description: row.description || '',
@@ -730,6 +1004,17 @@ export default function TachesPage() {
         payload.append('concerne', form.concerne || '');
         payload.append('montant', String(parseAmount(form.montant)));
         payload.append('montant_paye', String(parseAmount(form.montant_paye)));
+        payload.append(
+            'reglements_json',
+            JSON.stringify(
+                form.reglements.map((r) => ({
+                    ...(r.id ? { id: r.id } : {}),
+                    date: r.date || null,
+                    montant: parseAmount(r.montant),
+                    mode: r.mode || null,
+                }))
+            )
+        );
         payload.append('solde', String(parseAmount(form.solde)));
         payload.append('type', form.type || '');
         payload.append('remarque', form.remarque || '');
@@ -826,7 +1111,7 @@ export default function TachesPage() {
 
     const headers = [
         'Date', 'Réf', 'Titre', 'Description', 'Concerné(e)', 'Statut', 'Mnt', 'Mnt payé',
-        'Solde', 'Type', 'Remarque', 'Date exécution', 'Date encaiss', 'Pièces', 'Actions',
+        'Solde', 'Type', 'Remarque', 'Date exécution', 'Date encaiss', 'Actions',
     ];
 
     return (
@@ -843,6 +1128,9 @@ export default function TachesPage() {
                     error={error}
                     onChange={onChange}
                     onAmountBlur={onAmountBlur}
+                    onAddReglement={onAddReglement}
+                    onRemoveReglement={onRemoveReglement}
+                    onChangeReglement={onChangeReglement}
                     onAddFiles={onAddFiles}
                     onRemoveExistingFile={onRemoveExistingFile}
                     onRemoveNewFile={onRemoveNewFile}
@@ -988,8 +1276,8 @@ export default function TachesPage() {
                             const info = statutInfo(row.statut);
                             const count = row.attachments?.length || 0;
                             return (
-                                <article key={row.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/80">
-                                    <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700/80 dark:bg-slate-800/70">
+                                <article key={row.id} className={`overflow-hidden rounded-xl border-2 shadow-sm ${info ? info.card : 'border-slate-200 bg-white dark:border-slate-700/80'}`}>
+                                    <div className="flex items-center justify-between gap-2 border-b border-black/10 bg-black/5 px-3 py-2 dark:border-white/10 dark:bg-black/25">
                                         <div className="flex min-w-0 items-center gap-2 text-xs">
                                             <span className="font-mono font-bold text-[#1e3a5f] dark:text-sky-300">{row.reference}</span>
                                             <span className="text-slate-400 dark:text-slate-500">•</span>
@@ -1016,13 +1304,15 @@ export default function TachesPage() {
                                             ) : null}
                                         </div>
 
-                                        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 p-2 text-center dark:border-slate-700/80 dark:bg-slate-900/60">
+                                        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-black/10 bg-white/60 p-2 text-center dark:border-white/10 dark:bg-black/25">
                                             <div className="min-w-0">
                                                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">Mnt</p>
                                                 <p className="truncate text-xs font-bold tabular-nums text-[#1e3a5f] dark:text-white">{formatMontant(row.montant)}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">Mnt payé</p>
+                                                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                                                    Mnt payé{row.reglements?.length ? ` · ${row.reglements.length} règl.` : ''}
+                                                </p>
                                                 <p className="truncate text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{formatMontant(row.montant_paye)}</p>
                                             </div>
                                             <div className="min-w-0">
@@ -1052,15 +1342,15 @@ export default function TachesPage() {
                                         </dl>
                                     </div>
 
-                                    <div className="grid grid-cols-4 border-t border-slate-200 dark:border-slate-700/80">
+                                    <div className="grid grid-cols-4 border-t border-black/10 dark:border-white/10">
                                         <button type="button" onClick={() => setAttachmentRowId(row.id)} className="flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold text-sky-700 hover:bg-sky-50 active:bg-sky-100 dark:text-sky-300 dark:hover:bg-white/5 dark:active:bg-white/10">
                                             <span className="relative">
-                                                <Paperclip className="h-4 w-4" />
+                                                <Eye className="h-4 w-4" />
                                                 {count > 0 ? (
                                                     <span className="absolute -right-2.5 -top-1.5 rounded-full bg-orange-500 px-1 text-[9px] leading-tight text-white">{count}</span>
                                                 ) : null}
                                             </span>
-                                            Pièces
+                                            Voir
                                         </button>
                                         <button type="button" onClick={() => openEdit(row)} className="flex flex-col items-center gap-0.5 border-l border-slate-200 py-2 text-[10px] font-semibold text-amber-600 hover:bg-amber-50 active:bg-amber-100 dark:border-slate-700/80 dark:text-amber-400 dark:hover:bg-white/5 dark:active:bg-white/10">
                                             <Pencil className="h-4 w-4" /> Modifier
@@ -1104,7 +1394,7 @@ export default function TachesPage() {
                                         const info = statutInfo(row.statut);
                                         const count = row.attachments?.length || 0;
                                         return (
-                                            <tr key={row.id} className="hover:bg-orange-50/40">
+                                            <tr key={row.id} className={info ? info.tr : 'hover:bg-orange-50/40'}>
                                                 <td className="whitespace-nowrap px-3 py-2.5 text-center">{row.tache_date || '—'}</td>
                                                 <td className="whitespace-nowrap px-3 py-2.5 text-center font-mono text-xs font-semibold text-[#1e3a5f] dark:text-sky-300">{row.reference}</td>
                                                 <td className="max-w-[160px] truncate px-3 py-2.5 text-center font-semibold text-slate-900 dark:text-white" title={row.titre}>{row.titre}</td>
@@ -1129,38 +1419,19 @@ export default function TachesPage() {
                                                 <td className="max-w-[180px] truncate px-3 py-2.5 text-center text-slate-600 dark:text-slate-300" title={row.remarque || ''}>{row.remarque || '—'}</td>
                                                 <td className="whitespace-nowrap px-3 py-2.5 text-center">{row.date_execution || '—'}</td>
                                                 <td className="whitespace-nowrap px-3 py-2.5 text-center">{row.date_encaissement || '—'}</td>
-                                                <td className="whitespace-nowrap px-3 py-2.5 text-center">
-                                                    {count > 0 ? (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setAttachmentRowId(row.id)}
-                                                            className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700 hover:bg-orange-100 dark:border-orange-400/50 dark:bg-orange-500/20 dark:text-orange-300 dark:hover:bg-orange-500/30"
-                                                            title="Voir ou importer des pièces"
-                                                        >
-                                                            <Paperclip className="h-3.5 w-3.5" />
-                                                            {count}
-                                                        </button>
-                                                    ) : (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setAttachmentRowId(row.id)}
-                                                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium text-sky-700 hover:border-[#1e3a5f] hover:bg-sky-50 dark:border-slate-600 dark:text-sky-300 dark:hover:border-sky-400 dark:hover:bg-white/10"
-                                                            title="Importer un reçu, chèque, relevé, fiche…"
-                                                        >
-                                                            <Upload className="h-3.5 w-3.5" />
-                                                            Importer
-                                                        </button>
-                                                    )}
-                                                </td>
                                                 <td className="px-3 py-2.5">
                                                     <div className="flex items-center justify-center gap-0.5">
                                                         <button
                                                             type="button"
-                                                            title="Importer / Pièces jointes"
+                                                            title={count > 0 ? `Voir les pièces importées (${count})` : 'Voir les pièces importées'}
+                                                            aria-label="Voir"
                                                             onClick={() => setAttachmentRowId(row.id)}
-                                                            className="rounded-lg p-1.5 text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-white/10"
+                                                            className="relative rounded-lg p-1.5 text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-white/10"
                                                         >
-                                                            <Upload className="h-4 w-4" />
+                                                            <Eye className="h-4 w-4" />
+                                                            {count > 0 ? (
+                                                                <span className="absolute -right-0.5 -top-0.5 min-w-[14px] rounded-full bg-orange-500 px-1 text-center text-[9px] font-bold leading-[14px] text-white">{count}</span>
+                                                            ) : null}
                                                         </button>
                                                         <button type="button" title="Modifier" onClick={() => openEdit(row)} className="rounded-lg p-1.5 text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-white/10">
                                                             <Pencil className="h-4 w-4" />
