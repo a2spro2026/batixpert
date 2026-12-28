@@ -227,6 +227,7 @@ function FormPanel({
     error,
     onChange,
     onAmountBlur,
+    onChangePaye,
     onAddReglement,
     onRemoveReglement,
     onChangeReglement,
@@ -287,9 +288,25 @@ function FormPanel({
                                 className={amountInputClass}
                             />
                         </Field>
-                        <Field label="Mnt payé (règlements)">
-                            <input type="text" readOnly value={form.montant_paye} className={`${readOnlyClass} text-right tabular-nums`} title="Total des règlements" />
-                        </Field>
+                        {form.reglements.length > 1 ? (
+                            <Field label={`Mnt payé (${form.reglements.length} règl.)`}>
+                                <input type="text" readOnly value={form.montant_paye} className={`${readOnlyClass} text-right tabular-nums`} title="Total des règlements : modifiez les lignes ci-dessous" />
+                            </Field>
+                        ) : (
+                            <Field label="Mnt payé">
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="0.00"
+                                    aria-label="Mnt payé"
+                                    value={form.montant_paye}
+                                    onFocus={(e) => e.target.select()}
+                                    onChange={(e) => onChangePaye(e.target.value)}
+                                    onBlur={(e) => onChangePaye(e.target.value, true)}
+                                    className={amountInputClass}
+                                />
+                            </Field>
+                        )}
                         <Field label="Solde">
                             <input
                                 type="text"
@@ -886,6 +903,29 @@ export default function TachesPage() {
         });
     };
 
+    // Saisie directe de « Mnt payé » : crée ou met à jour l'unique règlement.
+    // À partir de deux règlements, le champ est un total en lecture seule.
+    const onChangePaye = (value, format = false) => {
+        setForm((f) => {
+            if (f.reglements.length > 1) return f;
+            const paid = parseAmount(value);
+            const text = format ? toFixedAmount(value) : value;
+            let reglements = f.reglements;
+            if (reglements.length) {
+                reglements = format && paid === 0 ? [] : [{ ...reglements[0], montant: text }];
+            } else if (paid > 0) {
+                reglements = [{ key: uid(), id: '', date: todayIso(), montant: text, mode: 'especes' }];
+            }
+            return {
+                ...f,
+                reglements,
+                montant_paye: text,
+                // Simple passage dans le champ : ne pas écraser un solde saisi à la main.
+                solde: paid === parseAmount(f.montant_paye) ? f.solde : (parseAmount(f.montant) - paid).toFixed(2),
+            };
+        });
+    };
+
     const onAddReglement = () => {
         applyReglements((list) => {
             const reste = parseAmount(form.montant) - sumReglements(list);
@@ -979,7 +1019,8 @@ export default function TachesPage() {
         });
         setExistingFiles(row.attachments || []);
         setNewFiles([]);
-        setSoldeTouched(true);
+        // Le solde reste automatique, sauf s'il avait été saisi à la main avec une autre valeur.
+        setSoldeTouched(Math.abs(parseAmount(row.montant) - parseAmount(row.montant_paye) - parseAmount(row.solde)) > 0.005);
         setEditing(row);
         setError('');
         setPanelOpen(true);
@@ -1128,6 +1169,7 @@ export default function TachesPage() {
                     error={error}
                     onChange={onChange}
                     onAmountBlur={onAmountBlur}
+                    onChangePaye={onChangePaye}
                     onAddReglement={onAddReglement}
                     onRemoveReglement={onRemoveReglement}
                     onChangeReglement={onChangeReglement}
