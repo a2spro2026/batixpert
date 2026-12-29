@@ -53,8 +53,20 @@ class TacheApiController extends Controller
                 'total_montant' => round((float) $taches->sum('montant'), 2),
                 'total_paye' => round((float) $taches->sum('montant_paye'), 2),
                 'total_solde' => round((float) $taches->sum('solde'), 2),
+                // Indépendants du filtre jour / semaine / mois : mois et année de la date choisie.
+                'montant_mois' => $this->sumBetween('montant', $day->copy()->startOfMonth(), $day->copy()->endOfMonth()),
+                'paye_mois' => $this->sumBetween('montant_paye', $day->copy()->startOfMonth(), $day->copy()->endOfMonth()),
+                'solde_mois' => $this->sumBetween('solde', $day->copy()->startOfMonth(), $day->copy()->endOfMonth()),
+                'solde_annee' => $this->sumBetween('solde', $day->copy()->startOfYear(), $day->copy()->endOfYear()),
             ],
         ]);
+    }
+
+    private function sumBetween(string $column, Carbon $from, Carbon $to): float
+    {
+        return round((float) Tache::query()
+            ->whereBetween('tache_date', [$from->toDateString(), $to->toDateString()])
+            ->sum($column), 2);
     }
 
     public function meta()
@@ -170,6 +182,54 @@ class TacheApiController extends Controller
         $tache->update(['statut' => $validated['statut'] ?? null]);
 
         return response()->json(['data' => $this->format($tache->fresh())]);
+    }
+
+    public function addReglement(Request $request, Tache $tache)
+    {
+        $data = $request->validate([
+            'date' => 'required|date',
+            'montant' => 'required|numeric|min:0.01',
+            'mode' => 'nullable|in:'.implode(',', self::MODES_REGLEMENT),
+        ], [
+            'montant.min' => 'Le montant doit être supérieur à 0.',
+        ]);
+
+        $tache = DB::transaction(function () use ($tache, $data) {
+            $locked = Tache::query()->lockForUpdate()->findOrFail($tache->id);
+            $reglements = $locked->reglements ?? [];
+
+            // Tâche saisie avant les règlements : son montant payé devient le premier règlement.
+            if (! $reglements && (float) $locked->montant_paye > 0) {
+                $reglements[] = [
+                    'id' => (string) Str::uuid(),
+                    'date' => $locked->tache_date?->format('Y-m-d'),
+                    'montant' => round((float) $locked->montant_paye, 2),
+                    'mode' => null,
+                ];
+            }
+
+            if (count($reglements) >= 100) {
+                throw ValidationException::withMessages(['reglements' => 'Maximum 100 règlements par tâche.']);
+            }
+
+            $reglements[] = [
+                'id' => (string) Str::uuid(),
+                'date' => Carbon::parse($data['date'])->format('Y-m-d'),
+                'montant' => round((float) $data['montant'], 2),
+                'mode' => $data['mode'] ?? null,
+            ];
+
+            $paye = round(array_sum(array_column($reglements, 'montant')), 2);
+            $locked->update([
+                'reglements' => $reglements,
+                'montant_paye' => $paye,
+                'solde' => round((float) $locked->montant - $paye, 2),
+            ]);
+
+            return $locked;
+        });
+
+        return response()->json(['data' => $this->format($tache->fresh())], 201);
     }
 
     public function destroy(Tache $tache)

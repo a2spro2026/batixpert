@@ -161,6 +161,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('taches/meta', [TacheApiController::class, 'meta']);
     Route::get('taches/rappels', [TacheApiController::class, 'rappels']);
     Route::patch('taches/{tache}/statut', [TacheApiController::class, 'updateStatut']);
+    Route::post('taches/{tache}/reglements', [TacheApiController::class, 'addReglement']);
     Route::post('taches/{tache}/attachments', [TacheApiController::class, 'uploadAttachments']);
     Route::delete('taches/{tache}/attachments/{attachment}', [TacheApiController::class, 'destroyAttachment']);
     Route::apiResource('taches', TacheApiController::class)

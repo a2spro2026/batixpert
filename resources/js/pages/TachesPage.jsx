@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    AlignLeft, ChevronLeft, ChevronRight, Wallet, Download, ExternalLink, Eye, FileText, Image as ImageIcon,
+    AlignLeft, Banknote, ChevronLeft, ChevronRight, Wallet, Download, ExternalLink, Eye, FileText, Image as ImageIcon,
     Bell, LogOut, Minus, Moon, Paperclip, Pencil, Plus, RefreshCw, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import api from '../lib/api';
@@ -702,6 +702,136 @@ function AttachmentsModal({ row, uploading, error, onUpload, onDeleteAttachment,
     );
 }
 
+function PaymentModal({ row, onPaid, onClose }) {
+    const reste = (Number(row.montant) || 0) - (Number(row.montant_paye) || 0);
+    const reglements = row.reglements || [];
+    const [date, setDate] = useState(todayIso);
+    const [montant, setMontant] = useState(Math.max(reste, 0).toFixed(2));
+    const [mode, setMode] = useState('especes');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+
+    const paid = parseAmount(montant);
+    const resteApres = reste - paid;
+
+    const submit = async (e) => {
+        e.preventDefault();
+        if (saving) return;
+        if (paid <= 0) {
+            setError('Saisissez un montant supérieur à 0.');
+            return;
+        }
+        setSaving(true);
+        setError('');
+        try {
+            await api.post(`/taches/${row.id}/reglements`, { date, montant: paid, mode });
+            onPaid();
+        } catch (err) {
+            setError(err.response?.data?.message || "Impossible d'enregistrer le paiement.");
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
+            <form
+                onSubmit={submit}
+                onClick={(e) => e.stopPropagation()}
+                className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl dark:border dark:border-slate-700 dark:bg-slate-900 sm:rounded-2xl"
+                aria-label="Paiement"
+            >
+                <div className="flex items-start justify-between gap-2 border-b-2 border-emerald-500 bg-[#1e3a5f] px-4 py-3">
+                    <div className="min-w-0">
+                        <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-white">
+                            <Banknote className="h-5 w-5 text-emerald-300" /> Paiement — {row.reference}
+                        </h3>
+                        <p className="mt-0.5 truncate text-xs text-slate-200">{row.titre}</p>
+                    </div>
+                    <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white" aria-label="Fermer">
+                        <X className="h-5 w-5" />
+                    </button>
+                </div>
+
+                <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                    {error ? (
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-600 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">{error}</div>
+                    ) : null}
+
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                        {[
+                            ['Montant', row.montant, 'text-slate-900 dark:text-white'],
+                            ['Déjà payé', row.montant_paye, 'text-emerald-700 dark:text-emerald-300'],
+                            ['Reste', reste, 'text-orange-700 dark:text-orange-300'],
+                        ].map(([label, value, tone]) => (
+                            <div key={label} className="min-w-0 rounded-xl bg-slate-100 px-2 py-2 dark:bg-slate-800">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+                                <p className={`mt-0.5 truncate text-sm font-bold tabular-nums ${tone}`}>{formatMontant(value)}</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="col-span-2">
+                            <Field label="Montant à payer">
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="0.00"
+                                    aria-label="Montant à payer"
+                                    value={montant}
+                                    onFocus={(e) => e.target.select()}
+                                    onChange={(e) => setMontant(e.target.value)}
+                                    onBlur={() => setMontant((v) => toFixedAmount(v))}
+                                    className={amountInputClass}
+                                />
+                            </Field>
+                        </div>
+                        <Field label="Date">
+                            <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+                        </Field>
+                        <Field label="Mode">
+                            <select value={mode} onChange={(e) => setMode(e.target.value)} className={inputClass}>
+                                {MODES_REGLEMENT.map((m) => (
+                                    <option key={m.value} value={m.value}>{m.label}</option>
+                                ))}
+                            </select>
+                        </Field>
+                    </div>
+
+                    <p className={`rounded-lg px-3 py-2 text-sm font-semibold tabular-nums ${resteApres < -0.005 ? 'bg-red-50 text-red-700 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>
+                        {resteApres < -0.005
+                            ? `Attention : ${formatMontant(-resteApres)} de plus que le montant dû`
+                            : `Reste après ce paiement : ${formatMontant(resteApres)}`}
+                    </p>
+
+                    {reglements.length ? (
+                        <div>
+                            <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Règlements déjà enregistrés ({reglements.length})</p>
+                            <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+                                {reglements.map((r, index) => (
+                                    <li key={r.id || index} className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+                                        <span>N°{index + 1} · {r.date_fr || 'Sans date'}{r.mode ? ` · ${modeLabel(r.mode)}` : ''}</span>
+                                        <span className="font-bold tabular-nums text-slate-900 dark:text-white">{formatMontant(r.montant)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    ) : null}
+                </div>
+
+                <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
+                    <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
+                        Fermer
+                    </button>
+                    <button type="submit" disabled={saving} className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-60">
+                        <Banknote className="h-4 w-4 text-white" /> {saving ? '…' : 'Payer'}
+                    </button>
+                </div>
+            </form>
+        </div>
+    );
+}
+
 function TachesBell({ refreshKey, onSelect }) {
     const rootRef = useRef(null);
     const [open, setOpen] = useState(false);
@@ -800,11 +930,12 @@ export default function TachesPage() {
     const { user, logout } = useAuth();
     const { dark, toggle: toggleTheme } = useTheme();
     const [rappelsKey, setRappelsKey] = useState(0);
-    const [period, setPeriod] = useState('jour');
+    const [period, setPeriod] = useState('mois');
     const [refDate, setRefDate] = useState(todayIso);
     const [rows, setRows] = useState([]);
     const [range, setRange] = useState({ from: '', to: '' });
-    const [totals, setTotals] = useState({ total_montant: 0, total_paye: 0, total_solde: 0 });
+    const [totals, setTotals] = useState({ montant_mois: 0, paye_mois: 0, solde_mois: 0, solde_annee: 0 });
+    const [payRow, setPayRow] = useState(null);
     const [loading, setLoading] = useState(true);
     const [nextRef, setNextRef] = useState('TC-0001');
     const [panelOpen, setPanelOpen] = useState(false);
@@ -835,9 +966,10 @@ export default function TachesPage() {
                 setRows(r.data.data ?? []);
                 setRange({ from: r.data.meta?.from || '', to: r.data.meta?.to || '' });
                 setTotals({
-                    total_montant: r.data.meta?.total_montant || 0,
-                    total_paye: r.data.meta?.total_paye || 0,
-                    total_solde: r.data.meta?.total_solde || 0,
+                    montant_mois: r.data.meta?.montant_mois || 0,
+                    paye_mois: r.data.meta?.paye_mois || 0,
+                    solde_mois: r.data.meta?.solde_mois || 0,
+                    solde_annee: r.data.meta?.solde_annee || 0,
                 });
             })
             .catch(() => {
@@ -1150,6 +1282,8 @@ export default function TachesPage() {
         setRefDate(item.tache_date_raw || todayIso());
     };
 
+    const monthLabel = `Mois ${refDate.slice(5, 7)}/${refDate.slice(0, 4)}`;
+
     const headers = [
         'Date', 'Réf', 'Titre', 'Description', 'Concerné(e)', 'Statut', 'Mnt', 'Mnt payé',
         'Solde', 'Type', 'Remarque', 'Date exécution', 'Date encaiss', 'Actions',
@@ -1192,6 +1326,17 @@ export default function TachesPage() {
                         setAttachmentRowId(null);
                         setAttachmentError('');
                     }}
+                />
+            ) : null}
+
+            {payRow ? (
+                <PaymentModal
+                    row={payRow}
+                    onPaid={() => {
+                        setPayRow(null);
+                        load();
+                    }}
+                    onClose={() => setPayRow(null)}
                 />
             ) : null}
 
@@ -1297,15 +1442,17 @@ export default function TachesPage() {
                     <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-600 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">{pageError}</div>
                 ) : null}
 
-                <section className="grid grid-cols-3 gap-2">
+                <section className="grid grid-cols-2 gap-2 md:grid-cols-4">
                     {[
-                        ['Total Mnt', totals.total_montant, 'text-[#1e3a5f] dark:text-white'],
-                        ['Total payé', totals.total_paye, 'text-emerald-600 dark:text-emerald-400'],
-                        ['Total solde', totals.total_solde, 'text-orange-600 dark:text-orange-400'],
-                    ].map(([label, value, tone]) => (
+                        ['Total crédits', totals.montant_mois, 'text-[#1e3a5f] dark:text-white', monthLabel],
+                        ['Total payé', totals.paye_mois, 'text-emerald-600 dark:text-emerald-400', monthLabel],
+                        ['Solde actuel', totals.solde_mois, 'text-orange-600 dark:text-orange-400', monthLabel],
+                        ['Solde total', totals.solde_annee, 'text-red-600 dark:text-rose-400', `Année ${refDate.slice(0, 4)}`],
+                    ].map(([label, value, tone, scope]) => (
                         <div key={label} className="min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 shadow-sm dark:border-slate-700/80 sm:px-3">
                             <p className="truncate text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">{label}</p>
-                            <p className={`truncate text-[13px] font-bold tabular-nums sm:text-base ${tone}`} title={formatMontant(value)}>{formatMontant(value)}</p>
+                            <p className={`truncate text-[15px] font-bold tabular-nums sm:text-base ${tone}`} title={formatMontant(value)}>{formatMontant(value)}</p>
+                            <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">{scope}</p>
                         </div>
                     ))}
                 </section>
@@ -1384,7 +1531,7 @@ export default function TachesPage() {
                                         </dl>
                                     </div>
 
-                                    <div className="grid grid-cols-4 border-t border-black/10 dark:border-white/10">
+                                    <div className="grid grid-cols-5 border-t border-black/10 dark:border-white/10">
                                         <button type="button" onClick={() => setAttachmentRowId(row.id)} className="flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold text-sky-700 hover:bg-sky-50 active:bg-sky-100 dark:text-sky-300 dark:hover:bg-white/5 dark:active:bg-white/10">
                                             <span className="relative">
                                                 <Eye className="h-4 w-4" />
@@ -1393,6 +1540,9 @@ export default function TachesPage() {
                                                 ) : null}
                                             </span>
                                             Voir
+                                        </button>
+                                        <button type="button" onClick={() => setPayRow(row)} className="flex flex-col items-center gap-0.5 border-l border-slate-200 py-2 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50 active:bg-emerald-100 dark:border-slate-700/80 dark:text-emerald-300 dark:hover:bg-white/5 dark:active:bg-white/10">
+                                            <Banknote className="h-4 w-4" /> Payer
                                         </button>
                                         <button type="button" onClick={() => openEdit(row)} className="flex flex-col items-center gap-0.5 border-l border-slate-200 py-2 text-[10px] font-semibold text-amber-600 hover:bg-amber-50 active:bg-amber-100 dark:border-slate-700/80 dark:text-amber-400 dark:hover:bg-white/5 dark:active:bg-white/10">
                                             <Pencil className="h-4 w-4" /> Modifier
@@ -1474,6 +1624,9 @@ export default function TachesPage() {
                                                             {count > 0 ? (
                                                                 <span className="absolute -right-0.5 -top-0.5 min-w-[14px] rounded-full bg-orange-500 px-1 text-center text-[9px] font-bold leading-[14px] text-white">{count}</span>
                                                             ) : null}
+                                                        </button>
+                                                        <button type="button" title="Payer / ajouter un règlement" aria-label="Payer" onClick={() => setPayRow(row)} className="rounded-lg p-1.5 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-white/10">
+                                                            <Banknote className="h-4 w-4" />
                                                         </button>
                                                         <button type="button" title="Modifier" onClick={() => openEdit(row)} className="rounded-lg p-1.5 text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-white/10">
                                                             <Pencil className="h-4 w-4" />
