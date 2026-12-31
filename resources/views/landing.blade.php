@@ -262,6 +262,13 @@
         #loginDialog .field.err input,
         #loginDialog .field.err select { border-color: #f87171; }
         #loginDialog .field .msg { color: #fda4af; }
+        #loginDialog .secret { position: relative; }
+        #loginDialog .secret input { padding-right: 3rem; text-transform: none; }
+        #loginDialog .secret input::-ms-reveal { display: none; }
+        #loginDialog .secret-toggle { position: absolute; top: 50%; right: .4rem; transform: translateY(-50%); width: 2.4rem; height: 2.4rem; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: transparent; color: rgba(226,232,240,.7); cursor: pointer; }
+        #loginDialog .secret-toggle:hover, #loginDialog .secret-toggle:focus-visible { color: #fdba74; background: rgba(255,255,255,.08); }
+        #loginDialog .secret-toggle svg { width: 20px; height: 20px; }
+        #loginDialog .secret-toggle[aria-pressed="false"] .eye-off, #loginDialog .secret-toggle[aria-pressed="true"] .eye-on { display: none; }
         #loginDialog .alert.error {
             background: rgba(127,29,29,.35);
             border-color: rgba(248,113,113,.35);
@@ -600,12 +607,18 @@
                 </div>
                 <div class="field" data-field="login">
                     <label for="l-login">Login</label>
-                    <input id="l-login" name="login" type="text" value="" autocomplete="off" maxlength="150" placeholder="">
+                    <div class="secret">
+                        <input id="l-login" name="login" type="password" value="" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="150" placeholder="">
+                        <button type="button" class="secret-toggle" data-toggle-secret="l-login" data-label="le login" aria-pressed="false" aria-label="Afficher le login" title="Afficher le login"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg></button>
+                    </div>
                     <div class="msg"></div>
                 </div>
                 <div class="field" data-field="password">
                     <label for="l-password">Mot de passe</label>
-                    <input id="l-password" name="password" type="password" value="" autocomplete="new-password" maxlength="150" placeholder="">
+                    <div class="secret">
+                        <input id="l-password" name="password" type="password" value="" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="150" placeholder="">
+                        <button type="button" class="secret-toggle" data-toggle-secret="l-password" data-label="le mot de passe" aria-pressed="false" aria-label="Afficher le mot de passe" title="Afficher le mot de passe"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg></button>
+                    </div>
                     <div class="msg"></div>
                 </div>
                 <button type="submit" class="login-submit" id="loginSubmit">Se connecter</button>
@@ -740,6 +753,21 @@
         } catch (e) {}
     }
 
+    var secretToggles = loginForm.querySelectorAll('[data-toggle-secret]');
+    function setSecretVisible(btn, visible) {
+        var label = (visible ? 'Masquer ' : 'Afficher ') + btn.getAttribute('data-label');
+        document.getElementById(btn.getAttribute('data-toggle-secret')).type = visible ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+    }
+    function hideSecrets() {
+        secretToggles.forEach(function (btn) { setSecretVisible(btn, false); });
+    }
+    secretToggles.forEach(function (btn) {
+        btn.addEventListener('click', function () { setSecretVisible(btn, btn.getAttribute('aria-pressed') !== 'true'); });
+    });
+
     function openLogin(e) {
         if (e) e.preventDefault();
         track('espace_pro');
@@ -747,6 +775,7 @@
         lastFocus = document.activeElement;
         close();
         loginForm.reset();
+        hideSecrets();
         document.getElementById('l-login').value = '';
         document.getElementById('l-password').value = '';
         document.getElementById('l-statut').value = '';
@@ -758,6 +787,7 @@
         setTimeout(function () { document.getElementById('l-statut').focus(); }, 60);
     }
     function closeLogin() {
+        hideSecrets();
         loginModal.classList.remove('open');
         lockScroll(false);
         if (lastFocus) lastFocus.focus();
@@ -802,6 +832,7 @@
         if (!data.password) { setLoginFieldError('password', 'Veuillez saisir votre mot de passe.'); ok = false; }
         if (!ok) return;
 
+        hideSecrets();
         loginBtn.disabled = true;
         loginBtn.textContent = 'Connexion…';
         fetch('/api/login', {

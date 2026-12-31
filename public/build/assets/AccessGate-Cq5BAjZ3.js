@@ -1,0 +1,1 @@
+import{t as c}from"./main-B8g76Opt.js";function n({action:e="saisir",children:s,fallback:a=null}){const r=c();return(e==="voir"?r.canView:e==="imprimer"?r.canImprimer:e==="supprimer"?r.canSupprimer:r.canSaisir)?s:a}export{n as A};

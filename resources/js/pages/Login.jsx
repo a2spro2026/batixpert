@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { EXIT_KEY, SPLASH_KEY, writeGateFlag } from '../lib/appGate';
 
@@ -22,6 +23,38 @@ function isStandalonePwa() {
     }
 }
 
+/** Champ masqué par défaut, avec un œil pour vérifier la saisie. */
+function SecretInput({ id, label, value, onChange, visible, onToggle, className }) {
+    const action = `${visible ? 'Masquer' : 'Afficher'} ${label}`;
+    return (
+        <div className="relative mt-1.5">
+            <input
+                id={id}
+                type={visible ? 'text' : 'password'}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                className={`${className} !mt-0 !pr-12 [&::-ms-reveal]:hidden`}
+                style={{ textTransform: 'none' }}
+                autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={150}
+            />
+            <button
+                type="button"
+                onClick={onToggle}
+                aria-label={action}
+                aria-pressed={visible}
+                title={action}
+                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-orange-300"
+            >
+                {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            </button>
+        </div>
+    );
+}
+
 /**
  * /app/login
  * - Navigateur (site) → panneau Espace pro sur la vitrine `/?login=1`
@@ -33,6 +66,8 @@ export default function Login({ redirectTo = null, heading = 'Connexion' }) {
     const [statut, setStatut] = useState('');
     const [loginValue, setLoginValue] = useState('');
     const [password, setPassword] = useState('');
+    const [shown, setShown] = useState({});
+    const toggleShown = (name) => setShown((prev) => ({ ...prev, [name]: !prev[name] }));
     const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
@@ -84,6 +119,7 @@ export default function Login({ redirectTo = null, heading = 'Connexion' }) {
         setError('');
         if (Object.keys(next).length) return;
 
+        setShown({});
         setSubmitting(true);
         try {
             const logged = await login(loginValue.trim(), password, statut);
@@ -164,14 +200,14 @@ export default function Login({ redirectTo = null, heading = 'Connexion' }) {
                         <label htmlFor="app-login" className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
                             Login
                         </label>
-                        <input
+                        <SecretInput
                             id="app-login"
-                            type="text"
+                            label="le login"
                             value={loginValue}
-                            onChange={(e) => setLoginValue(e.target.value)}
+                            onChange={setLoginValue}
+                            visible={!!shown.login}
+                            onToggle={() => toggleShown('login')}
                             className={fieldClass('login')}
-                            autoComplete="off"
-                            maxLength={150}
                         />
                         {fieldErrors.login ? (
                             <p className="mt-1 text-xs text-rose-300">{fieldErrors.login}</p>
@@ -182,14 +218,14 @@ export default function Login({ redirectTo = null, heading = 'Connexion' }) {
                         <label htmlFor="app-password" className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
                             Mot de passe
                         </label>
-                        <input
+                        <SecretInput
                             id="app-password"
-                            type="password"
+                            label="le mot de passe"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={setPassword}
+                            visible={!!shown.password}
+                            onToggle={() => toggleShown('password')}
                             className={fieldClass('password')}
-                            autoComplete="new-password"
-                            maxLength={150}
                         />
                         {fieldErrors.password ? (
                             <p className="mt-1 text-xs text-rose-300">{fieldErrors.password}</p>
