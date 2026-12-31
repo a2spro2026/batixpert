@@ -798,14 +798,7 @@ export default function BonAchatsPage() {
                                                             </select>
                                                         </td>
                                                         <td className="px-1.5 py-1.5 min-w-[220px]">
-                                                            <div className="flex items-center gap-1">
-                                                                <input type="text" value={line.description} onChange={(e) => updateLine(line.key, { description: e.target.value })} placeholder="Désignation" className={`${tableInput} min-w-0 flex-1 text-left`} />
-                                                                {line.key === lines[lines.length - 1]?.key && (
-                                                                    <button type="button" title="Ajouter article" onClick={addLine} className="shrink-0 p-1.5 rounded-md text-brand-navy dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/40">
-                                                                        <Plus className="w-3.5 h-3.5" />
-                                                                    </button>
-                                                                )}
-                                                            </div>
+                                                            <input type="text" value={line.description} onChange={(e) => updateLine(line.key, { description: e.target.value })} placeholder="Désignation" className={`${tableInput} min-w-0 flex-1 text-left`} />
                                                         </td>
                                                         <td className="px-2 py-1.5 w-[72px]">
                                                             <select value={line.unit} onChange={(e) => updateLine(line.key, { unit: e.target.value })} className={tableInput}>
@@ -821,10 +814,17 @@ export default function BonAchatsPage() {
                                                         <td className="px-2 py-1.5 w-[95px]">
                                                             <input type="text" readOnly value={lineSubtotal(line)} className={readOnlyClass} />
                                                         </td>
-                                                        <td className="px-2 py-1.5 w-[44px] text-center">
-                                                            <button type="button" title="Supprimer la ligne" onClick={() => removeLine(line.key)} className="p-1 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">
-                                                                <Trash2 className="w-3.5 h-3.5" />
-                                                            </button>
+                                                        <td className="px-2 py-1.5 w-[76px] text-center">
+                                                            <div className="flex items-center justify-end gap-1">
+                                                                {line.key === lines[lines.length - 1]?.key && (
+                                                                    <button type="button" title="Ajouter article" onClick={addLine} className="shrink-0 p-1.5 rounded-md text-brand-navy dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/40">
+                                                                        <Plus className="w-3.5 h-3.5" />
+                                                                    </button>
+                                                                )}
+                                                                <button type="button" title="Supprimer la ligne" onClick={() => removeLine(line.key)} className="shrink-0 p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">
+                                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                                </button>
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                 ))}

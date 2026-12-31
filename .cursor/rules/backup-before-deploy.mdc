@@ -1,0 +1,15 @@
+---
+description: Sauvegarde obligatoire de la base avant chaque déploiement ou migration
+alwaysApply: true
+---
+
+# Sauvegarde obligatoire
+
+Avant chaque migration et chaque mise en ligne (commit, push, déploiement), même si l'utilisateur ne la mentionne pas :
+
+1. Sauvegarder la base locale avant le commit :
+   `C:\xampp\mysql\bin\mysqldump.exe -h 127.0.0.1 -u root --single-transaction --routines batixpert --result-file=storage/app/backups/batixpert-local-<AAAAMMJJ-HHMMSS>.sql`
+2. Vérifier que le fichier n'est pas vide et se termine par `-- Dump completed`.
+3. Sauvegarder la base du serveur dans `~/backups/` avant de modifier quoi que ce soit. `_tmp_vps_deploy_batixpert.py` le fait et s'arrête en cas d'échec ; le résultat est dans `_tmp_vps_backup_status.txt`.
+4. Si une sauvegarde échoue, arrêter et prévenir l'utilisateur.
+5. Confirmer les deux sauvegardes dans la réponse. Ne jamais committer les fichiers `.sql`.
