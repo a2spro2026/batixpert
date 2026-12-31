@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense } from 'react';
-import { BonAchatsPage, BonExecutionListPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ProspectionPage, InteractionFrequentationPage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, PortalBalancePage, PortalOrdersPage, PortalPaymentsPage, PortalRelevePage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TachesPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './routes/lazyPages';
+import { BonAchatsPage, BonExecutionListPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ProspectionPage, InteractionFrequentationPage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, PortalBalancePage, PortalOrdersPage, PortalPaymentsPage, PortalRelevePage, PartnerGestionPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TachesPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './routes/lazyPages';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
@@ -10,6 +10,7 @@ import { firstAllowedPath } from './lib/access';
 import { guard } from './components/RequirePerm';
 import ClientPortalLayout from './components/layout/ClientPortalLayout';
 import AppSplash from './components/AppSplash';
+import { LEGACY_PORTAL_VISIBLE, PARTNER_PAGES, partnerCan } from './config/partnerMenu';
 
 function AuthSpinner() {
     return (
@@ -50,6 +51,17 @@ function PortalScreen({ perm, children }) {
     );
 }
 
+function PortalHome() {
+    const { user } = useAuth();
+    const first = PARTNER_PAGES.find((page) => partnerCan(user, page.perm));
+    if (first) return <Navigate to={first.to} replace />;
+    return (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-sm text-slate-500 dark:text-slate-300">
+            Aucune section autorisée. Contactez l&apos;administrateur.
+        </div>
+    );
+}
+
 function ClientPortalRoute({ children }) {
     const { user, loading, isClientPortal } = useAuth();
     if (loading) return <AuthSpinner />;
@@ -81,10 +93,26 @@ function AppRoutes() {
             <Route path="/taches/login" element={<Login redirectTo="/taches" heading="Connexion — Tâches" />} />
             <Route path="/taches" element={<TachesRoute><TachesPage /></TachesRoute>} />
             <Route path="/portal" element={<ClientPortalRoute><ClientPortalLayout /></ClientPortalRoute>}>
-                <Route index element={<PortalScreen perm="portal.orders"><PortalOrdersPage /></PortalScreen>} />
-                <Route path="reglements" element={<PortalScreen perm="portal.payments"><PortalPaymentsPage /></PortalScreen>} />
-                <Route path="balance" element={<PortalScreen perm="portal.balance"><PortalBalancePage /></PortalScreen>} />
-                <Route path="releve" element={<PortalScreen perm="portal.releve"><PortalRelevePage /></PortalScreen>} />
+                {LEGACY_PORTAL_VISIBLE ? (
+                    <>
+                        <Route index element={<PortalScreen perm="portal.orders"><PortalOrdersPage /></PortalScreen>} />
+                        <Route path="reglements" element={<PortalScreen perm="portal.payments"><PortalPaymentsPage /></PortalScreen>} />
+                        <Route path="balance" element={<PortalScreen perm="portal.balance"><PortalBalancePage /></PortalScreen>} />
+                        <Route path="releve" element={<PortalScreen perm="portal.releve"><PortalRelevePage /></PortalScreen>} />
+                    </>
+                ) : (
+                    <>
+                        <Route index element={<PortalHome />} />
+                        <Route path="*" element={<Navigate to="/portal" replace />} />
+                    </>
+                )}
+                {PARTNER_PAGES.map((page) => (
+                    <Route
+                        key={page.path}
+                        path={page.path}
+                        element={<PortalScreen perm={page.perm}><PartnerGestionPage key={page.path} page={page} /></PortalScreen>}
+                    />
+                ))}
             </Route>
             <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                 <Route index element={<HomeRoute />} />

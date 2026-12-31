@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Client;
 use App\Models\Permission;
 use App\Models\User;
 use App\Support\AuthorizationMenu;
+use App\Support\PartnerMenu;
 use Illuminate\Http\Request;
 
 class UserAuthorizationApiController extends Controller
@@ -24,7 +26,61 @@ class UserAuthorizationApiController extends Controller
             ->get()
             ->map(fn (User $user) => $this->formatUserAuthorizations($user));
 
-        return response()->json(['data' => $users]);
+        $partners = Client::query()
+            ->whereNotNull('portal_login')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Client $client) => $this->formatPartner($client));
+
+        return response()->json([
+            'data' => $users->concat($partners)->values(),
+            'meta' => ['partner_sections' => PartnerMenu::gestionSections()],
+        ]);
+    }
+
+    public function updatePartner(Request $request, Client $client)
+    {
+        if (! filled($client->portal_login)) {
+            return response()->json(['message' => 'Ce client n’a pas d’accès partenaire.'], 422);
+        }
+
+        $validated = $request->validate([
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'string',
+        ]);
+
+        $slugs = collect($validated['permissions'] ?? [])->unique()->values();
+        if ($slugs->diff(PartnerMenu::gestionSlugs())->isNotEmpty()) {
+            return response()->json(['message' => 'Autorisation invalide.'], 422);
+        }
+
+        $client->update([
+            'portal_permissions' => [...PartnerMenu::onlyLegacy($client->portal_permissions), ...$slugs->all()],
+        ]);
+
+        return response()->json([
+            'message' => 'Autorisations enregistrées.',
+            'data' => $this->formatPartner($client->fresh()),
+        ]);
+    }
+
+    private function formatPartner(Client $client): array
+    {
+        $permissions = PartnerMenu::onlyGestion($client->portal_permissions);
+
+        return [
+            // Identifiant préfixé : un partenaire et un utilisateur peuvent avoir le même numéro.
+            'id' => 'p-'.$client->id,
+            'partner_id' => $client->id,
+            'is_partner' => true,
+            'name' => $client->name,
+            'statut' => 'Partenaire',
+            'statut_label' => 'Partenaire',
+            'is_active' => (bool) $client->portal_enabled,
+            'permissions' => $permissions,
+            'role_permissions' => [],
+            'effective_permissions' => $permissions,
+        ];
     }
 
     public function update(Request $request, User $user)

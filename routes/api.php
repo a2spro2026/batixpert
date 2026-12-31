@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\PublicSiteStatsController;
 use App\Http\Controllers\Api\SiteStatsApiController;
 use App\Http\Controllers\Api\ClientPortalApiController;
 use App\Http\Controllers\Api\PartnerApiController;
+use App\Http\Controllers\Api\PartnerGestionApiController;
 use App\Http\Controllers\Api\ClientApiController;
 use App\Http\Controllers\Api\DashboardAnnualApiController;
 use App\Http\Controllers\Api\DashboardApiController;
@@ -61,6 +62,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/payments/{client_payment}', [ClientPortalApiController::class, 'showPayment']);
         Route::get('/balance', [ClientPortalApiController::class, 'balance']);
         Route::get('/releve', [ClientPortalApiController::class, 'releve']);
+
+        Route::prefix('gestion')->controller(PartnerGestionApiController::class)->group(function () {
+            Route::get('stock', 'stock');
+
+            Route::prefix('{flow}')->whereIn('flow', ['achats', 'ventes'])->group(function () {
+                Route::get('balance', 'balance');
+                Route::post('operations', 'storeOperation');
+                Route::post('operations/{id}/reglements', 'payOperation')->whereNumber('id');
+                foreach (['operations' => 'Operation', 'reglements' => 'Reglement'] as $path => $name) {
+                    Route::get($path, $path);
+                    Route::put("{$path}/{id}", "update{$name}")->whereNumber('id');
+                    Route::delete("{$path}/{id}", "destroy{$name}")->whereNumber('id');
+                }
+            });
+        });
     });
 
     Route::middleware('staff')->group(function () {
@@ -171,6 +187,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('user-authorizations', [UserAuthorizationApiController::class, 'index']);
     Route::get('user-authorizations/menu', [UserAuthorizationApiController::class, 'menu']);
     Route::put('users/{user}/authorizations', [UserAuthorizationApiController::class, 'update']);
+    Route::put('partners/{client}/authorizations', [UserAuthorizationApiController::class, 'updatePartner']);
     Route::patch('users/{user}/suspend', [UserApiController::class, 'suspend']);
     Route::get('partners', [PartnerApiController::class, 'index']);
     Route::post('partners', [PartnerApiController::class, 'store']);

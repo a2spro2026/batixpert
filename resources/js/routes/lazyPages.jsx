@@ -39,6 +39,7 @@ const loaders = {
     PortalPaymentsPage: () => import('../pages/portal/PortalPaymentsPage'),
     PortalBalancePage: () => import('../pages/portal/PortalBalancePage'),
     PortalRelevePage: () => import('../pages/portal/PortalRelevePage'),
+    PartnerGestionPage: () => import('../pages/portal/PartnerGestionPage'),
     TachesPage: () => import('../pages/TachesPage'),
 };
 
@@ -100,7 +101,8 @@ const prefetched = new Set();
 export function prefetchRoute(path) {
     if (!path) return;
     const clean = path.split('?')[0];
-    const loader = ROUTE_LOADERS[clean];
+    const loader = ROUTE_LOADERS[clean]
+        || (/^\/portal\/(achats|ventes|stock)/.test(clean) ? loaders.PartnerGestionPage : null);
     if (!loader || prefetched.has(loader)) return;
     prefetched.add(loader);
     loader().catch(() => {
@@ -147,6 +149,7 @@ export const PortalOrdersPage = lazy(loaders.PortalOrdersPage);
 export const PortalPaymentsPage = lazy(loaders.PortalPaymentsPage);
 export const PortalBalancePage = lazy(loaders.PortalBalancePage);
 export const PortalRelevePage = lazy(loaders.PortalRelevePage);
+export const PartnerGestionPage = lazy(loaders.PartnerGestionPage);
 export const TachesPage = lazy(loaders.TachesPage);
 
 export function PageFallback() {

@@ -126,10 +126,10 @@ class AuthController extends Controller
 
     private function formatClient(Client $client): array
     {
-        $permissions = array_values(array_intersect(
-            $client->portal_permissions ?? [],
-            PartnerMenu::slugs()
-        ));
+        $permissions = [
+            ...(PartnerMenu::LEGACY_VISIBLE ? PartnerMenu::onlyLegacy($client->portal_permissions) : []),
+            ...PartnerMenu::onlyGestion($client->portal_permissions),
+        ];
 
         return [
             'id' => $client->id,

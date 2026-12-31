@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Suspense } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { LEGACY_PORTAL_VISIBLE, PARTNER_SECTIONS, partnerCan } from '../../config/partnerMenu';
 import { PageFallback, prefetchRoute } from '../../routes/lazyPages';
 import { ClipboardList, Banknote, Scale, ScrollText, LogOut, Moon, Sun, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -15,8 +16,21 @@ const tabs = [
     { to: '/portal/releve', end: false, label: 'Mon relevé', icon: ScrollText, perm: 'portal.releve' },
 ];
 
+const tabClass = (active) =>
+    `inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase tracking-wide whitespace-nowrap border transition-colors ${
+        active
+            ? 'bg-brand-navy text-white border-brand-navy dark:bg-orange-500 dark:border-orange-500'
+            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-orange/50'
+    }`;
+
 export default function ClientPortalLayout() {
-    const { user, logout } = useAuth();
+    const { user, logout, refreshUser } = useAuth();
+    const { pathname } = useLocation();
+    const sections = PARTNER_SECTIONS
+        .map((section) => ({ ...section, pages: section.pages.filter((page) => partnerCan(user, page.perm)) }))
+        .filter((section) => section.pages.length);
+    const activeSection = sections.find((section) => section.pages.some((page) => page.to === pathname));
+    const widthClass = pathname === '/portal/stock' ? 'max-w-[1800px]' : 'max-w-6xl';
     const { dark, toggle } = useTheme();
     const refreshHandlerRef = useRef(null);
     const [refreshing, setRefreshing] = useState(false);
@@ -71,6 +85,7 @@ export default function ClientPortalLayout() {
     }), [setRefreshHandler]);
 
     const handleRefresh = () => {
+        void refreshUser().catch(() => {});
         refreshHandlerRef.current?.();
     };
 
@@ -85,7 +100,7 @@ export default function ClientPortalLayout() {
         <div className="fixed inset-0 z-0 flex flex-col overflow-hidden overscroll-none bg-slate-50 dark:bg-slate-950 print:hidden">
             <WelcomeGreeting />
             <header className="shrink-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+                <div className={`${widthClass} mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-3`}>
                     <div className="min-w-0">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-brand-orange">Espace partenaire</p>
                         <h1 className="text-sm sm:text-base font-bold text-brand-navy dark:text-white truncate">{user?.name || 'Client'}</h1>
@@ -124,6 +139,43 @@ export default function ClientPortalLayout() {
                         </button>
                     </div>
                 </div>
+                {sections.length ? (
+                    <nav aria-label="Sections" className={`${widthClass} mx-auto px-3 sm:px-4 pb-3 flex gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain`}>
+                        {sections.map(({ id, label, icon: Icon, pages }) => (
+                            <Link
+                                key={id}
+                                to={pages[0].to}
+                                aria-current={activeSection?.id === id ? 'page' : undefined}
+                                onMouseEnter={() => prefetchRoute(pages[0].to)}
+                                className={`${tabClass(activeSection?.id === id)} flex-1 sm:flex-none`}
+                            >
+                                <Icon className="hidden sm:block w-4 h-4" />
+                                {label}
+                            </Link>
+                        ))}
+                    </nav>
+                ) : null}
+                {activeSection && !activeSection.single ? (
+                    <nav aria-label={`Sous-menus ${activeSection.label}`} className={`${widthClass} mx-auto px-3 sm:px-4 pb-3 -mt-1 flex gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain`}>
+                        {activeSection.pages.map(({ to, label, icon: Icon }) => (
+                            <NavLink
+                                key={to}
+                                to={to}
+                                className={({ isActive }) =>
+                                    `flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold uppercase whitespace-nowrap border transition-colors ${
+                                        isActive
+                                            ? 'bg-orange-50 text-orange-700 border-orange-400 dark:bg-orange-500/15 dark:text-orange-300'
+                                            : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
+                                    }`
+                                }
+                            >
+                                <Icon className="w-3.5 h-3.5" />
+                                {label}
+                            </NavLink>
+                        ))}
+                    </nav>
+                ) : null}
+                {LEGACY_PORTAL_VISIBLE ? (
                 <nav className="max-w-6xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto overscroll-x-contain">
                     {tabs.filter((tab) => user?.permissions?.includes(tab.perm)).map(({ to, end, label, icon: Icon }) => (
                         <NavLink
@@ -146,9 +198,10 @@ export default function ClientPortalLayout() {
                         </NavLink>
                     ))}
                 </nav>
+                ) : null}
             </header>
 
-            <main className="flex-1 min-h-0 max-w-6xl w-full mx-auto px-4 pt-3 pb-3 flex flex-col overflow-hidden">
+            <main className={`flex-1 min-h-0 ${widthClass} w-full mx-auto px-3 sm:px-4 pt-3 pb-3 flex flex-col overflow-hidden`}>
                 <Suspense fallback={<PageFallback />}><Outlet context={portalApi} /></Suspense>
             </main>
         </div>

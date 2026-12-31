@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Handshake, Plus, Pencil, Trash2, PauseCircle, PlayCircle, RefreshCw, X, Ban } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Shield, Handshake, Plus, Pencil, Trash2, PauseCircle, PlayCircle, RefreshCw, X, Ban } from 'lucide-react';
 import api from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
+import { LEGACY_PORTAL_VISIBLE } from '../config/partnerMenu';
 import { PageVisibilityToggles, usePageVisibility } from '../components/PageVisibility';
 import TableChrome, { toolbarBtnPrimary, toolbarBtnGhost } from '../components/TableChrome';
 
@@ -12,7 +15,7 @@ const emptyForm = {
     tresoreries: [],
 };
 
-const columns = ['Client', 'Contact', 'Login', 'Mot de passe', 'Accès côté client', 'Actions'];
+const columns = ['Client', 'Contact', 'Login', 'Mot de passe', LEGACY_PORTAL_VISIBLE ? 'Accès côté client' : 'Accès', 'Actions'];
 
 function Field({ label, children, required = false }) {
     return (
@@ -63,6 +66,9 @@ function CheckAll({ checked, indeterminate, onChange }) {
 }
 
 export default function PartnersPage() {
+    const navigate = useNavigate();
+    const { can } = useAuth();
+    const canAuthorize = !LEGACY_PORTAL_VISIBLE && can('nav.configuration.autorisations');
     const visibility = usePageVisibility({ actions: true, kpi: false, filters: false });
     const [rows, setRows] = useState([]);
     const [clients, setClients] = useState([]);
@@ -154,7 +160,11 @@ export default function PartnersPage() {
             if (editingId) {
                 await api.put(`/partners/${editingId}`, payload);
             } else {
-                await api.post('/partners', payload);
+                const res = await api.post('/partners', payload);
+                if (canAuthorize && res.data?.data?.id) {
+                    navigate(`/configuration/autorisations?partner_id=${res.data.data.id}`);
+                    return;
+                }
             }
             setFormOpen(false);
             load();
@@ -244,13 +254,13 @@ export default function PartnersPage() {
                                     <td className="px-4 py-2.5 text-center tracking-widest text-slate-400">{row.password_mask}</td>
                                     <td className="px-4 py-2.5 text-center text-xs text-slate-600 dark:text-slate-300">
                                         <div>{row.access_labels?.length ? row.access_labels.join(' · ') : 'Aucun'}</div>
-                                        <div className="mt-1 text-[11px] normal-case text-slate-500 dark:text-slate-300">
+                                        {LEGACY_PORTAL_VISIBLE && <div className="mt-1 text-[11px] normal-case text-slate-500 dark:text-slate-300">
                                             {row.tresoreries === null
                                                 ? 'Trésorerie : toutes'
                                                 : row.tresoreries.length
                                                     ? `Trésorerie : ${row.tresoreries.map(treasuryLabel).join(' · ')}`
                                                     : 'Trésorerie : aucune'}
-                                        </div>
+                                        </div>}
                                         {!row.is_active && (
                                             <div className="mt-1 text-[10px] font-semibold uppercase text-red-500 inline-flex items-center gap-1">
                                                 <Ban className="w-3 h-3" /> Suspendu
@@ -259,6 +269,9 @@ export default function PartnersPage() {
                                     </td>
                                     <td className="px-4 py-2.5 text-center">
                                         <div className="inline-flex gap-1">
+                                            {canAuthorize && (
+                                                <button type="button" title="Autorisations" aria-label="Autorisations" onClick={() => navigate(`/configuration/autorisations?partner_id=${row.id}`)} className="p-1.5 rounded-lg text-slate-400 hover:text-brand-navy hover:bg-blue-50 dark:hover:text-sky-300"><Shield className="w-3.5 h-3.5" /></button>
+                                            )}
                                             {visibility.canSaisir && (
                                                 <button type="button" title="Modifier" onClick={() => openEdit(row)} className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50"><Pencil className="w-3.5 h-3.5" /></button>
                                             )}
@@ -306,6 +319,7 @@ export default function PartnersPage() {
                                     <input type="password" required={!editingId} value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} className={inputClass} placeholder={editingId ? 'Laisser vide pour conserver' : 'Mot de passe'} autoComplete="new-password" />
                                 </Field>
                             </div>
+                            {LEGACY_PORTAL_VISIBLE ? (<>
                             <div>
                                 <p className="field-label field-label-compact mb-2">Ce qu&apos;il peut voir côté client</p>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -346,6 +360,11 @@ export default function PartnersPage() {
                                     Le partenaire ne voit que les règlements des trésoreries cochées. Si aucune n&apos;est cochée, il ne voit aucun règlement.
                                 </p>
                             </div>
+                            </>) : (
+                                <p className="rounded-lg bg-slate-100 px-3 py-2.5 text-xs normal-case text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    Les accès du partenaire (Achats, Mouvement stock, Ventes) se règlent dans Configuration → Autorisations.
+                                </p>
+                            )}
                             <div className="flex justify-end gap-2">
                                 <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary text-xs px-4">Fermer</button>
                                 <button type="submit" disabled={saving} className="btn-primary text-xs px-4">{saving ? '...' : 'Valider'}</button>

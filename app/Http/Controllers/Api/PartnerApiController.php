@@ -28,6 +28,7 @@ class PartnerApiController extends Controller
             'meta' => [
                 'clients' => $clients,
                 'sections' => PartnerMenu::sections(),
+                'legacy_visible' => PartnerMenu::LEGACY_VISIBLE,
                 'tresoreries' => PartnerMenu::treasuries(),
             ],
         ]);
@@ -116,9 +117,19 @@ class PartnerApiController extends Controller
         $data = [
             'portal_login' => trim($validated['login']),
             'portal_enabled' => true,
-            'portal_permissions' => array_values(array_unique($validated['permissions'] ?? [])),
-            'portal_tresoreries' => array_values(array_unique($validated['tresoreries'] ?? [])),
         ];
+
+        // Les droits de la gestion partenaire se règlent dans Autorisations : on les conserve ici.
+        if (PartnerMenu::LEGACY_VISIBLE) {
+            $data['portal_permissions'] = [
+                ...array_values(array_unique($validated['permissions'] ?? [])),
+                ...PartnerMenu::onlyGestion($client->portal_permissions),
+            ];
+            $data['portal_tresoreries'] = array_values(array_unique($validated['tresoreries'] ?? []));
+        } elseif ($creating) {
+            $data['portal_permissions'] = [];
+            $data['portal_tresoreries'] = [];
+        }
 
         if ($creating || filled($validated['password'] ?? null)) {
             $data['portal_password'] = Hash::make($validated['password']);
@@ -130,12 +141,21 @@ class PartnerApiController extends Controller
 
     private function format(Client $client): array
     {
-        $permissions = $client->portal_permissions ?? [];
+        $permissions = PartnerMenu::onlyLegacy($client->portal_permissions);
         $labels = collect(PartnerMenu::sections())
             ->whereIn('slug', $permissions)
             ->pluck('label')
             ->values()
             ->all();
+
+        if (! PartnerMenu::LEGACY_VISIBLE) {
+            $granted = PartnerMenu::onlyGestion($client->portal_permissions);
+            $labels = collect(PartnerMenu::gestionSections())
+                ->filter(fn ($s) => collect($s['children'])->contains(fn ($p) => in_array($p['perm'], $granted, true)))
+                ->pluck('label')
+                ->values()
+                ->all();
+        }
 
         return [
             'id' => $client->id,

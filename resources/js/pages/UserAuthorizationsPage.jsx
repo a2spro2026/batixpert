@@ -14,8 +14,14 @@ import {
 import { usePageVisibility, PageVisibilityHeader } from '../components/PageVisibility';
 import { useAuth } from '../contexts/AuthContext';
 
-const ALL_PERMS = allAuthorizationPerms();
-const MATRIX_ROWS = authorizationRows();
+const STAFF_MATRIX = { sections: authorizationSections, rows: authorizationRows(), perms: allAuthorizationPerms() };
+
+// Partenaire : uniquement ses propres sections, avec les actions utiles à chaque page.
+function partnerMatrix(sections) {
+    const rows = sections.flatMap((section) => section.children.map((child) => ({ ...child, sectionId: section.id })));
+    const perms = rows.flatMap((row) => row.actions.map((a) => actionPerm(row.perm, a)));
+    return { sections, rows, perms };
+}
 
 const ACTION_ICONS = {
     voir: Eye,
@@ -28,7 +34,9 @@ export default function UserAuthorizationsPage() {
     const navigate = useNavigate();
     const { user: authUser, refreshUser } = useAuth();
     const [searchParams] = useSearchParams();
-    const urlUserId = Number(searchParams.get('user_id')) || null;
+    const partnerParam = Number(searchParams.get('partner_id')) || null;
+    const urlUserId = partnerParam ? `p-${partnerParam}` : (Number(searchParams.get('user_id')) || null);
+    const [partnerSections, setPartnerSections] = useState([]);
     const [users, setUsers] = useState([]);
     const [selectedId, setSelectedId] = useState(urlUserId);
     const [checkedUserIds, setCheckedUserIds] = useState(new Set());
@@ -44,6 +52,7 @@ export default function UserAuthorizationsPage() {
         api.get('/user-authorizations')
             .then((r) => {
                 const rows = r.data.data ?? [];
+                setPartnerSections(r.data.meta?.partner_sections ?? []);
                 setUsers(rows);
                 setSelectedId((current) => {
                     if (urlUserId && rows.some((u) => u.id === urlUserId)) {
@@ -106,7 +115,13 @@ export default function UserAuthorizationsPage() {
         setError('');
     }, [selectedUser]);
 
-    const pageActionSlugs = (basePerm) => ACCESS_ACTIONS.map((a) => actionPerm(basePerm, a.key));
+    const partners = useMemo(() => partnerMatrix(partnerSections), [partnerSections]);
+    const matrix = selectedUser?.is_partner ? partners : STAFF_MATRIX;
+    const ALL_PERMS = matrix.perms;
+    const MATRIX_ROWS = matrix.rows;
+
+    const pageActions = (basePerm) => MATRIX_ROWS.find((r) => r.perm === basePerm)?.actions || ACCESS_ACTIONS.map((a) => a.key);
+    const pageActionSlugs = (basePerm) => pageActions(basePerm).map((a) => actionPerm(basePerm, a));
 
     const toggleAction = (basePerm, actionKey, sectionPerm) => {
         const slug = actionPerm(basePerm, actionKey);
@@ -175,7 +190,7 @@ export default function UserAuthorizationsPage() {
         setError('');
         setMessage('');
         try {
-            const r = await api.put(`/users/${selectedUser.id}/authorizations`, {
+            const r = await api.put(selectedUser.is_partner ? `/partners/${selectedUser.partner_id}/authorizations` : `/users/${selectedUser.id}/authorizations`, {
                 permissions: [...selectedPerms],
             });
             const updated = r.data.data;
@@ -216,7 +231,7 @@ export default function UserAuthorizationsPage() {
         setError('');
         try {
             const results = await Promise.all(
-                targets.map((u) => api.patch(`/users/${u.id}/suspend`)),
+                targets.map((u) => api.patch(u.is_partner ? `/partners/${u.partner_id}/suspend` : `/users/${u.id}/suspend`)),
             );
             setMessage(results[results.length - 1]?.data?.message || 'Statut mis à jour.');
             setCheckedUserIds(new Set());
@@ -235,7 +250,7 @@ export default function UserAuthorizationsPage() {
             map.get(row.sectionId).push(row);
         });
         return map;
-    }, []);
+    }, [MATRIX_ROWS]);
 
     return (
         <div className="flex flex-col flex-1 h-full min-h-0 overflow-hidden gap-3">
@@ -318,7 +333,7 @@ export default function UserAuthorizationsPage() {
                                         <td className="px-2 py-2.5 text-center font-medium text-slate-800 dark:text-white">
                                             <div className="leading-tight">
                                                 <div>{row.name}</div>
-                                                <div className="text-[10px] font-mono text-slate-400">#{row.id}</div>
+                                                <div className="text-[10px] font-mono text-slate-400">{row.is_partner ? `#${row.partner_id}` : `#${row.id}`}</div>
                                             </div>
                                         </td>
                                         <td className="px-2 py-2.5 text-center text-xs text-slate-600 dark:text-slate-300">{row.statut_label || row.statut}</td>
@@ -386,7 +401,7 @@ export default function UserAuthorizationsPage() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {authorizationSections.map((section) => {
+                                    {matrix.sections.map((section) => {
                                         const sectionRows = rowsBySection.get(section.id) || [];
                                         if (!sectionRows.length) return null;
                                         const sectionSlugs = [
@@ -439,6 +454,9 @@ export default function UserAuthorizationsPage() {
                                                             {ACCESS_ACTIONS.map((action) => {
                                                                 const slug = actionPerm(row.perm, action.key);
                                                                 const checked = selectedPerms.has(slug);
+                                                                if (!pageActions(row.perm).includes(action.key)) {
+                                                                    return <td key={action.key} className="px-2 py-2 text-center text-slate-300 dark:text-slate-600">—</td>;
+                                                                }
                                                                 return (
                                                                     <td key={action.key} className="px-2 py-2 text-center">
                                                                         <input
