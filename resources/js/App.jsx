@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense } from 'react';
-import { BonAchatsPage, BonExecutionListPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ProspectionPage, InteractionFrequentationPage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, PortalBalancePage, PortalOrdersPage, PortalPaymentsPage, PortalRelevePage, PartnerGestionPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TachesPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './routes/lazyPages';
+import { BonAchatsPage, BonExecutionListPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, AppInstallPage, ClientBalancePage, ClientRelancePage, ProspectionPage, InteractionFrequentationPage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, PortalBalancePage, PortalOrdersPage, PortalPaymentsPage, PortalRelevePage, PartnerGestionPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TachesPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './routes/lazyPages';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
@@ -178,6 +178,7 @@ function AppRoutes() {
                 <Route path="configuration/partenaires" element={guard('nav.configuration.partenaires', <PartnersPage />)} />
                 <Route path="configuration/autorisations" element={guard('nav.configuration.autorisations', <UserAuthorizationsPage />)} />
                 <Route path="configuration/chauffeurs" element={guard('nav.configuration.chauffeurs', <ChauffeursPage />)} />
+                <Route path="configuration/app" element={guard('nav.configuration.app', <AppInstallPage />)} />
 
                 {/* Redirections anciennes routes */}
                 <Route path="chantiers" element={<Navigate to="/chantiers/carte" replace />} />

@@ -111,6 +111,7 @@ class AuthorizationMenu
                     ['label' => 'Partenaire', 'perm' => 'nav.configuration.partenaires'],
                     ['label' => 'Autorisations', 'perm' => 'nav.configuration.autorisations'],
                     ['label' => 'Chauffeur', 'perm' => 'nav.configuration.chauffeurs'],
+                    ['label' => 'App', 'perm' => 'nav.configuration.app'],
                 ],
             ],
         ];

@@ -10,6 +10,7 @@ import {
     CarFront,
     Shield,
     Handshake,
+    Smartphone,
     // Fournisseur
     Contact,
     ClipboardList,
@@ -159,6 +160,7 @@ export const navigation = [
             { to: '/configuration/partenaires', label: 'Partenaire', icon: Handshake, perm: 'nav.configuration.partenaires' },
             { to: '/configuration/autorisations', label: 'Autorisations', icon: Shield, perm: 'nav.configuration.autorisations' },
             { to: '/configuration/chauffeurs', label: 'Chauffeur', icon: CarFront, perm: 'nav.configuration.chauffeurs' },
+            { to: '/configuration/app', label: 'App', icon: Smartphone, perm: 'nav.configuration.app' },
         ],
     },
 ];

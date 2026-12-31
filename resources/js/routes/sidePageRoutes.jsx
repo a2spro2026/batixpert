@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { Suspense } from 'react';
-import { BonAchatsPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, ClientBalancePage, ClientRelancePage, ProspectionPage, InteractionFrequentationPage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './lazyPages';
+import { BonAchatsPage, BonVentesPage, ChantiersPage, ChargesPage, ChauffeursPage, AppInstallPage, ClientBalancePage, ClientRelancePage, ProspectionPage, InteractionFrequentationPage, ClientRelevePage, Dashboard, DevisFormPage, DevisListPage, FactureAchatsPage, FactureVentesPage, FicheClientPage, FicheFournisseurPage, FicheProduitPage, GenericListPage, ModulePage, PartnersPage, ReglementClientPage, ReglementFactureVentePage, ReglementFournisseurPage, SupplierAnalysisPage, ProfitabilityPage, StockMouvementsPage, SupplierBalancePage, SupplierRelevePage, SupplierReliquatPage, TransactionsPage, UserAuthorizationsPage, UsersPage, PageFallback } from './lazyPages';
 import { guard } from '../components/RequirePerm';
 
 const employeeCols = [
@@ -61,6 +61,7 @@ export function SidePageRoutes() {
             <Route path="/configuration/partenaires" element={guard('nav.configuration.partenaires', <PartnersPage />)} />
             <Route path="/configuration/autorisations" element={guard('nav.configuration.autorisations', <UserAuthorizationsPage />)} />
             <Route path="/configuration/chauffeurs" element={guard('nav.configuration.chauffeurs', <ChauffeursPage />)} />
+            <Route path="/configuration/app" element={guard('nav.configuration.app', <AppInstallPage />)} />
             <Route path="*" element={<div className="p-4 text-sm text-slate-500">Cette page n&apos;est pas disponible en panneau.</div>} />
         </Routes>
         </Suspense>

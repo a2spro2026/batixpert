@@ -35,6 +35,7 @@ const loaders = {
     PartnersPage: () => import('../pages/PartnersPage'),
     UserAuthorizationsPage: () => import('../pages/UserAuthorizationsPage'),
     ChauffeursPage: () => import('../pages/ChauffeursPage'),
+    AppInstallPage: () => import('../pages/AppInstallPage'),
     PortalOrdersPage: () => import('../pages/portal/PortalOrdersPage'),
     PortalPaymentsPage: () => import('../pages/portal/PortalPaymentsPage'),
     PortalBalancePage: () => import('../pages/portal/PortalBalancePage'),
@@ -90,6 +91,7 @@ const ROUTE_LOADERS = {
     '/configuration/partenaires': loaders.PartnersPage,
     '/configuration/autorisations': loaders.UserAuthorizationsPage,
     '/configuration/chauffeurs': loaders.ChauffeursPage,
+    '/configuration/app': loaders.AppInstallPage,
     '/portal': loaders.PortalOrdersPage,
     '/portal/reglements': loaders.PortalPaymentsPage,
     '/portal/balance': loaders.PortalBalancePage,
@@ -145,6 +147,7 @@ export const UsersPage = lazy(loaders.UsersPage);
 export const PartnersPage = lazy(loaders.PartnersPage);
 export const UserAuthorizationsPage = lazy(loaders.UserAuthorizationsPage);
 export const ChauffeursPage = lazy(loaders.ChauffeursPage);
+export const AppInstallPage = lazy(loaders.AppInstallPage);
 export const PortalOrdersPage = lazy(loaders.PortalOrdersPage);
 export const PortalPaymentsPage = lazy(loaders.PortalPaymentsPage);
 export const PortalBalancePage = lazy(loaders.PortalBalancePage);
